@@ -1,0 +1,29 @@
+{
+  "total_transactions": 2018,
+  "total_customers": 50,
+  "total_merchants": 35,
+  "review_queue_count": 242,
+  "critical_count": 81,
+  "high_count": 0,
+  "medium_count": 144,
+  "low_count": 1793,
+  "ambiguous_count": 161,
+  "rejection_count": 81,
+  "approval_count": 1776,
+  "models_used": [
+    "vigilia-transfer-v1",
+    "vigilia-purchase-v2"
+  ],
+  "reasons_breakdown": {
+    "REGULAR_BEHAVIOR": 495,
+    "AMOUNT_DEVIATION_ALERT": 65,
+    "HIGH_UNCERTAINTY_NEW_DEVICE": 43,
+    "LOW_RISK_ACCEPTED": 740,
+    "TRUSTED_BENEFICIARY_P2P": 328,
+    "BLACKLISTED_COUNTRY_OR_IP": 28,
+    "UNUSUAL_TIME_OR_LOCATION": 53,
+    "LOW_RISK_RECURRING": 213,
+    "HIGH_GEO_VELOCITY_ANOMALY": 30,
+    "VELOCITY_HARD_CAP_EXCEEDED": 23
+  }
+}

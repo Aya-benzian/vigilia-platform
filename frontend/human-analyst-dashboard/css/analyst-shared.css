@@ -1,8 +1,13 @@
 /* ═══════════════════════════════════════════════════════════════════
-   VIGILIA APPLICATION LAYOUT & SHARED SHELL (Sidebar, Navbar, Stage)
+   VIGILIA APPLICATION LAYOUT & WORKSPACE SHELL
+   Aligned with Enterprise Monitor & Customer Portals (270px Sidebar)
    ═══════════════════════════════════════════════════════════════════ */
 
-/* ── Reset & Body Lock ── */
+:root {
+  --sidebar-width: 270px;
+  --header-height: 58px;
+}
+
 html, body {
   margin: 0;
   padding: 0;
@@ -25,175 +30,209 @@ html, body {
   overflow: hidden;
 }
 
-/* ── Custom Elements Integration ── */
-analyst-sidebar,
-vigilia-sidebar {
-  display: contents;
-}
-
-analyst-navbar,
-vigilia-top-navbar {
-  display: block;
-  flex-shrink: 0;
-  width: 100%;
-}
-
-/* ── SVG Global Guard: Prevent any unstyled SVG from blowing up ── */
 svg {
   display: inline-block;
   vertical-align: middle;
   max-width: 100%;
 }
 
-/* ── Left Sidebar (Light Theme, Exactly Matching Mockup) ── */
+/* ─── Full-Height Light Workspace Sidebar (270px standard) ─── */
 .sidebar,
 .sidebar.light-theme {
-  width: 250px !important;
-  min-width: 250px !important;
-  max-width: 250px !important;
-  background: #ffffff !important;
+  width: 270px !important;
+  min-width: 270px !important;
+  max-width: 270px !important;
+  background-color: #ffffff !important;
   border-right: 1px solid #e2e8f0 !important;
   display: flex !important;
   flex-direction: column !important;
   justify-content: space-between !important;
   padding: 1.25rem 0.85rem !important;
   height: 100vh !important;
-  box-sizing: border-box !important;
+  position: sticky !important;
+  top: 0 !important;
+  flex-shrink: 0 !important;
   overflow-y: auto !important;
+  overflow-x: hidden !important;
+  box-shadow: 1px 0 12px rgba(15, 23, 42, 0.03) !important;
   z-index: 100 !important;
+  box-sizing: border-box !important;
 }
 
-.brand-link {
-  display: flex !important;
-  align-items: center !important;
-  gap: 0.75rem !important;
-  text-decoration: none !important;
-  padding: 0.25rem 0.5rem 1.25rem !important;
+.sidebar::-webkit-scrollbar {
+  width: 4px;
+}
+.sidebar::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
 }
 
-.brand-logo-img {
-  height: 32px !important;
-  width: 32px !important;
-  max-height: 32px !important;
-  max-width: 32px !important;
-  object-fit: contain !important;
-  display: block !important;
+/* Sidebar Top Section */
+.sidebar-top-section {
+  display: flex;
+  flex-direction: column;
 }
 
-.brand-name {
-  font-size: 1.35rem !important;
-  font-weight: 800 !important;
-  color: #0f172a !important;
-  letter-spacing: -0.025em !important;
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.35rem 0.4rem 1.15rem 0.65rem;
 }
 
-.nav-group {
-  display: flex !important;
-  flex-direction: column !important;
-  gap: 0.25rem !important;
+.sidebar-brand .brand-link {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  text-decoration: none;
+}
+
+.sidebar-brand .brand-logo-img {
+  height: 32px;
+  width: 32px;
+  max-height: 32px;
+  max-width: 32px;
+  object-fit: contain;
+  display: block;
+}
+
+.sidebar-brand .brand-name {
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: #0f172a;
+}
+
+/* Workspace Tag */
+.sidebar-workspace-label {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #94a3b8;
+  text-transform: uppercase;
+  padding: 0 0.65rem 0.85rem;
+}
+
+/* Navigation Links */
+.sidebar-nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
 }
 
 .sidebar .nav-item {
-  display: flex !important;
-  align-items: center !important;
-  gap: 0.85rem !important;
-  padding: 0.62rem 0.9rem !important;
-  border-radius: 9px !important;
-  font-size: 0.86rem !important;
-  font-weight: 600 !important;
-  color: #475569 !important;
-  text-decoration: none !important;
-  transition: all 0.15s ease !important;
-  box-sizing: border-box !important;
-}
-
-.sidebar .nav-item:hover {
-  background: #f1f5f9 !important;
-  color: #0f172a !important;
-}
-
-.sidebar .nav-item.active {
-  background: #fdf4ed !important;
-  color: #c05621 !important;
-  font-weight: 700 !important;
-}
-
-.sidebar .nav-item.active svg {
-  stroke: #d97236 !important;
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.62rem 0.9rem;
+  border-radius: 9px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: #475569;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  position: relative;
+  box-sizing: border-box;
 }
 
 .sidebar .nav-item svg {
-  width: 18px !important;
-  height: 18px !important;
+  width: 17px;
+  height: 17px;
   stroke: #64748b;
-  flex-shrink: 0 !important;
-}
-
-.nav-badge {
-  margin-left: auto !important;
-  background: #ea580c !important;
-  color: #ffffff !important;
-  font-size: 0.7rem !important;
-  font-weight: 700 !important;
-  padding: 2px 7px !important;
-  border-radius: 9999px !important;
-}
-
-.sidebar-security-box {
-  background: linear-gradient(135deg, #f0fdf4 0%, #eff6ff 100%);
-  border: 1px solid #dbeafe;
-  border-radius: 12px;
-  padding: 0.85rem 0.95rem;
-  display: flex;
-  gap: 0.75rem;
-  margin-top: auto;
-}
-
-.sidebar-security-icon {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  background: #1e3a8a;
-  color: #ffffff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  transition: stroke 0.18s ease;
   flex-shrink: 0;
 }
 
-.sidebar-security-icon svg {
-  width: 16px !important;
-  height: 16px !important;
+.sidebar .nav-item:hover {
+  background: #f1f5f9;
+  color: #0f172a;
 }
 
-.sidebar-security-title {
-  font-size: 0.78rem;
+.sidebar .nav-item:hover svg {
+  stroke: #0f172a;
+}
+
+/* Active Nav Item: Warm Copper Pill (Matches Exact Reference) */
+.sidebar .nav-item.active {
+  background: linear-gradient(135deg, #e05822, #ea580c) !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+  box-shadow: 0 4px 14px rgba(224, 88, 34, 0.32) !important;
+}
+
+.sidebar .nav-item.active svg {
+  stroke: #ffffff !important;
+}
+
+.sidebar .nav-item-badge {
+  margin-left: auto;
+  background: #ffedd5;
+  color: #c2410c;
+  border: 1px solid #fed7aa;
+  font-size: 0.68rem;
   font-weight: 700;
-  color: #1e3a8a;
-  margin: 0 0 0.2rem 0;
+  padding: 0.12rem 0.45rem;
+  border-radius: 10px;
 }
 
-.sidebar-security-desc {
-  font-size: 0.7rem;
-  color: #475569;
-  line-height: 1.35;
-  margin: 0;
+.sidebar .nav-item.active .nav-item-badge {
+  background: rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+  border: none;
 }
 
-.sidebar-contact-link {
+.sidebar-divider {
+  height: 1px;
+  background: #e2e8f0;
+  margin: 0.75rem 0.65rem 0.9rem;
+}
+
+/* Sidebar Bottom Health / Status Widget */
+.sidebar-health-widget {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 0.9rem 1rem 0.8rem;
+  margin-top: auto;
+}
+
+.health-status-header {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: #64748b;
-  text-decoration: none;
-  padding: 0.85rem 0.5rem 0.25rem;
-  transition: color 0.15s ease;
+  margin-bottom: 0.25rem;
 }
 
-.sidebar-contact-link:hover {
+.health-pulse-dot {
+  width: 8px;
+  height: 8px;
+  background: #10b981;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.25);
+  flex-shrink: 0;
+}
+
+.health-status-title {
+  font-size: 0.78rem;
+  font-weight: 700;
   color: #0f172a;
+}
+
+.health-status-subtext {
+  font-size: 0.72rem;
+  color: #64748b;
+  line-height: 1.35;
+  margin: 0 0 0.5rem 0;
+}
+
+.health-meta-line {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.72rem;
+  color: #94a3b8;
+  font-weight: 500;
 }
 
 /* ── Top Navbar ── */
@@ -357,7 +396,6 @@ svg {
   box-sizing: border-box;
 }
 
-/* ── Accessibility ── */
 .sr-only {
   position: absolute;
   width: 1px;

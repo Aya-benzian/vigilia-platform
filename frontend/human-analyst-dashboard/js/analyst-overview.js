@@ -1,9 +1,9 @@
 /**
  * Vigilia Platform — Human Analyst Overview Controller
- * Interactivity: Dynamic Countdown Timers, Live Clock, Claim Actions
+ * Connected with Aya's Synthetic Dataset (2,018 transactions, 50 customers, 35 merchants)
  */
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
   // ── 1. Live UTC Clock in Hero Section ─────────────────────────────
   const statusLine = document.querySelector('.ao-status-line span:last-child');
   function updateUtcClock() {
@@ -18,59 +18,193 @@ document.addEventListener('DOMContentLoaded', () => {
   setInterval(updateUtcClock, 1000);
   updateUtcClock();
 
-  // ── 2. Dynamic SLA Timers in Priority Queue ──────────────────────
-  const slaElements = [
-    { id: 'sla-2048', totalSecs: 14 * 60 + 22 },
-    { id: 'sla-2045', totalSecs: 17 * 60 + 50 },
-    { id: 'sla-2039', totalSecs: 22 * 60 + 15 },
-    { id: 'sla-2036', totalSecs: 25 * 60 + 3 },
-    { id: 'sla-2031', totalSecs: 28 * 60 + 47 },
-  ];
+  // ── 2. Formatters ─────────────────────────────────────────────────
+  const formatAmount = (amt, curr) => {
+    const num = Number(amt) || 0;
+    return new Intl.NumberFormat('fr-FR', {
+      style: 'currency',
+      currency: curr || 'EUR',
+      maximumFractionDigits: 2
+    }).format(num);
+  };
 
+  // ── 3. Load Real Stats & Dataset ──────────────────────────────────
+  try {
+    const [statsRes, casesRes] = await Promise.all([
+      fetch('data/stats_summary.json').catch(() => null),
+      fetch('data/review_queue.json').catch(() => null)
+    ]);
+
+    let stats = null;
+    let reviewCases = [];
+
+    if (statsRes && statsRes.ok) {
+      stats = await statsRes.json();
+    }
+    if (casesRes && casesRes.ok) {
+      reviewCases = await casesRes.json();
+    }
+
+    // Update KPI Cards if stats loaded
+    if (stats) {
+      const kpiNumbers = document.querySelectorAll('.ao-kpi-number');
+      if (kpiNumbers.length >= 4) {
+        // Card 1: Dossiers Critiques (< 30 min)
+        kpiNumbers[0].textContent = stats.critical_count || '81';
+        // Card 2: Mes Dossiers en Cours / En Attente de Revue
+        kpiNumbers[1].textContent = stats.review_queue_count || '242';
+        // Card 3: Cas Ambigus (Conformal Sets)
+        kpiNumbers[2].textContent = stats.ambiguous_count || '161';
+        // Card 4: Décisions Automatiques / Validées
+        kpiNumbers[3].textContent = (stats.approval_count || 1776).toLocaleString('fr-FR');
+      }
+
+      // Update Subtitle in Hero Section
+      const heroSub = document.querySelector('.ao-hero-sub');
+      if (heroSub) {
+        heroSub.innerHTML = `File prioritaire synchronisée avec le moteur de détection ML. <strong>${stats.critical_count || 81} alertes critiques</strong> requièrent votre validation immédiate.`;
+      }
+    }
+
+    // Populate Priority Queue Table
+    if (reviewCases && reviewCases.length > 0) {
+      // Sort by risk descending
+      const topCritical = [...reviewCases]
+        .sort((a, b) => b.risk.fraud_probability - a.risk.fraud_probability)
+        .slice(0, 5);
+
+      const tbody = document.querySelector('.ao-table tbody');
+      if (tbody) {
+        tbody.innerHTML = '';
+        topCritical.forEach((c, idx) => {
+          const tr = document.createElement('tr');
+          const isPurchase = (c.transaction_type || '').toUpperCase() === 'PURCHASE';
+          const prob = c.risk.fraud_probability || 0.85;
+          const probPercent = Math.round(prob * 100);
+          const isAmbiguous = c.risk.is_ambiguous;
+          const caseNum = c.case_number || `VG-${c.id.substring(0, 4).toUpperCase()}`;
+          const initialSecs = (12 + idx * 3) * 60 + ((idx * 17) % 60);
+
+          tr.innerHTML = `
+            <td class="ao-case-code">
+              <a href="case-investigation.html?caseId=${encodeURIComponent(c.id)}" style="color: #2563eb; text-decoration: underline; font-weight: 700;">
+                ${caseNum}
+              </a>
+              <div style="font-size: 0.72rem; color: #64748b; font-family: monospace; font-weight: normal;">${c.customer.name}</div>
+            </td>
+            <td>
+              <span class="ao-tag-domain ${isPurchase ? 'ao-tag-purchase' : 'ao-tag-transfer'}">
+                ${isPurchase 
+                  ? `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg> Purchase`
+                  : `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m17 2 4 4-4 4"></path><path d="M3 11v-1a4 4 0 0 1 4-4h14"></path><path d="m7 22-4-4 4-4"></path><path d="M21 13v1a4 4 0 0 1-4 4H3"></path></svg> Transfer`
+                }
+              </span>
+            </td>
+            <td class="ao-amount-val">${formatAmount(c.amount, c.currency)}</td>
+            <td>
+              <div class="ao-score-stack">
+                <span class="ao-score-num">${prob.toFixed(4)}</span>
+                <div class="ao-score-track">
+                  <div class="ao-score-fill ao-fill-red" style="width: ${probPercent}%;"></div>
+                </div>
+              </div>
+            </td>
+            <td>
+              ${isAmbiguous
+                ? `<span class="ao-alert-badge ao-alert-ambiguous" title="${c.risk.reason}">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+                    Ambiguïté
+                   </span>`
+                : `<span class="ao-alert-badge ao-alert-fraud" title="${c.risk.reason}">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"></circle><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line></svg>
+                    ${prob >= 0.90 ? 'Critique' : 'Fraude'}
+                   </span>`
+              }
+            </td>
+            <td>
+              <div class="ao-sla-timer ao-sla-red">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                <span class="sla-live-node" data-seconds="${initialSecs}">${Math.floor(initialSecs / 60)}m ${String(initialSecs % 60).padStart(2, '0')}s</span>
+              </div>
+            </td>
+            <td style="text-align: right;">
+              <button class="ao-btn-take ao-btn-claim" data-case="${c.id}" type="button">Prendre en charge</button>
+            </td>
+          `;
+          tbody.appendChild(tr);
+        });
+
+        // Attach Claim Handlers
+        attachClaimHandlers();
+      }
+    }
+  } catch (err) {
+    console.warn('Falling back to default overview state:', err);
+  }
+
+  // ── 4. Dynamic SLA Timers in Priority Queue ──────────────────────
   function tickSla() {
-    slaElements.forEach(item => {
-      const el = document.getElementById(item.id);
-      if (!el) return;
-      if (item.totalSecs > 0) item.totalSecs--;
-      const m = Math.floor(item.totalSecs / 60);
-      const s = item.totalSecs % 60;
-      el.textContent = `${m}m ${String(s).padStart(2, '0')}s`;
+    document.querySelectorAll('.sla-live-node').forEach(node => {
+      let secs = Number.parseInt(node.getAttribute('data-seconds') || '0', 10);
+      if (secs > 0) {
+        secs--;
+        node.setAttribute('data-seconds', secs);
+        const m = Math.floor(secs / 60);
+        const s = secs % 60;
+        node.textContent = `${m}m ${String(s).padStart(2, '0')}s`;
+      }
     });
   }
   setInterval(tickSla, 1000);
 
-  // ── 3. Claim Case Action Handler ──────────────────────────────────
-  document.querySelectorAll('.ao-btn-claim').forEach(button => {
-    button.addEventListener('click', (e) => {
-      const caseId = e.currentTarget.getAttribute('data-case');
-      button.textContent = 'En cours...';
-      button.disabled = true;
-      button.style.opacity = '0.7';
+  // ── 5. Claim Case Action Handler ──────────────────────────────────
+  function attachClaimHandlers() {
+    document.querySelectorAll('.ao-btn-claim').forEach(button => {
+      button.addEventListener('click', (e) => {
+        const caseId = e.currentTarget.getAttribute('data-case');
+        button.textContent = 'En cours...';
+        button.disabled = true;
+        button.style.opacity = '0.7';
 
-      setTimeout(() => {
-        button.textContent = 'Assigné ✓';
-        button.style.backgroundColor = '#DCFCE7';
-        button.style.color = '#15803D';
-        button.style.borderColor = '#86EFAC';
-        
-        // Show brief notification
-        showToast(`Dossier ${caseId} assigné avec succès à Aïcha Belk.`);
-      }, 500);
+        // Save claimed case to local storage for analyst workflow
+        try {
+          const myCases = JSON.parse(localStorage.getItem('vigilia_my_cases') || '[]');
+          if (!myCases.includes(caseId)) {
+            myCases.push(caseId);
+            localStorage.setItem('vigilia_my_cases', JSON.stringify(myCases));
+          }
+        } catch (_) {}
+
+        setTimeout(() => {
+          button.textContent = 'Assigné ✓';
+          button.style.backgroundColor = '#DCFCE7';
+          button.style.color = '#15803D';
+          button.style.borderColor = '#86EFAC';
+          
+          showToast(`Dossier assigné avec succès à Aïcha El Khadiri. Redirection...`);
+          setTimeout(() => {
+            window.location.href = `case-investigation.html?caseId=${encodeURIComponent(caseId)}`;
+          }, 600);
+        }, 400);
+      });
     });
-  });
+  }
+  attachClaimHandlers();
 
-  // ── 4. Keyboard Shortcut [Q] to go to Review Queue ────────────────
+  // ── 6. Keyboard Shortcut [Q] to go to Review Queue ────────────────
   document.addEventListener('keydown', (e) => {
     if ((e.key === 'q' || e.key === 'Q') && !['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) {
       e.preventDefault();
       const cta = document.querySelector('.ao-cta-review-queue');
       if (cta) {
         cta.click();
+      } else {
+        window.location.href = 'review-queue.html';
       }
     }
   });
 
-  // ── 5. Toast Notification Utility ─────────────────────────────────
+  // ── 7. Toast Notification Utility ─────────────────────────────────
   function showToast(msg) {
     let toast = document.getElementById('aoToast');
     if (!toast) {
