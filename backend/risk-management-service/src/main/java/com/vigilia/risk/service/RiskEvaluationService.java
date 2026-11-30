@@ -7,6 +7,7 @@ import com.vigilia.risk.dto.RiskEvaluationRequest;
 import com.vigilia.risk.dto.RiskEvaluationResponse;
 import com.vigilia.risk.dto.RiskStatus;
 import com.vigilia.risk.dto.ShapContribution;
+import com.vigilia.risk.dto.TransactionType;
 import com.vigilia.risk.entity.DecisionPolicyEntity;
 import com.vigilia.risk.entity.OutboxEventEntity;
 import com.vigilia.risk.entity.ReviewCaseEntity;
@@ -182,6 +183,23 @@ public class RiskEvaluationService {
                     probability, rejectThreshold, transactionId);
             return persist(request, policy, mlStatus, ml, probability, shapValues,
                     RiskStatus.REJECTED, "POLICY_REJECT", null, null);
+        }
+
+        // 5b. Deterministic Guardrail: Severe Balance Drain on Transfer (Account Takeover Protection)
+        // If a transfer drains >= 80% of available balance and amount is non-trivial (>= 200 EUR),
+        // it must NEVER be auto-approved, preventing false-negative leaks when calibration under-scores.
+        if (request.getTransactionType() == TransactionType.TRANSFER
+                && request.getSenderBalance() != null
+                && request.getSenderBalance() > 0.0
+                && request.getAmount() != null
+                && request.getAmount().compareTo(BigDecimal.valueOf(200)) >= 0) {
+            double drainRatio = request.getAmount().doubleValue() / request.getSenderBalance();
+            if (drainRatio >= 0.80) {
+                log.warn("[RISK] Severe balance drain detected: drainRatio={} >= 0.80 for transactionId={}",
+                        drainRatio, transactionId);
+                return persistAndOpenReview(request, policy, mlStatus, ml, probability, shapValues,
+                        "HIGH_RISK_BALANCE_DRAIN", "CRITICAL");
+            }
         }
 
         // 6. Approve
