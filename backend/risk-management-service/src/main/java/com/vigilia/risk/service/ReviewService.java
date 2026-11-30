@@ -70,6 +70,11 @@ public class ReviewService {
     }
 
     @Transactional(readOnly = true)
+    public Page<ReviewDecisionEntity> listDecisions(Pageable pageable) {
+        return decisionRepository.findAll(pageable);
+    }
+
+    @Transactional(readOnly = true)
     public ReviewCaseEntity getCase(UUID caseId) {
         return caseRepository.findById(caseId)
                 .orElseThrow(() -> new ResourceNotFoundException("Review case not found: " + caseId));

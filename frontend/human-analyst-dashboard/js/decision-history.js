@@ -108,7 +108,49 @@ document.addEventListener('DOMContentLoaded', async () => {
       };
     });
 
-    allDecisions = [...localMapped, ...historical];
+    // Query backend decisions if available
+    let backendDecisions = [];
+    const API_BASE = window.VIGILIA_API_URL || 'http://localhost:8080';
+    try {
+      const bRes = await fetch(`${API_BASE}/api/v1/risk/reviews/decisions?size=50`).catch(() => null);
+      if (bRes && bRes.ok) {
+        const bJson = await bRes.json();
+        const bList = bJson.data?.content || bJson.data || bJson;
+        if (Array.isArray(bList) && bList.length > 0) {
+          backendDecisions = bList.map(bd => {
+            const dateParts = formatDateParts(bd.createdAt);
+            const isPurchase = bd.reviewCase?.transactionType === 'PURCHASE';
+            return {
+              case_id: `VG-${(bd.reviewCase?.id || bd.id || '').substring(0, 4).toUpperCase()}`,
+              transaction_id: bd.reviewCase?.transactionId || bd.id,
+              tx_short: `TXN-${(bd.reviewCase?.transactionId || bd.id || '').substring(0, 8)}`,
+              date_d: dateParts.date,
+              date_t: dateParts.time,
+              full_time: `${dateParts.date} • ${dateParts.time} UTC`,
+              analyst_initials: 'AE',
+              analyst_name: 'Aïcha El Khadiri (Backend)',
+              domain: isPurchase ? 'Purchase' : 'Transfer',
+              is_purchase: isPurchase,
+              amount: formatAmount(bd.reviewCase?.amount || 0, bd.reviewCase?.currency || 'EUR'),
+              score: (bd.reviewCase?.riskEvaluation?.fraudProbability || 0.85).toFixed(4),
+              tau: isPurchase ? '0.12' : '0.33',
+              decision: bd.decision === 'APPROVED' ? 'Approved' : 'Rejected',
+              reason: bd.reasonCode || 'MANUAL_AUDIT',
+              conf_set: "['arbitrage_postgres']",
+              conf_level: "Décision synchronisée en base PostgreSQL",
+              review_duration: '1m 45s',
+              summary: `Dossier audité et validé via API Spring Boot.`,
+              justification: bd.notes || 'Enregistré dans risk.review_decisions',
+              notes: `Reason code: ${bd.reasonCode}`
+            };
+          });
+        }
+      }
+    } catch (e) {
+      console.debug('Backend decisions offline, using local audit and synthetic cases.');
+    }
+
+    allDecisions = [...backendDecisions, ...localMapped, ...historical];
   } catch (err) {
     console.error('Error loading decision history:', err);
   }

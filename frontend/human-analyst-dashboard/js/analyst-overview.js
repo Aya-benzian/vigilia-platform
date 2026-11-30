@@ -28,22 +28,75 @@ document.addEventListener('DOMContentLoaded', async () => {
     }).format(num);
   };
 
-  // ── 3. Load Real Stats & Dataset ──────────────────────────────────
+  // ── 3. Load Real Stats & Dataset (Dual Mode: Backend API + Static Fallback) ──
+  const API_BASE = window.VIGILIA_API_URL || 'http://localhost:8080';
+  let stats = null;
+  let reviewCases = [];
+
+  // Try live Backend API first
   try {
-    const [statsRes, casesRes] = await Promise.all([
-      fetch('data/stats_summary.json').catch(() => null),
-      fetch('data/review_queue.json').catch(() => null)
+    const [liveStatsRes, liveCasesRes] = await Promise.all([
+      fetch(`${API_BASE}/api/v1/risk/stats`).catch(() => null),
+      fetch(`${API_BASE}/api/v1/risk/reviews/pending?size=10`).catch(() => null)
     ]);
 
-    let stats = null;
-    let reviewCases = [];
+    if (liveStatsRes && liveStatsRes.ok) {
+      const liveJson = await liveStatsRes.json();
+      const s = liveJson.data || liveJson;
+      if (s && s.totalEvaluated > 0) {
+        stats = {
+          total_transactions: s.totalEvaluated,
+          review_queue_count: s.pendingReviewCount,
+          critical_count: s.bucket3Count,
+          ambiguous_count: s.manualReviewCount,
+          approval_count: s.approvedCount,
+          rejection_count: s.rejectedCount
+        };
+      }
+    }
 
-    if (statsRes && statsRes.ok) {
-      stats = await statsRes.json();
+    if (liveCasesRes && liveCasesRes.ok) {
+      const liveCasesJson = await liveCasesRes.json();
+      const list = liveCasesJson.data?.content || liveCasesJson.data || liveCasesJson;
+      if (Array.isArray(list) && list.length > 0) {
+        reviewCases = list.map(rc => ({
+          id: rc.id,
+          case_number: `VG-${(rc.id || '').substring(0, 4).toUpperCase()}`,
+          transaction_id: rc.transactionId,
+          transaction_type: rc.transactionType || 'TRANSFER',
+          amount: rc.amount || 0,
+          currency: rc.currency || 'EUR',
+          customer: { name: rc.customerName || 'Client Vigilia' },
+          risk: {
+            fraud_probability: rc.riskEvaluation?.fraudProbability || 0.75,
+            decision: rc.riskEvaluation?.decision || 'PENDING_REVIEW',
+            reason: rc.riskEvaluation?.decisionReason || 'ALERT',
+            is_ambiguous: (rc.riskEvaluation?.uncertainty || 0) > 0.1
+          }
+        }));
+      }
     }
-    if (casesRes && casesRes.ok) {
-      reviewCases = await casesRes.json();
+  } catch (err) {
+    console.debug('Backend API offline or unreachable, using local datasets.', err);
+  }
+
+  // Graceful fallback to Aya's synthetic dataset
+  if (!stats) {
+    try {
+      const res = await fetch('data/stats_summary.json');
+      if (res.ok) stats = await res.json();
+    } catch (e) {
+      console.warn('Could not load data/stats_summary.json', e);
     }
+  }
+  if (!reviewCases || reviewCases.length === 0) {
+    try {
+      const res = await fetch('data/review_queue.json');
+      if (res.ok) reviewCases = await res.json();
+    } catch (e) {
+      console.warn('Could not load data/review_queue.json', e);
+    }
+  }
 
     // Update KPI Cards if stats loaded
     if (stats) {

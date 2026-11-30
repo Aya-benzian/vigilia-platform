@@ -450,7 +450,27 @@ document.addEventListener('DOMContentLoaded', async () => {
       btnSubmit.disabled = true;
       btnSubmit.innerHTML = 'Enregistrement en cours...';
 
-      // Save to audit history in localStorage
+      // 1. Dual Mode: Dispatch to Spring Boot Backend API if online
+      const API_BASE = window.VIGILIA_API_URL || 'http://localhost:8080';
+      const backendDecision = decision === 'approve' ? 'APPROVED' : (decision === 'reject' ? 'REJECTED' : 'PENDING_REVIEW');
+      
+      if (backendDecision === 'APPROVED' || backendDecision === 'REJECTED') {
+        fetch(`${API_BASE}/api/v1/risk/reviews/${currentCase.id}/decision`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            analystId: '00000000-0000-0000-0000-000000000001',
+            decision: backendDecision,
+            reason: `[${code}] ${text}`.substring(0, 500)
+          })
+        }).then(res => {
+          if (res.ok) console.log(`[VIGILIA API] Decision synced to Backend (risk.review_decisions) for case ${currentCase.id}`);
+        }).catch(err => {
+          console.debug('[VIGILIA API] Backend not reachable, saved to local audit log.');
+        });
+      }
+
+      // 2. Save to audit history in localStorage
       try {
         const decisions = JSON.parse(localStorage.getItem('vigilia_analyst_decisions') || '[]');
         const record = {

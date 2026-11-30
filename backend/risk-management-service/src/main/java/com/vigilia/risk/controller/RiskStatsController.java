@@ -5,12 +5,14 @@ import com.vigilia.risk.dto.LiveStatsResponse;
 import com.vigilia.risk.repository.RiskEvaluationRepository;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/risk/stats")
+@CrossOrigin(origins = {"http://localhost:8087", "http://127.0.0.1:8087", "http://localhost:5173", "http://localhost:3000", "*"})
 public class RiskStatsController {
 
     private final RiskEvaluationRepository repo;

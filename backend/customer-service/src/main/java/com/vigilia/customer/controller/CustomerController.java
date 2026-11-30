@@ -19,6 +19,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/customers")
+@CrossOrigin(origins = {"http://localhost:8087", "http://127.0.0.1:8087", "http://localhost:5173", "http://localhost:3000", "*"})
 @Tag(name = "Customer Management", description = "Endpoints for authenticated customer profile, preferences, and beneficiaries")
 public class CustomerController {
 

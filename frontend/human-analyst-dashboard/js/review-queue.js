@@ -43,14 +43,60 @@ document.addEventListener('DOMContentLoaded', async () => {
     return { main, sub };
   };
 
-  // ── Load Real Cases ───────────────────────────────────────────────
+  // ── Load Real Cases (Dual-Mode: Spring Boot API with fallback) ────
+  const API_BASE = window.VIGILIA_API_URL || 'http://localhost:8080';
   try {
-    const res = await fetch('data/review_queue.json');
-    if (res.ok) {
-      allCases = await res.json();
+    const liveRes = await fetch(`${API_BASE}/api/v1/risk/reviews/pending?size=100`).catch(() => null);
+    if (liveRes && liveRes.ok) {
+      const body = await liveRes.json();
+      const content = body.data?.content || body.data || body;
+      if (Array.isArray(content) && content.length > 0) {
+        allCases = content.map(rc => ({
+          id: rc.id,
+          case_number: `VG-${(rc.id || '').substring(0, 4).toUpperCase()}`,
+          transaction_id: rc.transactionId,
+          transaction_type: rc.transactionType || 'TRANSFER',
+          amount: rc.amount || 0,
+          currency: rc.currency || 'EUR',
+          status: rc.status || 'PENDING_REVIEW',
+          created_at: rc.openedAt || new Date().toISOString(),
+          customer: {
+            id: rc.customerId || '',
+            name: rc.customerName || 'Client Vigilia',
+            account_number: rc.customerAccount || 'VGL-XX-0000',
+            city: rc.city || 'Paris',
+            country: rc.country || 'FR'
+          },
+          counterparty: {
+            name: rc.counterpartyName || 'Bénéficiaire',
+            category: rc.category || 'Virement'
+          },
+          risk: {
+            evaluation_id: rc.riskEvaluation?.id,
+            fraud_probability: rc.riskEvaluation?.fraudProbability || 0.85,
+            uncertainty: rc.riskEvaluation?.uncertainty || 0.15,
+            decision: rc.riskEvaluation?.decision || 'PENDING_REVIEW',
+            reason: rc.riskEvaluation?.decisionReason || 'MANUAL_REVIEW_REQUIRED',
+            risk_level: rc.priority || 'MEDIUM',
+            is_ambiguous: (rc.riskEvaluation?.uncertainty || 0) > 0.1
+          }
+        }));
+      }
     }
   } catch (e) {
-    console.error('Failed to load review_queue.json:', e);
+    console.debug('Backend API offline, falling back to review_queue.json', e);
+  }
+
+  // Fallback to Aya's synthetic dataset
+  if (allCases.length === 0) {
+    try {
+      const res = await fetch('data/review_queue.json');
+      if (res.ok) {
+        allCases = await res.json();
+      }
+    } catch (e) {
+      console.error('Failed to load review_queue.json:', e);
+    }
   }
 
   // Update Tab Header Counts

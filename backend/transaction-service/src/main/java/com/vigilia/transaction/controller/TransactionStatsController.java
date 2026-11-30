@@ -4,6 +4,7 @@ import com.vigilia.transaction.dto.ApiResponse;
 import com.vigilia.transaction.dto.TransactionStatsResponse;
 import com.vigilia.transaction.repository.TransactionRepository;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -12,6 +13,7 @@ import java.math.BigDecimal;
 
 @RestController
 @RequestMapping("/api/v1/transactions/stats")
+@CrossOrigin(origins = {"http://localhost:8087", "http://127.0.0.1:8087", "http://localhost:5173", "http://localhost:3000", "*"})
 public class TransactionStatsController {
 
     private final TransactionRepository repo;
