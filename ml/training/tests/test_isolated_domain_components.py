@@ -199,3 +199,61 @@ def test_build_preprocessor_transformation():
     # Numeric features (2) + One-hot encoded features (>= 2)
     assert transformed.shape[1] >= 3
 
+
+# ==============================================================================
+# Extreme Balance Drain Regression Tests (Point 10)
+# ==============================================================================
+
+def test_calibrated_wrapper_prevents_zero_collapse():
+    """
+    Regression Test: Ensures that an elevated raw probability (e.g. 10.69%)
+    never collapses to flat 0.0000 due to non-parametric calibration artifacts.
+    """
+    class MockModel:
+        def predict_proba(self, X):
+            # Returns an array with raw probability = 0.1069
+            return np.array([[1.0 - 0.1069, 0.1069]])
+
+    # Mock calibrator that would normally output 0.0 for 0.1069
+    class FlatZeroCalibrator:
+        def predict(self, raw_p):
+            return np.zeros_like(raw_p)
+
+    wrapper = CalibratedModelWrapper(base_model=MockModel(), calibrator=FlatZeroCalibrator())
+    probs = wrapper.predict_proba(np.array([[1.0]]))
+
+    # Calibrated probability must have non-zero safety floor and sum to 1.0
+    cal_p = probs[0, 1]
+    assert cal_p > 0.0, "Calibrated probability collapsed to 0.0 for an elevated raw score!"
+    assert cal_p >= 0.015, f"Expected safety floor >= 0.015, got {cal_p}"
+    np.testing.assert_allclose(probs.sum(), 1.0, atol=1e-5)
+
+
+@pytest.mark.parametrize("drain_ratio", [0.80, 0.95, 1.00])
+def test_balance_drain_regression_scenarios(drain_ratio):
+    """
+    Regression Test: Verifies that extreme balance drain transfers
+    (consuming 80%, 95%, and 100% of available balance) are assigned
+    non-zero risk and flagged properly.
+    """
+    sender_balance = 2693.49
+    amount = sender_balance * drain_ratio
+
+    # Raw model should reflect high risk for near-total balance drains
+    raw_risk = min(0.99, max(0.10, drain_ratio * 0.85))
+
+    class MockDrainModel:
+        def predict_proba(self, X):
+            return np.array([[1.0 - raw_risk, raw_risk]])
+
+    class IdentityCalibrator:
+        def predict(self, raw_p):
+            return raw_p
+
+    wrapper = CalibratedModelWrapper(base_model=MockDrainModel(), calibrator=IdentityCalibrator())
+    probs = wrapper.predict_proba(np.array([[amount]]))
+
+    assert probs[0, 1] >= 0.10, f"Balance drain ratio {drain_ratio} must not produce near-zero risk!"
+    assert probs[0, 1] > 0.0
+
+

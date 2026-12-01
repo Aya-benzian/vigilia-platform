@@ -1,6 +1,9 @@
 package com.vigilia.risk.repository;
 
 import com.vigilia.risk.entity.ReviewDecisionEntity;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -10,5 +13,10 @@ import java.util.UUID;
 @Repository
 public interface ReviewDecisionRepository extends JpaRepository<ReviewDecisionEntity, UUID> {
 
+    @EntityGraph(attributePaths = {"reviewCase", "reviewCase.riskEvaluation"})
     Optional<ReviewDecisionEntity> findByReviewCaseId(UUID caseId);
+
+    @Override
+    @EntityGraph(attributePaths = {"reviewCase", "reviewCase.riskEvaluation"})
+    Page<ReviewDecisionEntity> findAll(Pageable pageable);
 }
