@@ -2219,7 +2219,7 @@
         if (userRole === 'ADMIN' || userRole === 'MONITOR' || userRole === 'SRE') {
           dashboardUrl = '/monitor/dashboard.html';
         } else if (userRole === 'ANALYST') {
-          dashboardUrl = '/monitor/live-transactions.html';
+          dashboardUrl = '/analyst/analyst-overview.html';
         } else {
           dashboardUrl = '/customer/overview.html';
         }
@@ -2241,11 +2241,16 @@
           <button type="button" class="btn-nav-signout" id="btn-logout" title="Sign Out">Sign Out</button>
         `;
 
-        // Also update customer persona card button if logged in as customer
+        // Also update persona card button if logged in as customer or analyst
         if (userRole === 'CUSTOMER') {
           const customerCardBtn = document.querySelector('a[href="login.html?role=customer"]');
           if (customerCardBtn) {
             customerCardBtn.setAttribute('href', '/customer/overview.html');
+          }
+        } else if (userRole === 'ANALYST') {
+          const analystCardBtn = document.querySelector('a[href="login.html?role=analyst"]');
+          if (analystCardBtn) {
+            analystCardBtn.setAttribute('href', '/analyst/analyst-overview.html');
           }
         }
 

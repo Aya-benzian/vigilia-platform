@@ -10,23 +10,25 @@ Ce dossier regroupe l'ensemble des composants, pages HTML, styles CSS, contrôle
 ## 📁 Structure du Dossier
 
 ```text
-human-analyst-dashboard/
+frontend/src/analyst/
 ├── analyst-overview.html       # Page 1 : Vue d'ensemble du poste de travail (KPIs, SLA, File Prioritaire)
 ├── review-queue.html           # Page 2 : Espace de traitement des dossiers (Filtres, Conformal Prediction)
 ├── case-investigation.html     # Page 3 : Enquête approfondie & Décision (SHAP, Isolation Forest, Seuils τ)
 ├── decision-history.html       # Page 4 : Historique des décisions & Journal d'Audit (Export CSV / ML)
 ├── README.md                   # Documentation technique et guide d'utilisation
-├── assets/                     # Ressources visuelles officielles
-│   ├── vigilia-logo-mark.png   # Logo officiel Vigilia (Navy 'V' + Orange trapezoid)
-│   ├── login-shield-illustration.png # Illustration 3D glassmorphic du bouclier
-│   └── favicon.png             # Favicon
 ├── css/                        # Feuilles de styles modulaires
 │   ├── analyst-overview.css    # Styles spécifiques à la vue d'ensemble
 │   ├── review-queue.css        # Styles de la file d'attente et des tableaux
 │   └── variables.css           # Système de design global & Design Tokens Vigilia
+├── data/                       # Jeux de données statiques de repli (Dual Mode)
+│   ├── review_queue.json
+│   ├── stats_summary.json
+│   └── synthetic_cases.json
 └── js/                         # Contrôleurs interactifs JavaScript
     ├── analyst-overview.js     # Horloge UTC, compte à rebours SLA, actions rapides
-    └── review-queue.js         # Filtrage dynamique, sélection, détection d'ambiguïté
+    ├── review-queue.js         # Filtrage dynamique, sélection, détection d'ambiguïté
+    ├── case-investigation.js   # Enquête détaillée et soumission de décision
+    └── decision-history.js     # Journal d'audit et exports CSV / ML
 ```
 
 ---
@@ -101,9 +103,9 @@ human-analyst-dashboard/
 
 Les pages sont directement servies par le conteneur Nginx sur le port `8087` :
 
-- **Vue d'ensemble** : [http://localhost:8087/analyst-overview.html](http://localhost:8087/analyst-overview.html)
-- **File de traitement** : [http://localhost:8087/review-queue.html](http://localhost:8087/review-queue.html)
-- **Dossier d'investigation** : [http://localhost:8087/case-investigation.html?case=VG-2048](http://localhost:8087/case-investigation.html?case=VG-2048)
-- **Historique & Audit** : [http://localhost:8087/decision-history.html](http://localhost:8087/decision-history.html)
+- **Vue d'ensemble** : [http://localhost:8087/analyst/analyst-overview.html](http://localhost:8087/analyst/analyst-overview.html)
+- **File de traitement** : [http://localhost:8087/analyst/review-queue.html](http://localhost:8087/analyst/review-queue.html)
+- **Dossier d'investigation** : [http://localhost:8087/analyst/case-investigation.html?case=VG-2048](http://localhost:8087/analyst/case-investigation.html?case=VG-2048)
+- **Historique & Audit** : [http://localhost:8087/analyst/decision-history.html](http://localhost:8087/analyst/decision-history.html)
 
-*(Également accessibles sous le chemin dédié `/human-analyst-dashboard/...`)*
+*(Également accessibles en développement Vite sous `/analyst/...`)*

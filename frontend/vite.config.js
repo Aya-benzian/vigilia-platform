@@ -1,10 +1,35 @@
+import { copyFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { defineConfig, loadEnv } from 'vite';
+
+/**
+ * Copies static fallback JSON datasets for the analyst workspace into dist/analyst/data/
+ * so dual-mode fallback fetch('data/*.json') works in production builds as well as vite dev.
+ */
+function copyAnalystDataPlugin() {
+  return {
+    name: 'copy-analyst-data',
+    closeBundle() {
+      const srcDir = resolve(process.cwd(), 'src/analyst/data');
+      const outDir = resolve(process.cwd(), 'dist/analyst/data');
+      if (!existsSync(srcDir)) return;
+      mkdirSync(outDir, { recursive: true });
+      for (const file of readdirSync(srcDir)) {
+        if (file.endsWith('.json')) {
+          copyFileSync(resolve(srcDir, file), resolve(outDir, file));
+        }
+      }
+    },
+  };
+}
 
 export default defineConfig(({ mode }) => {
   // Load env variables for the current mode (development / production)
   const env = loadEnv(mode, process.cwd(), '');
 
   return {
+    plugins: [copyAnalystDataPlugin()],
+
     // ─── Source root: all HTML pages live directly in src/
     root: 'src',
 
@@ -20,6 +45,10 @@ export default defineConfig(({ mode }) => {
           login:              'login.html',
           monitor:            'monitor/dashboard.html',
           liveTransactions:   'monitor/live-transactions.html',
+          analystOverview:      'analyst/analyst-overview.html',
+          analystReviewQueue:   'analyst/review-queue.html',
+          analystInvestigation: 'analyst/case-investigation.html',
+          analystHistory:       'analyst/decision-history.html',
           customerOverview:      'customer/overview.html',
           customerWallet:        'customer/wallet.html',
           customerTransactions:  'customer/transactions.html',

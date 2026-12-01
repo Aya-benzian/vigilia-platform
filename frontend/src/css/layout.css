@@ -32,12 +32,14 @@
 }
 
 vigilia-sidebar,
-customer-sidebar {
+customer-sidebar,
+analyst-sidebar {
   display: contents;
 }
 
 vigilia-top-navbar,
-customer-navbar {
+customer-navbar,
+analyst-navbar {
   display: block;
   flex-shrink: 0;
   width: 100%;

@@ -11,6 +11,8 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import jakarta.persistence.LockModeType;
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -30,6 +32,34 @@ public interface ReviewCaseRepository extends JpaRepository<ReviewCaseEntity, UU
 
     @EntityGraph(attributePaths = {"riskEvaluation"})
     Page<ReviewCaseEntity> findByStatusAndAssignedAnalystId(String status, UUID analystId, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"riskEvaluation"})
+    List<ReviewCaseEntity> findByStatusIn(List<String> statuses);
+
+    @EntityGraph(attributePaths = {"riskEvaluation"})
+    List<ReviewCaseEntity> findTop10ByOrderByOpenedAtDesc();
+
+    long countByStatus(String status);
+
+    long countByStatusIn(List<String> statuses);
+
+    long countByStatusAndAssignedAnalystId(String status, UUID analystId);
+
+    @Query("SELECT COUNT(rc) FROM ReviewCaseEntity rc WHERE rc.status IN ('OPEN', 'CLAIMED') AND (rc.priority = 'CRITICAL' OR rc.slaDueAt <= :deadline)")
+    long countCriticalOrUrgentCases(@Param("deadline") Instant deadline);
+
+    @Query("SELECT COUNT(rc) FROM ReviewCaseEntity rc WHERE rc.status IN ('OPEN', 'CLAIMED') AND rc.slaDueAt < :now")
+    long countOverdueCases(@Param("now") Instant now);
+
+    long countByStatusAndResolvedAtGreaterThanEqual(String status, Instant start);
+
+    long countByStatusAndResolvedAtGreaterThanEqualAndResolvedAtLessThan(String status, Instant start, Instant end);
+
+    @Query("SELECT COUNT(rc) FROM ReviewCaseEntity rc WHERE rc.status = 'RESOLVED' AND rc.resolvedAt IS NOT NULL AND rc.resolvedAt <= rc.slaDueAt")
+    long countSlaCompliantResolvedCases();
+
+    @Query("SELECT rc.openedAt, rc.priority, rc.riskEvaluation.fraudProbability FROM ReviewCaseEntity rc WHERE rc.openedAt >= :since")
+    List<Object[]> findOpenedAtPriorityAndProbSince(@Param("since") Instant since);
 
     @Override
     @EntityGraph(attributePaths = {"riskEvaluation"})

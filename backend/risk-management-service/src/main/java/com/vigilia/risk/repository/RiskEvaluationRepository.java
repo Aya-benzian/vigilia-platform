@@ -4,8 +4,10 @@ import com.vigilia.risk.entity.RiskEvaluationEntity;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -43,4 +45,12 @@ public interface RiskEvaluationRepository extends JpaRepository<RiskEvaluationEn
     // Latest model version
     @Query("SELECT r.modelVersion FROM RiskEvaluationEntity r WHERE r.modelVersion IS NOT NULL ORDER BY r.createdAt DESC")
     List<String> findLatestModelVersions(Pageable pageable);
+
+    // Trend aggregation & recent activity
+    @Query("SELECT r.createdAt, r.decision FROM RiskEvaluationEntity r WHERE r.createdAt >= :since")
+    List<Object[]> findCreatedAtAndDecisionSince(@Param("since") Instant since);
+
+    List<RiskEvaluationEntity> findTop10ByOrderByCreatedAtDesc();
+
+    List<RiskEvaluationEntity> findTop10ByDecisionInOrderByCreatedAtDesc(List<String> decisions);
 }

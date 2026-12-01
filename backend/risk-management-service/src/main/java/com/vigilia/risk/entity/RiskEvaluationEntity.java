@@ -1,5 +1,6 @@
 package com.vigilia.risk.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import com.vigilia.risk.dto.ShapContribution;
 import org.hibernate.annotations.JdbcTypeCode;
@@ -66,6 +67,7 @@ public class RiskEvaluationEntity {
     @Column(name = "ml_status", nullable = false, length = 20)
     private String mlStatus;
 
+    @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "policy_id")
     private DecisionPolicyEntity policy;

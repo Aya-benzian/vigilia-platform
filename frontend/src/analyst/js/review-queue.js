@@ -3,6 +3,9 @@
  * Connected with Aya's Synthetic Dataset (242 flagged cases, 2,018 total)
  */
 
+import '../../js/components/analyst/sidebar.js';
+import '../../js/components/analyst/top-navbar.js';
+
 document.addEventListener('DOMContentLoaded', async () => {
   // ── Elements ──────────────────────────────────────────────────────
   const tbody = document.getElementById('rqTableBody');
