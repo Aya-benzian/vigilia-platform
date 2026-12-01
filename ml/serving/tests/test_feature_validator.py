@@ -105,6 +105,8 @@ def valid_transfer_features() -> Dict[str, Any]:
         "sender_txn_count_24h": 38,
         "amount_to_balance_ratio": 2.97,
         "history_length": 137,
+        "balance_drain_pct": 1.0,
+        "cold_start_drain_interaction": 0.007246,
     }
 
 
@@ -138,9 +140,9 @@ def test_validator_metadata_methods(validator: FeatureSpecValidator) -> None:
     assert validator.get_canonical_version("purchase") == "purchase-v2"
     assert validator.get_canonical_version("transfer") == "transfer-v2"
     assert validator.get_feature_count("purchase") == 29
-    assert validator.get_feature_count("transfer") == 20
+    assert validator.get_feature_count("transfer") == 22
     assert len(validator.get_expected_features("purchase")) == 29
-    assert len(validator.get_expected_features("transfer")) == 20
+    assert len(validator.get_expected_features("transfer")) == 22
 
 
 def test_base_feature_spec_validator_alias(validator: FeatureSpecValidator) -> None:
@@ -167,7 +169,7 @@ def test_validate_transfer_success(
     validator: FeatureSpecValidator, valid_transfer_features: Dict[str, Any]
 ) -> None:
     result = validator.validate("transfer", valid_transfer_features, feature_spec_version="transfer-v2")
-    assert len(result) == 20
+    assert len(result) == 22
     expected_order = [f["name"] for f in validator.get_expected_features("transfer")]
     assert list(result.keys()) == expected_order
     assert isinstance(result["amount"], float)
@@ -465,12 +467,14 @@ def test_transfer_cold_start_vector_accepted_without_modification(
         for feat in validator.get_expected_features("transfer")
     }
     result = validator.validate("transfer", cold_start_transfer)
-    assert len(result) == 20
+    assert len(result) == 22
     assert result["is_new_recipient"] == 1
     assert result["days_since_last_pair_transfer"] == 30.0
     assert result["pair_transfer_count"] == 0
     assert result["history_length"] == 0
     assert result["sender_avg_amount"] == 0.0
+    assert result["balance_drain_pct"] == 0.0
+    assert result["cold_start_drain_interaction"] == 0.0
 
 
 # =====================================================================

@@ -62,7 +62,7 @@ if str(_SRC_DIR) not in sys.path:
 
 from calibrated_wrapper import CalibratedModelWrapper
 from config import ARTIFACTS_DIR, DATA_INT_DIR, REPORTS_DIR, SEED
-from cross_domain_features import PURCHASE_COLUMNS_29, TRANSFER_COLUMNS_20
+from cross_domain_features import PURCHASE_COLUMNS_29, TRANSFER_COLUMNS_22
 from stats_tests import _cohen_d
 from train_isolated_domains import build_preprocessor, split_chronological
 
@@ -525,11 +525,11 @@ def main() -> None:
         cat_cols=["merchant_category"],
     )
 
-    # 2. Transfer Domain (20 Features)
+    # 2. Transfer Domain (22 Features)
     run_isolated_domain_pipeline(
         domain_name="transfer",
         data_path=TRANSFER_DATA,
-        feature_cols=TRANSFER_COLUMNS_20,
+        feature_cols=TRANSFER_COLUMNS_22,
         cat_cols=[],
     )
 

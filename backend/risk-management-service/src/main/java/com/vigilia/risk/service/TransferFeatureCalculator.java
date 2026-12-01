@@ -116,14 +116,22 @@ public class TransferFeatureCalculator {
         f.put("sender_txn_count_1h",    (int) senderTxn1h);
         f.put("sender_txn_count_24h",   (int) senderTxn24h);
 
-        // 6. Balance & reliability (2)
+        // 6. Balance & reliability (4)
         double senderBalance = req.getSenderBalance() != null ? req.getSenderBalance() : 0.0;
         double balanceRatio  = amount / Math.max(senderBalance, 1.0);
-        f.put("amount_to_balance_ratio", balanceRatio);
-        f.put("history_length",          senderHistory.size());
+        int isNewRecipient   = (int) recipientRelStats[0];
+        int historyLength    = senderHistory.size();
+        double balanceDrainPct = senderBalance > 0.0
+                ? Math.min(1.0, Math.max(0.0, amount / senderBalance))
+                : 0.0;
+        double coldStartDrainInteraction = balanceDrainPct * isNewRecipient * (1.0 / (1.0 + historyLength));
+        f.put("amount_to_balance_ratio",      balanceRatio);
+        f.put("history_length",               historyLength);
+        f.put("balance_drain_pct",            balanceDrainPct);
+        f.put("cold_start_drain_interaction", coldStartDrainInteraction);
 
-        log.debug("[FEAT-TRANSFER] senderId={} historyLen={} isNewRecipient={} balanceRatio={}",
-                senderId, senderHistory.size(), (int) recipientRelStats[0], balanceRatio);
+        log.debug("[FEAT-TRANSFER] senderId={} historyLen={} isNewRecipient={} balanceRatio={} balanceDrainPct={}",
+                senderId, historyLength, isNewRecipient, balanceRatio, balanceDrainPct);
         return f;
     }
 

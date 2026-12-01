@@ -162,7 +162,7 @@ class HealthResponse(BaseModel):
 class PredictionRequest(BaseModel):
     """
     Generic feature request schema for Design 2 serving endpoints (/predict/purchase, /predict/transfer).
-    Enforces authoritative V2 specifications ('purchase-v2' for Purchase: 29 features, 'transfer-v2' for Transfer: 20 features).
+    Enforces authoritative V2 specifications ('purchase-v2' for Purchase: 29 features, 'transfer-v2' for Transfer: 22 features).
     """
     model_config = ConfigDict(
         extra="forbid",
@@ -225,11 +225,11 @@ class PredictionRequest(BaseModel):
             "category_share, merchant_visit_count, avg_distance_home_km, distance_zscore, txn_count_1h, "
             "txn_count_24h, txn_count_7d, amount_sum_24h, time_since_last_txn_s, is_new_merchant, is_new_category, "
             "history_length, days_since_first_txn.\n"
-            "- 'transfer-v2' (20 features): amount, log_amount, hour_of_day, day_of_week, sender_avg_amount, "
+            "- 'transfer-v2' (22 features): amount, log_amount, hour_of_day, day_of_week, sender_avg_amount, "
             "sender_std_amount, sender_max_amount, amount_to_avg_ratio, sender_amount_zscore, is_new_recipient, "
             "pair_transfer_count, recipient_share, days_since_last_pair_transfer, distinct_recipients_30d, "
             "recipient_inbound_count_24h, recipient_unique_senders_24h, sender_txn_count_1h, sender_txn_count_24h, "
-            "amount_to_balance_ratio, history_length.\n"
+            "amount_to_balance_ratio, history_length, balance_drain_pct, cold_start_drain_interaction.\n"
             "Values must be numeric (int/float, non-NaN, non-Inf) or non-empty string for merchant_category. Nulls and booleans are rejected."
         ),
     )
@@ -788,6 +788,8 @@ _TRANSFER_RAW_FEATURES: List[Tuple[str, str, Any]] = [
     ("sender_txn_count_24h", "int", 0),
     ("amount_to_balance_ratio", "float", 0.0),
     ("history_length", "int", 0),
+    ("balance_drain_pct", "float", 0.0),
+    ("cold_start_drain_interaction", "float", 0.0),
 ]
 
 CANONICAL_FEATURE_SPECS: Dict[str, Dict[str, Any]] = {
@@ -799,7 +801,7 @@ CANONICAL_FEATURE_SPECS: Dict[str, Dict[str, Any]] = {
 class FeatureSpecValidator:
     """
     Authoritative V2 feature specification validator for Vigilia M2 ML Serving.
-    Enforces canonical M1 V2 specifications (purchase-v2: 29 features, transfer-v2: 20 features).
+    Enforces canonical M1 V2 specifications (purchase-v2: 29 features, transfer-v2: 22 features).
     """
 
     def __init__(self, specs: Optional[Dict[str, Dict[str, Any]]] = None) -> None:

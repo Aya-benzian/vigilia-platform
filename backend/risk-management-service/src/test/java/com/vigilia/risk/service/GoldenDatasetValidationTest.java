@@ -55,14 +55,15 @@ class GoldenDatasetValidationTest {
             "is_new_category", "history_length", "days_since_first_txn"
     );
 
-    private static final Set<String> EXPECTED_TRANSFER_COLUMNS_20 = Set.of(
+    private static final Set<String> EXPECTED_TRANSFER_COLUMNS_22 = Set.of(
             "amount", "log_amount", "hour_of_day", "day_of_week",
             "sender_avg_amount", "sender_std_amount", "sender_max_amount",
             "amount_to_avg_ratio", "sender_amount_zscore", "is_new_recipient",
             "pair_transfer_count", "recipient_share", "days_since_last_pair_transfer",
             "distinct_recipients_30d", "recipient_inbound_count_24h",
             "recipient_unique_senders_24h", "sender_txn_count_1h", "sender_txn_count_24h",
-            "amount_to_balance_ratio", "history_length"
+            "amount_to_balance_ratio", "history_length",
+            "balance_drain_pct", "cold_start_drain_interaction"
     );
 
     @Mock
@@ -153,8 +154,8 @@ class GoldenDatasetValidationTest {
         for (int i = 0; i < sampleSize; i++) {
             Map<String, Object> row = rows.get(i);
             assertThat(row.keySet())
-                    .as("Row %d should contain exactly all 20 transfer-v2 features", i)
-                    .containsAll(EXPECTED_TRANSFER_COLUMNS_20);
+                    .as("Row %d should contain all 22 transfer-v2 features", i)
+                    .containsAll(EXPECTED_TRANSFER_COLUMNS_22);
 
             double amount = ((Number) row.get("amount")).doubleValue();
             double logAmount = ((Number) row.get("log_amount")).doubleValue();
@@ -232,8 +233,8 @@ class GoldenDatasetValidationTest {
     }
 
     @Test
-    @DisplayName("Task 8: TransferFeatureCalculator generates all 20 features matching golden schema")
-    void transferFeatureCalculator_computesAll20FeaturesConsistentWithGolden() {
+    @DisplayName("Task 8: TransferFeatureCalculator generates all 22 features matching golden schema")
+    void transferFeatureCalculator_computesAll22FeaturesConsistentWithGolden() {
         UUID senderId = UUID.randomUUID();
         Instant now = Instant.parse("2026-06-15T09:15:00Z");
 
@@ -264,8 +265,8 @@ class GoldenDatasetValidationTest {
 
         Map<String, Object> features = transferCalculator.compute(req);
 
-        // 1. Must produce exactly the 20 keys
-        assertThat(features.keySet()).containsExactlyInAnyOrderElementsOf(EXPECTED_TRANSFER_COLUMNS_20);
+        // 1. Must produce exactly the 22 keys
+        assertThat(features.keySet()).containsExactlyInAnyOrderElementsOf(EXPECTED_TRANSFER_COLUMNS_22);
 
         // 2. Validate individual values
         assertThat((Double) features.get("amount")).isEqualTo(500.0);
@@ -279,5 +280,7 @@ class GoldenDatasetValidationTest {
         assertThat((Integer) features.get("pair_transfer_count")).isEqualTo(1);
         assertThat((Double) features.get("amount_to_balance_ratio")).isCloseTo(500.0 / 2000.0, offset(1e-4));
         assertThat((Integer) features.get("history_length")).isEqualTo(1);
+        assertThat((Double) features.get("balance_drain_pct")).isCloseTo(0.25, offset(1e-6));
+        assertThat((Double) features.get("cold_start_drain_interaction")).isCloseTo(0.0, offset(1e-6));
     }
 }

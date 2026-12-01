@@ -61,7 +61,7 @@ PURCHASE_COLUMNS_29 = [
     "days_since_first_txn",
 ]
 
-TRANSFER_COLUMNS_20 = [
+TRANSFER_COLUMNS_22 = [
     "amount",
     "log_amount",
     "hour_of_day",
@@ -82,7 +82,12 @@ TRANSFER_COLUMNS_20 = [
     "sender_txn_count_24h",
     "amount_to_balance_ratio",
     "history_length",
+    "balance_drain_pct",
+    "cold_start_drain_interaction",
 ]
+
+# Legacy alias retained only for external callers referencing the prior 20-feature list
+TRANSFER_COLUMNS_20 = TRANSFER_COLUMNS_22[:20]
 
 PURCHASE_COLUMNS_48 = [
     "amount",
@@ -135,7 +140,7 @@ PURCHASE_COLUMNS_48 = [
     "days_since_last_review",
 ]
 
-TRANSFER_COLUMNS_38 = [
+TRANSFER_COLUMNS_40 = [
     "amount",
     "log_amount",
     "hour_of_day",
@@ -156,6 +161,8 @@ TRANSFER_COLUMNS_38 = [
     "sender_txn_count_24h",
     "amount_to_balance_ratio",
     "history_length",
+    "balance_drain_pct",
+    "cold_start_drain_interaction",
     "purchase_count_24h",
     "purchase_amount_sum_24h",
     "time_since_last_purchase_s",
@@ -174,6 +181,11 @@ TRANSFER_COLUMNS_38 = [
     "reviews_30d",
     "rejections_30d",
     "days_since_last_review",
+]
+
+TRANSFER_COLUMNS_38 = [
+    c for c in TRANSFER_COLUMNS_40
+    if c not in {"balance_drain_pct", "cold_start_drain_interaction"}
 ]
 
 
@@ -457,9 +469,15 @@ class PointInTimeLedger:
         f_sender_txn_count_1h = int(len(tout_1h))
         f_sender_txn_count_24h = int(len(tout_24h))
 
-        # 6. Balance & Reliability (2)
+        # 6. Balance & Reliability (4)
         f_amount_to_balance_ratio = float(amt / max(oldbalance, 1.0))
         f_history_length = int(len(past_tout))
+        f_balance_drain_pct = (
+            float(np.clip(amt / oldbalance, 0.0, 1.0)) if oldbalance > 0.0 else 0.0
+        )
+        f_cold_start_drain_interaction = float(
+            f_balance_drain_pct * f_is_new_recipient * (1.0 / (1.0 + f_history_length))
+        )
 
         # 7. Cross-domain 24h (4)
         p_24h = [p for p in past_p if p[0] >= t - 86400.0]
@@ -524,6 +542,8 @@ class PointInTimeLedger:
             "sender_txn_count_24h": f_sender_txn_count_24h,
             "amount_to_balance_ratio": f_amount_to_balance_ratio,
             "history_length": f_history_length,
+            "balance_drain_pct": f_balance_drain_pct,
+            "cold_start_drain_interaction": f_cold_start_drain_interaction,
             "purchase_count_24h": f_purchase_count_24h,
             "purchase_amount_sum_24h": f_purchase_amount_sum_24h,
             "time_since_last_purchase_s": f_time_since_last_purchase_s,
