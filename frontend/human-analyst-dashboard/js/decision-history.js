@@ -16,21 +16,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   let filteredDecisions = [];
 
   // ── Formatters ────────────────────────────────────────────────────
-  const formatAmount = (amt, curr) => {
-    return new Intl.NumberFormat('fr-FR', {
-      style: 'currency',
-      currency: curr || 'EUR',
-      maximumFractionDigits: 2
-    }).format(amt || 0);
-  };
-
+  const formatAmount = (amt, curr) => window.VigiliaAnalystUtils.formatAmount(amt, curr);
   const formatDateParts = (isoStr) => {
-    if (!isoStr) return { date: '21 Nov 2026', time: '14:32:00' };
-    const d = new Date(isoStr);
-    return {
-      date: d.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }),
-      time: d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'UTC' })
-    };
+    const parts = window.VigiliaAnalystUtils.formatDate(isoStr, true);
+    return { date: parts.main, time: parts.sub };
   };
 
   // ── Load Dataset & Local Analyst Decisions ─────────────────────────
@@ -212,12 +201,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         <td>
           <span class="dh-pill-dec ${pillClass}">
             ${d.decision === 'Approved'
-              ? `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>`
-              : (d.decision === 'Rejected'
-                ? `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`
-                : `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg>`
-              )
-            }
+          ? `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>`
+          : (d.decision === 'Rejected'
+            ? `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`
+            : `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg>`
+          )
+        }
             <span>${d.decision}</span>
           </span>
         </td>
@@ -306,8 +295,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     const selectedReason = reasonSelect ? reasonSelect.value : 'all';
 
     filteredDecisions = allDecisions.filter(d => {
-      const matchQuery = !query || 
-        d.case_id.toLowerCase().includes(query) || 
+      const matchQuery = !query ||
+        d.case_id.toLowerCase().includes(query) ||
         d.transaction_id.toLowerCase().includes(query) ||
         d.analyst_name.toLowerCase().includes(query) ||
         d.reason.toLowerCase().includes(query);
@@ -359,7 +348,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           transaction_id: d.transaction_id,
           ground_truth_label: d.decision === 'Approved' ? 'legitimate' : 'fraud',
           annotator: d.analyst_name,
-          risk_score: parseFloat(d.score),
+          risk_score: Number.parseFloat(d.score),
           reason_code: d.reason,
           conformal_set: d.conf_set
         }))

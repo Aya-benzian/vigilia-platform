@@ -27,21 +27,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   let activeTab = 'unassigned'; // 'unassigned' | 'my_cases'
 
   // ── Helper: Formatters ────────────────────────────────────────────
-  const formatAmount = (amt, curr) => {
-    return new Intl.NumberFormat('fr-FR', {
-      style: 'currency',
-      currency: curr || 'EUR',
-      maximumFractionDigits: 2
-    }).format(amt || 0);
-  };
-
-  const formatDate = (isoStr) => {
-    if (!isoStr) return { main: '21 Nov 2026', sub: '14:32 UTC' };
-    const d = new Date(isoStr);
-    const main = d.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
-    const sub = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }) + ' UTC';
-    return { main, sub };
-  };
+  const formatAmount = (amt, curr) => window.VigiliaAnalystUtils.formatAmount(amt, curr);
+  const formatDate = (isoStr) => window.VigiliaAnalystUtils.formatDate(isoStr);
 
   // ── Load Real Cases (Dual-Mode: Spring Boot API with fallback) ────
   const API_BASE = window.VIGILIA_API_URL || 'http://localhost:8080';
@@ -51,36 +38,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const body = await liveRes.json();
       const content = body.data?.content || body.data || body;
       if (Array.isArray(content) && content.length > 0) {
-        allCases = content.map(rc => ({
-          id: rc.id,
-          case_number: `VG-${(rc.id || '').substring(0, 4).toUpperCase()}`,
-          transaction_id: rc.transactionId,
-          transaction_type: rc.transactionType || 'TRANSFER',
-          amount: rc.amount || 0,
-          currency: rc.currency || 'EUR',
-          status: rc.status || 'PENDING_REVIEW',
-          created_at: rc.openedAt || new Date().toISOString(),
-          customer: {
-            id: rc.customerId || '',
-            name: rc.customerName || 'Client Vigilia',
-            account_number: rc.customerAccount || 'VGL-XX-0000',
-            city: rc.city || 'Paris',
-            country: rc.country || 'FR'
-          },
-          counterparty: {
-            name: rc.counterpartyName || 'Bénéficiaire',
-            category: rc.category || 'Virement'
-          },
-          risk: {
-            evaluation_id: rc.riskEvaluation?.id,
-            fraud_probability: rc.riskEvaluation?.fraudProbability || 0.85,
-            uncertainty: rc.riskEvaluation?.uncertainty || 0.15,
-            decision: rc.riskEvaluation?.decision || 'PENDING_REVIEW',
-            reason: rc.riskEvaluation?.decisionReason || 'MANUAL_REVIEW_REQUIRED',
-            risk_level: rc.priority || 'MEDIUM',
-            is_ambiguous: (rc.riskEvaluation?.uncertainty || 0) > 0.1
-          }
-        }));
+        allCases = content.map(rc => window.VigiliaAnalystUtils.mapBackendReviewCase(rc));
       }
     }
   } catch (e) {
@@ -231,10 +189,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         </td>
         <td>
           <span class="rq-pill-domain ${isPurchase ? 'rq-domain-purchase' : 'rq-domain-transfer'}">
-            ${isPurchase 
-              ? `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg> <span>Purchase</span>`
-              : `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m17 2 4 4-4 4"></path><path d="M3 11v-1a4 4 0 0 1 4-4h14"></path><path d="m7 22-4-4 4-4"></path><path d="M21 13v1a4 4 0 0 1-4 4H3"></path></svg> <span>Transfer</span>`
-            }
+            ${isPurchase
+          ? `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg> <span>Purchase</span>`
+          : `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m17 2 4 4-4 4"></path><path d="M3 11v-1a4 4 0 0 1 4-4h14"></path><path d="m7 22-4-4 4-4"></path><path d="M21 13v1a4 4 0 0 1-4 4H3"></path></svg> <span>Transfer</span>`
+        }
           </span>
           <div style="font-size: 0.72rem; color: #64748b; margin-top: 2px;">${c.counterparty?.name || 'N/A'}</div>
         </td>
@@ -254,9 +212,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         </td>
         <td>
           ${isAmbiguous
-            ? `<span class="rq-conf-badge rq-conf-ambiguous" title="Incertitude statistique : [legit, fraud]">[legit, fraud]</span>`
-            : `<span class="rq-conf-badge rq-conf-fraud" style="background: #fee2e2; color: #dc2626; border-color: #fecaca;" title="Forte certitude Fraude">[fraud]</span>`
-          }
+          ? `<span class="rq-conf-badge rq-conf-ambiguous" title="Incertitude statistique : [legit, fraud]">[legit, fraud]</span>`
+          : `<span class="rq-conf-badge rq-conf-fraud" style="background: #fee2e2; color: #dc2626; border-color: #fecaca;" title="Forte certitude Fraude">[fraud]</span>`
+        }
           <div style="font-size: 0.68rem; color: #64748b; margin-top: 2px; font-family: monospace;">${reasonCode}</div>
         </td>
         <td>
@@ -380,7 +338,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   // ── Live SLA Countdown ────────────────────────────────────────────
   setInterval(() => {
     document.querySelectorAll('.rq-countdown').forEach(el => {
-      let secs = parseInt(el.getAttribute('data-secs') || '0', 10);
+      let secs = Number.parseInt(el.getAttribute('data-secs') || '0', 10);
       if (secs > 0) {
         secs--;
         el.setAttribute('data-secs', secs);
