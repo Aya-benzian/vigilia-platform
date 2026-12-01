@@ -3,6 +3,9 @@
  * Dynamic deep-dive investigation connected with Aya's Synthetic Dataset
  */
 
+import '../../js/components/analyst/sidebar.js';
+import '../../js/components/analyst/top-navbar.js';
+
 document.addEventListener('DOMContentLoaded', async () => {
   // ── 1. Query Params & Elements ────────────────────────────────────
   const params = new URLSearchParams(window.location.search);

@@ -8,6 +8,9 @@
 BEGIN;
 
 -- 0. Clean prior customer & transaction records for idempotency
+DELETE FROM risk.review_decisions;
+DELETE FROM risk.review_notes;
+DELETE FROM risk.review_cases;
 DELETE FROM risk.customer_activity;
 DELETE FROM risk.risk_evaluations;
 DELETE FROM transaction.wallet_ledger;
@@ -10751,5 +10754,103 @@ INSERT INTO risk.customer_activity (customer_id, transaction_id, transaction_typ
   ('f1afdb65-b289-4224-8ac9-778d8da8eee4', '5dc96097-0c90-4028-8185-300d971df5fd', 'PURCHASE', 1195.43, 'MERCHANT', 'SHOPPING', 43.260768, 5.388803, 'PENDING_REVIEW', '2026-11-21 10:00:36+00'),
   ('629c2ae3-1d9a-4659-82ec-9f2dfbf6e16f', 'f168c605-ce1a-4669-9bbc-6cbc409ca8f2', 'TRANSFER', 1934.24, 'f1afdb65-b289-4224-8ac9-778d8da8eee4', 'TRANSFER', 48.872594, 2.339825, 'PENDING_REVIEW', '2026-11-21 10:30:51+00'),
   ('2af43ab7-5e6f-4a07-8453-6f1d41992fdf', '996f7e88-67cb-4c39-b54f-1b928442906f', 'PURCHASE', 39.15, 'MERCHANT', 'FOOD_DELIVERY', 34.059960, -6.807485, 'APPROVED', '2026-11-21 10:58:02+00');
+
+-- Backfill human review cases & initial historical decisions for PENDING_REVIEW evaluations
+WITH analyst AS (
+  SELECT COALESCE(
+    (SELECT id FROM auth.users WHERE role = 'ANALYST' ORDER BY created_at ASC LIMIT 1),
+    'a0000000-0000-0000-0000-000000000002'::uuid
+  ) AS analyst_id
+),
+pending AS (
+  SELECT
+    re.id AS eval_id,
+    re.transaction_id,
+    re.fraud_probability,
+    re.created_at,
+    ROW_NUMBER() OVER (ORDER BY re.created_at DESC, re.id) AS rn,
+    COUNT(*) OVER () AS total_pending
+  FROM risk.risk_evaluations re
+  WHERE re.decision = 'PENDING_REVIEW'
+    AND NOT EXISTS (
+      SELECT 1 FROM risk.review_cases rc WHERE rc.transaction_id = re.transaction_id
+    )
+)
+INSERT INTO risk.review_cases (
+  transaction_id,
+  risk_evaluation_id,
+  status,
+  priority,
+  assigned_analyst_id,
+  sla_due_at,
+  opened_at,
+  claimed_at,
+  resolved_at
+)
+SELECT
+  p.transaction_id,
+  p.eval_id,
+  CASE
+    WHEN p.rn > GREATEST(18, p.total_pending - 18) THEN 'RESOLVED'
+    WHEN p.rn IN (1, 2) THEN 'CLAIMED'
+    ELSE 'OPEN'
+  END AS status,
+  CASE
+    WHEN COALESCE(p.fraud_probability, 0.50) >= 0.62 THEN 'CRITICAL'
+    WHEN COALESCE(p.fraud_probability, 0.50) >= 0.55 THEN 'HIGH'
+    WHEN COALESCE(p.fraud_probability, 0.50) >= 0.45 THEN 'MEDIUM'
+    ELSE 'LOW'
+  END AS priority,
+  CASE
+    WHEN p.rn > GREATEST(18, p.total_pending - 18) OR p.rn IN (1, 2) THEN a.analyst_id
+    ELSE NULL
+  END AS assigned_analyst_id,
+  CASE
+    WHEN p.rn > p.total_pending - 2 THEN CURRENT_TIMESTAMP + INTERVAL '2 hours'
+    WHEN p.rn > GREATEST(18, p.total_pending - 18) THEN p.created_at + INTERVAL '4 hours'
+    WHEN p.rn IN (1, 2) THEN CURRENT_TIMESTAMP + (p.rn * INTERVAL '11 minutes')
+    WHEN p.rn BETWEEN 3 AND 6 THEN CURRENT_TIMESTAMP + ((p.rn - 2) * INTERVAL '7 minutes')
+    WHEN p.rn BETWEEN 7 AND 10 THEN CURRENT_TIMESTAMP - ((p.rn - 6) * INTERVAL '5 minutes')
+    ELSE CURRENT_TIMESTAMP + INTERVAL '2 hours' + (p.rn * INTERVAL '2 minutes')
+  END AS sla_due_at,
+  p.created_at AS opened_at,
+  CASE
+    WHEN p.rn > GREATEST(18, p.total_pending - 18) THEN p.created_at + INTERVAL '15 minutes'
+    WHEN p.rn IN (1, 2) THEN CURRENT_TIMESTAMP - (p.rn * INTERVAL '6 minutes')
+    ELSE NULL
+  END AS claimed_at,
+  CASE
+    WHEN p.rn > p.total_pending - 2 THEN CURRENT_TIMESTAMP - ((p.total_pending - p.rn + 1) * INTERVAL '20 minutes')
+    WHEN p.rn > GREATEST(18, p.total_pending - 18) THEN p.created_at + INTERVAL '45 minutes'
+    ELSE NULL
+  END AS resolved_at
+FROM pending p
+CROSS JOIN analyst a
+ON CONFLICT (transaction_id) DO NOTHING;
+
+INSERT INTO risk.review_decisions (
+  case_id,
+  analyst_id,
+  decision,
+  reason_code,
+  notes,
+  created_at
+)
+SELECT
+  rc.id,
+  COALESCE(
+    rc.assigned_analyst_id,
+    (SELECT id FROM auth.users WHERE role = 'ANALYST' ORDER BY created_at ASC LIMIT 1),
+    'a0000000-0000-0000-0000-000000000002'::uuid
+  ),
+  CASE WHEN COALESCE(re.fraud_probability, 0.50) < 0.52 THEN 'APPROVED' ELSE 'REJECTED' END,
+  CASE WHEN COALESCE(re.fraud_probability, 0.50) < 0.52 THEN 'VERIFIED_CUSTOMER' ELSE 'CONFIRMED_FRAUD_PATTERN' END,
+  'Initial seeded analyst audit decision.',
+  COALESCE(rc.resolved_at, CURRENT_TIMESTAMP)
+FROM risk.review_cases rc
+JOIN risk.risk_evaluations re ON re.id = rc.risk_evaluation_id
+WHERE rc.status = 'RESOLVED'
+  AND NOT EXISTS (SELECT 1 FROM risk.review_decisions rd WHERE rd.case_id = rc.id)
+ON CONFLICT (case_id) DO NOTHING;
 
 COMMIT;

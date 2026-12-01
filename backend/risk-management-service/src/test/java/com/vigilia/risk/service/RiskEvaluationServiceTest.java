@@ -421,6 +421,38 @@ class RiskEvaluationServiceTest {
     // =========================================================================
 
     @Test
+    @DisplayName("Severe transfer balance drain → PENDING_REVIEW / HIGH_RISK_BALANCE_DRAIN")
+    void evaluate_severeBalanceDrain_pendingReview() {
+        RiskEvaluationRequest req = buildRequest(new BigDecimal("800.00"));
+        req.setTransactionType(TransactionType.TRANSFER);
+        req.setRecipientId("rec-drain");
+        req.setSenderBalance(1000.0); // Exactly 80% of the available balance.
+
+        DecisionPolicyEntity policy = buildPolicy();
+        policy.setTransactionType("TRANSFER");
+        MlPredictionResponse ml = buildMlResponse(0.05, 0.05);
+
+        when(evaluationRepository.existsByTransactionId(any())).thenReturn(false);
+        when(policyRepository.findByTransactionTypeAndIsActiveTrue("TRANSFER"))
+                .thenReturn(Optional.of(policy));
+        when(customerActivityService.countTransactionsInLastHour(any())).thenReturn(0L);
+        when(mlClient.predict(any())).thenReturn(ml);
+        when(evaluationRepository.save(any())).thenAnswer(inv -> {
+            RiskEvaluationEntity e = inv.getArgument(0);
+            e.setId(UUID.randomUUID());
+            e.setCreatedAt(Instant.now());
+            return e;
+        });
+        when(reviewCaseRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        RiskEvaluationResponse response = service.evaluate(req);
+
+        assertThat(response.getDecision()).isEqualTo(RiskStatus.PENDING_REVIEW);
+        assertThat(response.getDecisionReason()).isEqualTo("HIGH_RISK_BALANCE_DRAIN");
+        verify(reviewCaseRepository).save(argThat(review -> "CRITICAL".equals(review.getPriority())));
+    }
+
+    @Test
     @DisplayName("E4: TRANSFER calls ML model (transfer-v2), evaluates fraud probability, and writes audit/outbox")
     void evaluate_transfer_callsMl_andEvaluatesNormally() {
         RiskEvaluationRequest req = buildRequest(new BigDecimal("150.00"));

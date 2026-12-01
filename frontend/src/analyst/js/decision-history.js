@@ -3,6 +3,9 @@
  * Connected with Aya's Synthetic Dataset (2,018 historical transactions) + Local Analyst Decisions
  */
 
+import '../../js/components/analyst/sidebar.js';
+import '../../js/components/analyst/top-navbar.js';
+
 document.addEventListener('DOMContentLoaded', async () => {
   const tbody = document.getElementById('dhTableBody');
   const searchInput = document.getElementById('dhSearchInput');
