@@ -1,174 +1,465 @@
 /**
  * Vigilia Platform — Human Analyst Review Queue Controller
- * Connected with Aya's Synthetic Dataset (242 flagged cases, 2,018 total)
+ * 100% Connected to Real Backend Microservices (no synthetic fallback data):
+ *  - Pending Queue:   GET /api/v1/risk/reviews/pending?page=..&size=100 (risk-management-service)
+ *  - Tx Enrichment:   GET /api/v1/transactions/{id}                     (transaction-service)
+ *  - Customer Lookup: GET /api/v1/customers/{id}                        (customer-service)
  */
 
+import { apiClient } from '../../js/api-client.js';
+import { VigiliaAuth } from '../../js/auth.js';
 import '../../js/components/analyst/sidebar.js';
 import '../../js/components/analyst/top-navbar.js';
 
 document.addEventListener('DOMContentLoaded', async () => {
-  // ── Elements ──────────────────────────────────────────────────────
+  if (!VigiliaAuth.requireAuth(['ANALYST', 'ADMIN'])) {
+    return;
+  }
+
+  // ── Elements ──────────────────────────────────────────────────────────
   const tbody = document.getElementById('rqTableBody');
+  const tableCard = document.getElementById('rqTableCard');
+  const emptyCard = document.getElementById('rqEmptyCard');
+  const emptyTitle = document.getElementById('rqEmptyTitle');
+  const emptySubtext = document.getElementById('rqEmptySubtext');
+  const showingText = document.getElementById('rqShowingText');
+  const paginationControls = document.querySelector('.rq-pagination-controls');
+
   const searchInput = document.getElementById('rqCaseSearch');
+  const getTopSearchInput = () => document.getElementById('analystTopSearch');
   const domainSelect = document.getElementById('filterDomain');
   const riskSelect = document.getElementById('filterRisk');
   const amountSelect = document.getElementById('filterAmount');
   const toggleAmbiguous = document.getElementById('toggleAmbiguous');
-  const emptyCard = document.getElementById('rqEmptyCard');
-  const showingText = document.getElementById('rqShowingText');
+  const btnQuickReset = document.getElementById('btnQuickReset');
   const btnReset = document.getElementById('btnResetFilters');
   const btnRefresh = document.getElementById('btnRefresh');
   const checkAll = document.getElementById('checkAll');
-  const tabUnassigned = document.getElementById('tabUnassigned');
-  const tabMyCases = document.getElementById('tabMyCases');
-  const paginationControls = document.querySelector('.rq-pagination-controls');
 
+  const sortDateBtn = document.getElementById('sortDateBtn');
+  const sortScoreBtn = document.getElementById('sortScoreBtn');
+  const tabButtons = document.querySelectorAll('.rq-tab-btn[data-tab]');
+
+  // ── State ─────────────────────────────────────────────────────────────
   let allCases = [];
+  let totalBackendCases = 0;
   let filteredCases = [];
   let currentPage = 1;
   const pageSize = 15;
-  let activeTab = 'unassigned'; // 'unassigned' | 'my_cases'
+  let activeTab = 'all'; // 'all' | 'critical' | 'ambiguous' | 'high_value'
+  let sortBy = 'opened_desc'; // 'opened_desc' | 'opened_asc' | 'score_desc' | 'score_asc'
+  let isApiError = false;
+  let fullEnrichmentDone = false;
+  let fullEnrichmentPromise = null;
 
-  // ── Helper: Formatters ────────────────────────────────────────────
+  const txCache = new Map();
+  const customerCache = new Map();
+
+  // ── Helpers ───────────────────────────────────────────────────────────
+  const escapeHtml = (str) => {
+    if (str == null) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  };
+
   const formatAmount = (amt, curr) => {
-    return new Intl.NumberFormat('fr-FR', {
+    if (amt == null || Number.isNaN(Number(amt))) return '—';
+    const num = Number(amt);
+    if (!curr) {
+      return new Intl.NumberFormat('en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      }).format(num);
+    }
+    return new Intl.NumberFormat('en-US', {
       style: 'currency',
-      currency: curr || 'EUR',
-      maximumFractionDigits: 2
-    }).format(amt || 0);
+      currency: String(curr).toUpperCase(),
+      maximumFractionDigits: 2,
+    }).format(num);
   };
 
   const formatDate = (isoStr) => {
-    if (!isoStr) return { main: '21 Nov 2026', sub: '14:32 UTC' };
+    if (!isoStr) return { main: '—', sub: '' };
     const d = new Date(isoStr);
-    const main = d.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
-    const sub = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }) + ' UTC';
+    if (Number.isNaN(d.getTime())) return { main: '—', sub: '' };
+    const main = d.toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' });
+    const sub = `${d.toLocaleTimeString('en-US', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+      timeZone: 'UTC',
+    })} UTC`;
     return { main, sub };
   };
 
-  // ── Load Real Cases (Dual-Mode: Spring Boot API with fallback) ────
-  const API_BASE = window.VIGILIA_API_URL || 'http://localhost:8080';
-  try {
-    const liveRes = await fetch(`${API_BASE}/api/v1/risk/reviews/pending?size=100`).catch(() => null);
-    if (liveRes && liveRes.ok) {
-      const body = await liveRes.json();
-      const content = body.data?.content || body.data || body;
-      if (Array.isArray(content) && content.length > 0) {
-        allCases = content.map(rc => ({
-          id: rc.id,
-          case_number: `VG-${(rc.id || '').substring(0, 4).toUpperCase()}`,
-          transaction_id: rc.transactionId,
-          transaction_type: rc.transactionType || 'TRANSFER',
-          amount: rc.amount || 0,
-          currency: rc.currency || 'EUR',
-          status: rc.status || 'PENDING_REVIEW',
-          created_at: rc.openedAt || new Date().toISOString(),
-          customer: {
-            id: rc.customerId || '',
-            name: rc.customerName || 'Client Vigilia',
-            account_number: rc.customerAccount || 'VGL-XX-0000',
-            city: rc.city || 'Paris',
-            country: rc.country || 'FR'
-          },
-          counterparty: {
-            name: rc.counterpartyName || 'Bénéficiaire',
-            category: rc.category || 'Virement'
-          },
-          risk: {
-            evaluation_id: rc.riskEvaluation?.id,
-            fraud_probability: rc.riskEvaluation?.fraudProbability || 0.85,
-            uncertainty: rc.riskEvaluation?.uncertainty || 0.15,
-            decision: rc.riskEvaluation?.decision || 'PENDING_REVIEW',
-            reason: rc.riskEvaluation?.decisionReason || 'MANUAL_REVIEW_REQUIRED',
-            risk_level: rc.priority || 'MEDIUM',
-            is_ambiguous: (rc.riskEvaluation?.uncertainty || 0) > 0.1
-          }
-        }));
-      }
+  const formatSla = (secs) => {
+    if (secs <= 0) return 'Expired';
+    if (secs >= 3600) {
+      const h = Math.floor(secs / 3600);
+      const m = Math.floor((secs % 3600) / 60);
+      return `${h}h ${String(m).padStart(2, '0')}m`;
     }
-  } catch (e) {
-    console.debug('Backend API offline, falling back to review_queue.json', e);
-  }
+    const m = Math.floor(secs / 60);
+    const s = secs % 60;
+    return `${m}m ${String(s).padStart(2, '0')}s`;
+  };
 
-  // Fallback to Aya's synthetic dataset
-  if (allCases.length === 0) {
+  const parseFeaturesJson = (raw) => {
+    if (!raw) return {};
+    if (typeof raw === 'object') return raw;
     try {
-      const res = await fetch('data/review_queue.json');
-      if (res.ok) {
-        allCases = await res.json();
+      return JSON.parse(raw);
+    } catch {
+      return {};
+    }
+  };
+
+  const getRiskBand = (c) => {
+    const p = String(c.priority || '').toUpperCase();
+    const score = Number(c.fraud_probability || 0);
+    if (p === 'CRITICAL' || score >= 0.62) return 'critical';
+    if (p === 'HIGH' || score >= 0.55) return 'high';
+    if (p === 'MEDIUM' || score >= 0.45) return 'medium';
+    return 'low';
+  };
+
+  const isCriticalCase = (c) => getRiskBand(c) === 'critical';
+
+  const isOverdueCase = (c) => {
+    if (!c.sla_due_at) return false;
+    const dueMs = new Date(c.sla_due_at).getTime();
+    return !Number.isNaN(dueMs) && dueMs < Date.now();
+  };
+
+  function mapReviewCase(rc) {
+    const evalObj = rc.riskEvaluation || {};
+    const features = parseFeaturesJson(evalObj.features);
+    const prob = evalObj.fraudProbability != null ? Number(evalObj.fraudProbability) : 0;
+    const uncertainty = evalObj.uncertainty != null ? Number(evalObj.uncertainty) : 0;
+    const reason = String(evalObj.decisionReason || 'PENDING_REVIEW');
+    const isAmbiguous = uncertainty >= 0.15
+      || reason.includes('UNCERTAINTY')
+      || reason.includes('AMBIGUOUS');
+
+    const initialAmount = features.amt ?? features.amount ?? null;
+
+    return {
+      id: rc.id,
+      case_number: `VG-${String(rc.id || '').slice(0, 4).toUpperCase()}`,
+      transaction_id: rc.transactionId || evalObj.transactionId || '',
+      customer_id: evalObj.customerId || '',
+      transaction_type: String(evalObj.transactionType || 'TRANSFER').toUpperCase(),
+      status: rc.status || 'OPEN',
+      priority: String(rc.priority || 'MEDIUM').toUpperCase(),
+      opened_at: rc.openedAt || evalObj.createdAt || null,
+      sla_due_at: rc.slaDueAt || null,
+      amount: initialAmount != null ? Number(initialAmount) : null,
+      currency: features.currency || null,
+      counterparty_name: features.merchant || features.merchantName || null,
+      customer_name: null,
+      fraud_probability: prob,
+      uncertainty,
+      decision_reason: reason,
+      is_ambiguous: isAmbiguous,
+      enriched: false,
+    };
+  }
+
+  // ── Load ALL Pending Pages from Backend ───────────────────────────────
+  async function loadQueueData() {
+    isApiError = false;
+    fullEnrichmentDone = false;
+    fullEnrichmentPromise = null;
+
+    if (btnRefresh) btnRefresh.disabled = true;
+    if (tbody) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="9" class="rq-loading-cell">
+            <div class="rq-spinner"></div>
+            <span>Loading live cases from Risk Management Service...</span>
+          </td>
+        </tr>
+      `;
+    }
+    if (tableCard) tableCard.hidden = false;
+    if (emptyCard) emptyCard.hidden = true;
+
+    try {
+      const firstRes = await apiClient.get('/api/v1/risk/reviews/pending?page=0&size=100&sort=openedAt,desc');
+      const firstBody = firstRes?.data || firstRes;
+      const firstContent = Array.isArray(firstBody?.content)
+        ? firstBody.content
+        : (Array.isArray(firstBody) ? firstBody : []);
+
+      totalBackendCases = typeof firstBody?.totalElements === 'number'
+        ? firstBody.totalElements
+        : firstContent.length;
+
+      const totalPages = typeof firstBody?.totalPages === 'number' ? firstBody.totalPages : 1;
+      let allRaw = [...firstContent];
+
+      if (totalPages > 1) {
+        const pagePromises = [];
+        for (let p = 1; p < totalPages; p += 1) {
+          pagePromises.push(
+            apiClient.get(`/api/v1/risk/reviews/pending?page=${p}&size=100&sort=openedAt,desc`)
+          );
+        }
+        const extraResults = await Promise.allSettled(pagePromises);
+        extraResults.forEach((res) => {
+          if (res.status === 'fulfilled' && res.value) {
+            const body = res.value?.data || res.value;
+            const list = Array.isArray(body?.content) ? body.content : [];
+            allRaw = allRaw.concat(list);
+          }
+        });
       }
-    } catch (e) {
-      console.error('Failed to load review_queue.json:', e);
+
+      allCases = allRaw.map(mapReviewCase);
+      updateKpisAndTabCounts();
+      await applyFilters();
+
+      // Enrich all remaining cases in background so Search & Amount filters cover 100% of the queue
+      fullEnrichmentPromise = enrichRemainingInBackground();
+    } catch (err) {
+      isApiError = true;
+      allCases = [];
+      totalBackendCases = 0;
+      updateKpisAndTabCounts();
+      showErrorState(err.message || 'Unable to load pending review cases from backend.');
+    } finally {
+      if (btnRefresh) btnRefresh.disabled = false;
     }
   }
 
-  // Update Tab Header Counts
-  function updateTabCounts() {
-    const myCases = JSON.parse(localStorage.getItem('vigilia_my_cases') || '[]');
-    if (tabUnassigned) {
-      const unassignedCount = allCases.filter(c => !myCases.includes(c.id)).length;
-      tabUnassigned.innerHTML = `<span>Non assignés</span> <span class="rq-tab-count">${unassignedCount}</span>`;
-    }
-    if (tabMyCases) {
-      const myCount = allCases.filter(c => myCases.includes(c.id)).length;
-      tabMyCases.innerHTML = `<span>Mes dossiers</span> <span class="rq-tab-count">${myCount}</span>`;
+  function showErrorState(msg) {
+    if (tableCard) tableCard.hidden = true;
+    if (emptyCard) emptyCard.hidden = false;
+    if (emptyTitle) emptyTitle.textContent = 'Unable to load Review Queue';
+    if (emptySubtext) emptySubtext.textContent = msg;
+    if (btnReset) {
+      btnReset.hidden = false;
+      btnReset.innerHTML = '<span>Retry</span>';
     }
   }
-  updateTabCounts();
 
-  // ── Filter & Search Logic ─────────────────────────────────────────
-  function applyFilters() {
-    const query = (searchInput ? searchInput.value : '').toLowerCase().trim();
+  // ── Enrich Cases with Transaction & Customer Services ─────────────────
+  async function enrichCases(items) {
+    const pending = (items || []).filter((c) => !c.enriched);
+    if (pending.length === 0) return;
+
+    // 1. Fetch unique transactions in parallel
+    const uniqueTxIds = [...new Set(pending.map((c) => c.transaction_id).filter((id) => id && !txCache.has(id)))];
+    await Promise.allSettled(
+      uniqueTxIds.map(async (txId) => {
+        try {
+          const txRes = await apiClient.get(`/api/v1/transactions/${encodeURIComponent(txId)}`);
+          const tx = txRes?.data || txRes;
+          if (tx) txCache.set(txId, tx);
+        } catch {
+          // Optional enrichment
+        }
+      })
+    );
+
+    pending.forEach((c) => {
+      const tx = txCache.get(c.transaction_id);
+      if (tx) {
+        if (tx.amount != null) c.amount = Number(tx.amount);
+        if (tx.currency) c.currency = tx.currency;
+        if (tx.type) c.transaction_type = String(tx.type).toUpperCase();
+        if (tx.merchantName) c.counterparty_name = tx.merchantName;
+        else if (tx.memo) c.counterparty_name = tx.memo;
+        if (tx.recipientCustomerId) c.recipient_customer_id = tx.recipientCustomerId;
+        if (!c.customer_id && tx.customerId) c.customer_id = tx.customerId;
+      }
+    });
+
+    // 2. Fetch unique customers (senders + transfer recipients) in parallel
+    const custIdSet = new Set();
+    pending.forEach((c) => {
+      if (c.customer_id && !customerCache.has(c.customer_id)) custIdSet.add(c.customer_id);
+      if (c.recipient_customer_id && !customerCache.has(c.recipient_customer_id)) custIdSet.add(c.recipient_customer_id);
+    });
+    const uniqueCustIds = [...custIdSet];
+    await Promise.allSettled(
+      uniqueCustIds.map(async (custId) => {
+        try {
+          const custRes = await apiClient.get(`/api/v1/customers/${encodeURIComponent(custId)}`);
+          const cust = custRes?.data || custRes;
+          if (cust) customerCache.set(custId, cust);
+        } catch {
+          // Optional enrichment
+        }
+      })
+    );
+
+    pending.forEach((c) => {
+      const cust = c.customer_id ? customerCache.get(c.customer_id) : null;
+      if (cust?.fullName) {
+        c.customer_name = cust.fullName;
+      } else if (c.customer_id && !c.customer_name) {
+        c.customer_name = `Customer ${String(c.customer_id).slice(0, 6).toUpperCase()}`;
+      }
+      if (!c.counterparty_name && c.recipient_customer_id) {
+        const recCust = customerCache.get(c.recipient_customer_id);
+        if (recCust?.fullName) c.counterparty_name = recCust.fullName;
+      }
+      c.enriched = true;
+    });
+  }
+
+  async function enrichRemainingInBackground() {
+    const batchSize = 25;
+    for (let i = 0; i < allCases.length; i += batchSize) {
+      const batch = allCases.slice(i, i + batchSize);
+      await enrichCases(batch);
+    }
+    fullEnrichmentDone = true;
+    updateKpisAndTabCounts();
+    if (hasActiveFilters()) {
+      await applyFilters();
+    }
+  }
+
+  // ── KPIs & Triage Tab Counts ──────────────────────────────────────────
+  function updateKpisAndTabCounts() {
+    const totalPending = allCases.length;
+    const criticalCases = allCases.filter(isCriticalCase);
+    const ambiguousCases = allCases.filter((c) => c.is_ambiguous);
+    const highValueCases = allCases.filter((c) => c.amount != null && Number(c.amount) >= 1000);
+    const overdueCount = allCases.filter(isOverdueCase).length;
+    const transfers = allCases.filter((c) => c.transaction_type !== 'PURCHASE').length;
+    const purchases = allCases.filter((c) => c.transaction_type === 'PURCHASE').length;
+
+    const setEl = (id, text) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = text;
+    };
+
+    setEl('rqKpiTotal', totalPending.toLocaleString('en-US'));
+    setEl(
+      'rqKpiTotalSub',
+      totalPending === totalBackendCases
+        ? 'All open cases loaded'
+        : `${totalPending} of ${totalBackendCases} loaded`
+    );
+
+    setEl('rqKpiUrgent', criticalCases.length.toLocaleString('en-US'));
+    setEl('rqKpiUrgentSub', `${overdueCount} overdue SLA · score ≥ 0.62`);
+
+    setEl('rqKpiAmbiguous', ambiguousCases.length.toLocaleString('en-US'));
+    setEl('rqKpiAmbiguousSub', '[legit, fraud] uncertainty sets');
+
+    setEl('rqKpiDomain', `${transfers} / ${purchases}`);
+    setEl('rqKpiDomainSub', 'Transfers / Purchases');
+
+    setEl('countAll', String(allCases.length));
+    setEl('countUrgent', String(criticalCases.length));
+    setEl('countAmbiguous', String(ambiguousCases.length));
+    setEl('countHighValue', fullEnrichmentDone ? String(highValueCases.length) : '…');
+  }
+
+  // ── Filter, Sort & Render ─────────────────────────────────────────────
+  function hasActiveFilters() {
+    return Boolean(
+      (searchInput?.value || '').trim()
+      || (domainSelect && domainSelect.value !== 'all')
+      || (riskSelect && riskSelect.value !== 'all')
+      || (amountSelect && amountSelect.value !== 'all')
+      || (toggleAmbiguous && toggleAmbiguous.checked)
+      || activeTab !== 'all'
+    );
+  }
+
+  async function applyFilters() {
+    if (isApiError) return;
+
+    const query = (searchInput?.value || '').toLowerCase().trim();
     const domain = domainSelect ? domainSelect.value : 'all';
     const risk = riskSelect ? riskSelect.value : 'all';
     const amtFilter = amountSelect ? amountSelect.value : 'all';
     const ambiguousOnly = toggleAmbiguous ? toggleAmbiguous.checked : false;
-    const myCases = JSON.parse(localStorage.getItem('vigilia_my_cases') || '[]');
 
-    filteredCases = allCases.filter(c => {
-      // Tab filter
-      const isClaimed = myCases.includes(c.id);
-      if (activeTab === 'my_cases' && !isClaimed) return false;
-      if (activeTab === 'unassigned' && isClaimed) return false;
+    if (btnQuickReset) {
+      btnQuickReset.hidden = !hasActiveFilters();
+    }
 
-      // Text query
-      const caseCode = (c.case_number || '').toLowerCase();
-      const txId = (c.id || '').toLowerCase();
-      const custName = (c.customer?.name || '').toLowerCase();
-      const counterparty = (c.counterparty?.name || '').toLowerCase();
-      const reason = (c.risk?.reason || '').toLowerCase();
-      const matchesQuery = !query || caseCode.includes(query) || txId.includes(query) || custName.includes(query) || counterparty.includes(query) || reason.includes(query);
+    // Ensure full enrichment has completed when filtering on enriched fields (search / amount / high_value)
+    const needsEnrichment = Boolean(query || amtFilter !== 'all' || activeTab === 'high_value');
+    if (needsEnrichment && !fullEnrichmentDone && fullEnrichmentPromise) {
+      if (tbody) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="9" class="rq-loading-cell">
+              <div class="rq-spinner"></div>
+              <span>Filtering across all ${allCases.length} enriched cases...</span>
+            </td>
+          </tr>
+        `;
+      }
+      await fullEnrichmentPromise;
+    }
 
-      // Domain
-      const type = (c.transaction_type || '').toLowerCase();
-      const matchesDomain = domain === 'all' || type === domain;
+    filteredCases = allCases.filter((c) => {
+      if (activeTab === 'critical' && !isCriticalCase(c)) return false;
+      if (activeTab === 'ambiguous' && !c.is_ambiguous) return false;
+      if (activeTab === 'high_value' && (c.amount == null || Number(c.amount) < 1000)) return false;
 
-      // Risk
-      const score = c.risk?.fraud_probability || 0;
-      let matchesRisk = true;
-      if (risk === 'high') matchesRisk = score >= 0.85;
-      else if (risk === 'medium') matchesRisk = score >= 0.60 && score < 0.85;
-      else if (risk === 'low') matchesRisk = score < 0.60;
+      if (query) {
+        const hay = [
+          c.case_number,
+          c.id,
+          c.transaction_id,
+          c.customer_name,
+          c.counterparty_name,
+          c.decision_reason,
+          c.transaction_type,
+          c.amount != null ? String(c.amount) : '',
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        if (!hay.includes(query)) return false;
+      }
 
-      // Ambiguous
-      const matchesAmbiguous = !ambiguousOnly || c.risk?.is_ambiguous;
+      const typeLower = c.transaction_type.toLowerCase();
+      if (domain !== 'all' && typeLower !== domain) return false;
 
-      // Amount
-      const amt = c.amount || 0;
-      let matchesAmount = true;
-      if (amtFilter === 'high') matchesAmount = amt >= 3000;
-      else if (amtFilter === 'medium') matchesAmount = amt >= 1000 && amt < 3000;
-      else if (amtFilter === 'low') matchesAmount = amt < 1000;
+      if (risk !== 'all' && getRiskBand(c) !== risk) return false;
 
-      return matchesQuery && matchesDomain && matchesRisk && matchesAmbiguous && matchesAmount;
+      if (ambiguousOnly && !c.is_ambiguous) return false;
+
+      if (amtFilter !== 'all') {
+        if (c.amount == null || Number.isNaN(Number(c.amount))) return false;
+        const amt = Number(c.amount);
+        if (amtFilter === 'high' && amt < 3000) return false;
+        if (amtFilter === 'medium' && (amt < 1000 || amt >= 3000)) return false;
+        if (amtFilter === 'low' && amt >= 1000) return false;
+      }
+
+      return true;
+    });
+
+    filteredCases.sort((a, b) => {
+      if (sortBy === 'score_desc') return b.fraud_probability - a.fraud_probability;
+      if (sortBy === 'score_asc') return a.fraud_probability - b.fraud_probability;
+      const ta = new Date(a.opened_at || 0).getTime();
+      const tb = new Date(b.opened_at || 0).getTime();
+      return sortBy === 'opened_asc' ? ta - tb : tb - ta;
     });
 
     currentPage = 1;
-    renderPage();
+    if (checkAll) checkAll.checked = false;
+    await renderPage();
   }
 
-  // ── Render Current Page ───────────────────────────────────────────
-  function renderPage() {
+  async function renderPage() {
     const total = filteredCases.length;
     const totalPages = Math.max(1, Math.ceil(total / pageSize));
     if (currentPage > totalPages) currentPage = totalPages;
@@ -177,101 +468,120 @@ document.addEventListener('DOMContentLoaded', async () => {
     const endIdx = Math.min(startIdx + pageSize, total);
     const pageItems = filteredCases.slice(startIdx, endIdx);
 
-    // Showing text
-    if (showingText) {
-      if (total === 0) {
-        showingText.textContent = 'Aucun dossier correspondant';
-      } else {
-        showingText.textContent = `Affichage de ${startIdx + 1}–${endIdx} sur ${total} dossiers`;
+    if (total === 0) {
+      if (tableCard) tableCard.hidden = true;
+      if (emptyCard) emptyCard.hidden = false;
+      if (emptyTitle) {
+        emptyTitle.textContent = allCases.length === 0
+          ? 'Review Queue is clear'
+          : 'No cases match your current filters';
       }
+      if (emptySubtext) {
+        emptySubtext.textContent = allCases.length === 0
+          ? 'There are currently no transactions awaiting manual analyst review.'
+          : 'Try adjusting your search query or resetting active filters.';
+      }
+      if (btnReset) {
+        btnReset.hidden = allCases.length === 0;
+        btnReset.innerHTML = `
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <polyline points="23 4 23 10 17 10"></polyline>
+            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+          </svg>
+          <span>Reset filters</span>
+        `;
+      }
+      if (showingText) showingText.textContent = 'Showing 0 cases';
+      return;
     }
 
-    // Empty state
-    if (emptyCard) {
-      emptyCard.style.display = total === 0 ? 'flex' : 'none';
+    if (tableCard) tableCard.hidden = false;
+    if (emptyCard) emptyCard.hidden = true;
+
+    await enrichCases(pageItems);
+
+    if (showingText) {
+      showingText.textContent = `Showing ${startIdx + 1}–${endIdx} of ${total} case${total === 1 ? '' : 's'}`;
     }
 
-    // Render Rows
     if (!tbody) return;
     tbody.innerHTML = '';
 
-    pageItems.forEach((c, idx) => {
+    pageItems.forEach((c) => {
       const tr = document.createElement('tr');
-      const isPurchase = (c.transaction_type || '').toUpperCase() === 'PURCHASE';
-      const prob = c.risk?.fraud_probability || 0.80;
-      const probPercent = Math.round(prob * 100);
-      const isAmbiguous = c.risk?.is_ambiguous;
-      const dateInfo = formatDate(c.created_at);
-      const caseCode = c.case_number || `VG-${c.id.substring(0, 4).toUpperCase()}`;
-      const txCode = `TXN-${c.id.substring(0, 8)}`;
-      const reasonCode = c.risk?.reason || 'STANDARD_TRANSACTION';
-      const initialSecs = 900 + ((idx * 137) % 3600); // Realistic SLA seconds
+      const isPurchase = c.transaction_type === 'PURCHASE';
+      const prob = c.fraud_probability;
+      const probPct = Math.min(100, Math.max(0, Math.round(prob * 100)));
+      const dateInfo = formatDate(c.opened_at);
+      const txShort = c.transaction_id ? `TXN-${String(c.transaction_id).slice(0, 8).toUpperCase()}` : 'TXN';
+
+      const slaMs = c.sla_due_at ? new Date(c.sla_due_at).getTime() : Date.now();
+      const remSecs = Number.isNaN(slaMs) ? 0 : Math.max(0, Math.floor((slaMs - Date.now()) / 1000));
+      const slaClass = remSecs <= 1800 ? 'rq-sla-crit' : (remSecs <= 7200 ? 'rq-sla-warn' : 'rq-sla-ok');
 
       let scoreClass = 'rq-fill-green';
-      if (prob >= 0.85) scoreClass = 'rq-fill-red';
-      else if (prob >= 0.60) scoreClass = 'rq-fill-orange';
+      if (prob >= 0.62) scoreClass = 'rq-fill-red';
+      else if (prob >= 0.50) scoreClass = 'rq-fill-orange';
 
-      tr.setAttribute('data-domain', isPurchase ? 'purchase' : 'transfer');
-      tr.setAttribute('data-risk', prob);
-      tr.setAttribute('data-ambiguous', isAmbiguous ? 'true' : 'false');
-      tr.setAttribute('data-amount', c.amount);
+      const counterpartyDisplay = c.counterparty_name || (isPurchase ? 'Merchant Payment' : 'P2P Recipient');
+      const customerDisplay = c.customer_name || (c.customer_id ? `Customer ${String(c.customer_id).slice(0, 6).toUpperCase()}` : 'Vigilia Customer');
 
       tr.innerHTML = `
         <td style="text-align: center;">
-          <input type="checkbox" class="rq-checkbox" data-case="${c.id}" />
+          <input type="checkbox" class="rq-checkbox" data-case="${escapeHtml(c.id)}" aria-label="Select ${escapeHtml(c.case_number)}" />
         </td>
         <td>
           <div class="rq-case-cell">
-            <a href="case-investigation.html?caseId=${encodeURIComponent(c.id)}" class="rq-case-code">${caseCode}</a>
-            <span class="rq-tx-code" title="${c.id}">${txCode}</span>
+            <a href="case-investigation.html?caseId=${encodeURIComponent(c.id)}" class="rq-case-code">${escapeHtml(c.case_number)}</a>
+            <span class="rq-tx-code" title="${escapeHtml(c.transaction_id)}">${escapeHtml(txShort)}</span>
           </div>
         </td>
         <td>
           <div class="rq-date-cell">
-            <span class="rq-date-main">${dateInfo.main}</span>
-            <span class="rq-date-sub">${dateInfo.sub}</span>
+            <span class="rq-date-main">${escapeHtml(dateInfo.main)}</span>
+            <span class="rq-date-sub">${escapeHtml(dateInfo.sub)}</span>
           </div>
         </td>
         <td>
           <span class="rq-pill-domain ${isPurchase ? 'rq-domain-purchase' : 'rq-domain-transfer'}">
-            ${isPurchase 
-              ? `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg> <span>Purchase</span>`
-              : `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m17 2 4 4-4 4"></path><path d="M3 11v-1a4 4 0 0 1 4-4h14"></path><path d="m7 22-4-4 4-4"></path><path d="M21 13v1a4 4 0 0 1-4 4H3"></path></svg> <span>Transfer</span>`
+            ${isPurchase
+              ? `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg> <span>Purchase</span>`
+              : `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m17 2 4 4-4 4"></path><path d="M3 11v-1a4 4 0 0 1 4-4h14"></path><path d="m7 22-4-4 4-4"></path><path d="M21 13v1a4 4 0 0 1-4 4H3"></path></svg> <span>Transfer</span>`
             }
           </span>
-          <div style="font-size: 0.72rem; color: #64748b; margin-top: 2px;">${c.counterparty?.name || 'N/A'}</div>
+          <div class="rq-sub-cell" title="${escapeHtml(counterpartyDisplay)}">${escapeHtml(counterpartyDisplay)}</div>
         </td>
         <td>
           <div class="rq-amount-cell">
-            <span class="rq-amount-val">${formatAmount(c.amount, c.currency)}</span>
-            <span class="rq-amount-curr" style="font-size: 0.72rem; color: #64748b;">${c.customer?.name}</span>
+            <span class="rq-amount-val">${escapeHtml(formatAmount(c.amount, c.currency))}</span>
+            <span class="rq-sub-cell" style="margin-top:0;" title="${escapeHtml(customerDisplay)}">${escapeHtml(customerDisplay)}</span>
           </div>
         </td>
         <td>
           <div class="rq-score-stack">
-            <span class="rq-score-val" style="font-weight: 700;">${prob.toFixed(4)}</span>
+            <span class="rq-score-val">${prob.toFixed(4)}</span>
             <div class="rq-score-track">
-              <div class="rq-score-fill ${scoreClass}" style="width: ${probPercent}%;"></div>
+              <div class="rq-score-fill ${scoreClass}" style="width: ${probPct}%;"></div>
             </div>
           </div>
         </td>
         <td>
-          ${isAmbiguous
-            ? `<span class="rq-conf-badge rq-conf-ambiguous" title="Incertitude statistique : [legit, fraud]">[legit, fraud]</span>`
-            : `<span class="rq-conf-badge rq-conf-fraud" style="background: #fee2e2; color: #dc2626; border-color: #fecaca;" title="Forte certitude Fraude">[fraud]</span>`
+          ${c.is_ambiguous
+            ? '<span class="rq-conf-badge rq-conf-ambiguous" title="Statistical uncertainty: [legit, fraud]">[legit, fraud]</span>'
+            : '<span class="rq-conf-badge rq-conf-fraud" title="High fraud confidence">[fraud]</span>'
           }
-          <div style="font-size: 0.68rem; color: #64748b; margin-top: 2px; font-family: monospace;">${reasonCode}</div>
+          <div class="rq-reason-sub">${escapeHtml(c.decision_reason)}</div>
         </td>
         <td>
-          <div class="rq-sla-cell ${prob >= 0.85 ? 'rq-sla-crit' : 'rq-sla-warn'}">
+          <div class="rq-sla-cell ${slaClass}">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-            <span class="rq-countdown" data-secs="${initialSecs}">${Math.floor(initialSecs / 60)}m ${String(initialSecs % 60).padStart(2, '0')}s</span>
+            <span class="rq-countdown" data-sla-due="${escapeHtml(c.sla_due_at || '')}">${escapeHtml(formatSla(remSecs))}</span>
           </div>
         </td>
         <td style="text-align: right;">
-          <a href="case-investigation.html?caseId=${encodeURIComponent(c.id)}" class="rq-btn-claim" data-case="${c.id}">
-            <span>Examiner</span>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+          <a href="case-investigation.html?caseId=${encodeURIComponent(c.id)}" class="rq-btn-claim">
+            <span>Investigate</span>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
           </a>
         </td>
       `;
@@ -281,125 +591,194 @@ document.addEventListener('DOMContentLoaded', async () => {
     renderPagination(totalPages);
   }
 
-  // ── Pagination Controls ───────────────────────────────────────────
   function renderPagination(totalPages) {
     if (!paginationControls) return;
     paginationControls.innerHTML = '';
 
-    // Prev Button
-    const prevBtn = document.createElement('span');
+    const prevBtn = document.createElement('button');
+    prevBtn.type = 'button';
     prevBtn.className = `rq-page-nav ${currentPage === 1 ? 'disabled' : ''}`;
-    prevBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"></polyline></svg>`;
+    prevBtn.disabled = currentPage === 1;
+    prevBtn.setAttribute('aria-label', 'Previous page');
+    prevBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"></polyline></svg>';
     prevBtn.addEventListener('click', () => {
       if (currentPage > 1) {
-        currentPage--;
-        renderPage();
+        currentPage -= 1;
+        if (checkAll) checkAll.checked = false;
+        void renderPage();
       }
     });
     paginationControls.appendChild(prevBtn);
 
-    // Dynamic Pages window
     const maxVisible = 5;
     let startPage = Math.max(1, currentPage - 2);
-    let endPage = Math.min(totalPages, startPage + maxVisible - 1);
+    const endPage = Math.min(totalPages, startPage + maxVisible - 1);
     if (endPage - startPage < maxVisible - 1) {
       startPage = Math.max(1, endPage - maxVisible + 1);
     }
 
-    for (let p = startPage; p <= endPage; p++) {
-      const pageBtn = document.createElement('span');
+    for (let p = startPage; p <= endPage; p += 1) {
+      const pageBtn = document.createElement('button');
+      pageBtn.type = 'button';
       pageBtn.className = `rq-page-num ${p === currentPage ? 'active' : ''}`;
-      pageBtn.textContent = p;
+      pageBtn.textContent = String(p);
       pageBtn.addEventListener('click', () => {
         currentPage = p;
-        renderPage();
+        if (checkAll) checkAll.checked = false;
+        void renderPage();
       });
       paginationControls.appendChild(pageBtn);
     }
 
-    // Next Button
-    const nextBtn = document.createElement('span');
+    const nextBtn = document.createElement('button');
+    nextBtn.type = 'button';
     nextBtn.className = `rq-page-nav ${currentPage === totalPages ? 'disabled' : ''}`;
-    nextBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>`;
+    nextBtn.disabled = currentPage === totalPages;
+    nextBtn.setAttribute('aria-label', 'Next page');
+    nextBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>';
     nextBtn.addEventListener('click', () => {
       if (currentPage < totalPages) {
-        currentPage++;
-        renderPage();
+        currentPage += 1;
+        if (checkAll) checkAll.checked = false;
+        void renderPage();
       }
     });
     paginationControls.appendChild(nextBtn);
   }
 
-  // ── Event Listeners ───────────────────────────────────────────────
-  if (searchInput) searchInput.addEventListener('input', applyFilters);
-  if (domainSelect) domainSelect.addEventListener('change', applyFilters);
-  if (riskSelect) riskSelect.addEventListener('change', applyFilters);
-  if (amountSelect) amountSelect.addEventListener('change', applyFilters);
-  if (toggleAmbiguous) toggleAmbiguous.addEventListener('change', applyFilters);
-
-  if (btnReset) {
-    btnReset.addEventListener('click', () => {
-      if (searchInput) searchInput.value = '';
-      if (domainSelect) domainSelect.value = 'all';
-      if (riskSelect) riskSelect.value = 'all';
-      if (amountSelect) amountSelect.value = 'all';
-      if (toggleAmbiguous) toggleAmbiguous.checked = false;
-      applyFilters();
+  function setActiveTab(nextTab) {
+    activeTab = nextTab;
+    tabButtons.forEach((btn) => {
+      const isMatch = btn.dataset.tab === nextTab;
+      btn.classList.toggle('active', isMatch);
+      btn.setAttribute('aria-selected', isMatch ? 'true' : 'false');
     });
   }
 
-  if (btnRefresh) {
-    btnRefresh.addEventListener('click', () => {
-      applyFilters();
-    });
+  function resetAllFilters() {
+    if (searchInput) searchInput.value = '';
+    const topSearch = getTopSearchInput();
+    if (topSearch) topSearch.value = '';
+    if (domainSelect) domainSelect.value = 'all';
+    if (riskSelect) riskSelect.value = 'all';
+    if (amountSelect) amountSelect.value = 'all';
+    if (toggleAmbiguous) toggleAmbiguous.checked = false;
+    setActiveTab('all');
+    void applyFilters();
   }
 
-  if (tabUnassigned) {
-    tabUnassigned.addEventListener('click', () => {
-      tabUnassigned.classList.add('active');
-      if (tabMyCases) tabMyCases.classList.remove('active');
-      activeTab = 'unassigned';
-      applyFilters();
-    });
-  }
+  // ── Event Listeners ───────────────────────────────────────────────────
+  let searchTimer = null;
+  searchInput?.addEventListener('input', () => {
+    const topSearch = getTopSearchInput();
+    if (topSearch && topSearch.value !== searchInput.value) {
+      topSearch.value = searchInput.value;
+    }
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => { void applyFilters(); }, 120);
+  });
 
-  if (tabMyCases) {
-    tabMyCases.addEventListener('click', () => {
-      tabMyCases.classList.add('active');
-      if (tabUnassigned) tabUnassigned.classList.remove('active');
-      activeTab = 'my_cases';
-      applyFilters();
-    });
-  }
+  const topSearch = getTopSearchInput();
+  topSearch?.addEventListener('input', () => {
+    if (searchInput && searchInput.value !== topSearch.value) {
+      searchInput.value = topSearch.value;
+    }
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => { void applyFilters(); }, 120);
+  });
 
-  if (checkAll) {
-    checkAll.addEventListener('change', () => {
-      document.querySelectorAll('.rq-checkbox').forEach(cb => {
-        cb.checked = checkAll.checked;
-      });
-    });
-  }
+  domainSelect?.addEventListener('change', () => { void applyFilters(); });
+  riskSelect?.addEventListener('change', () => {
+    // Prevent silent zero-result conflict if user picks another risk level while on Critical tab
+    if (activeTab === 'critical' && riskSelect.value !== 'all' && riskSelect.value !== 'critical') {
+      setActiveTab('all');
+    }
+    void applyFilters();
+  });
+  amountSelect?.addEventListener('change', () => {
+    // Prevent silent zero-result conflict if user picks '< 1000' while on High Value (>= 1000) tab
+    if (activeTab === 'high_value' && amountSelect.value === 'low') {
+      setActiveTab('all');
+    }
+    void applyFilters();
+  });
 
-  // ── Live SLA Countdown ────────────────────────────────────────────
+  toggleAmbiguous?.addEventListener('change', () => {
+    if (!toggleAmbiguous.checked && activeTab === 'ambiguous') {
+      setActiveTab('all');
+    } else if (toggleAmbiguous.checked && activeTab !== 'ambiguous') {
+      setActiveTab('ambiguous');
+    }
+    void applyFilters();
+  });
+
+  btnQuickReset?.addEventListener('click', resetAllFilters);
+  btnReset?.addEventListener('click', () => {
+    if (isApiError) {
+      void loadQueueData();
+    } else {
+      resetAllFilters();
+    }
+  });
+
+  btnRefresh?.addEventListener('click', () => {
+    void loadQueueData();
+  });
+
+  tabButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const nextTab = btn.dataset.tab || 'all';
+      setActiveTab(nextTab);
+      if (toggleAmbiguous) {
+        toggleAmbiguous.checked = nextTab === 'ambiguous';
+      }
+      if (nextTab === 'critical' && riskSelect && riskSelect.value !== 'all' && riskSelect.value !== 'critical') {
+        riskSelect.value = 'all';
+      }
+      if (nextTab === 'high_value' && amountSelect && amountSelect.value === 'low') {
+        amountSelect.value = 'all';
+      }
+      void applyFilters();
+    });
+  });
+
+  sortDateBtn?.addEventListener('click', () => {
+    sortBy = sortBy === 'opened_desc' ? 'opened_asc' : 'opened_desc';
+    sortDateBtn.classList.add('active');
+    sortScoreBtn?.classList.remove('active');
+    void applyFilters();
+  });
+
+  sortScoreBtn?.addEventListener('click', () => {
+    sortBy = sortBy === 'score_desc' ? 'score_asc' : 'score_desc';
+    sortScoreBtn.classList.add('active');
+    sortDateBtn?.classList.remove('active');
+    void applyFilters();
+  });
+
+  checkAll?.addEventListener('change', () => {
+    document.querySelectorAll('#rqTableBody .rq-checkbox').forEach((cb) => {
+      cb.checked = checkAll.checked;
+    });
+  });
+
+  // ── Live SLA Countdown Tick ───────────────────────────────────────────
   setInterval(() => {
-    document.querySelectorAll('.rq-countdown').forEach(el => {
-      let secs = parseInt(el.getAttribute('data-secs') || '0', 10);
-      if (secs > 0) {
-        secs--;
-        el.setAttribute('data-secs', secs);
-        if (secs >= 3600) {
-          const h = Math.floor(secs / 3600);
-          const m = Math.floor((secs % 3600) / 60);
-          el.textContent = `${h}h ${String(m).padStart(2, '0')}m`;
-        } else {
-          const m = Math.floor(secs / 60);
-          const s = secs % 60;
-          el.textContent = `${m}m ${String(s).padStart(2, '0')}s`;
-        }
+    document.querySelectorAll('.rq-countdown').forEach((el) => {
+      const dueStr = el.getAttribute('data-sla-due');
+      if (!dueStr) return;
+      const dueMs = new Date(dueStr).getTime();
+      if (Number.isNaN(dueMs)) return;
+      const secs = Math.max(0, Math.floor((dueMs - Date.now()) / 1000));
+      el.textContent = formatSla(secs);
+      const wrap = el.closest('.rq-sla-cell');
+      if (wrap) {
+        wrap.classList.remove('rq-sla-crit', 'rq-sla-warn', 'rq-sla-ok');
+        wrap.classList.add(secs <= 1800 ? 'rq-sla-crit' : (secs <= 7200 ? 'rq-sla-warn' : 'rq-sla-ok'));
       }
     });
   }, 1000);
 
   // Initial load
-  applyFilters();
+  await loadQueueData();
 });
