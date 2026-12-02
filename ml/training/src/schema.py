@@ -159,6 +159,10 @@ class PredictionOutput(BaseModel):
         ...,
         description="Model version string, e.g. 'fraud-model-v1'. Contract 10.",
     )
+    explanation: dict = Field(
+        default_factory=dict,
+        description="SHAP feature contributions. Structure owned by Member 2 (Contract 4).",
+    )
 
 
 class TransferFeatureValidator(BaseModel):
@@ -194,7 +198,3 @@ class TransferFeatureValidator(BaseModel):
 def validate_transfer_features(row: dict) -> TransferFeatureValidator:
     """Validate a canonical 22-feature transfer-v2 record."""
     return TransferFeatureValidator.model_validate(row)
-    explanation: dict = Field(
-        default_factory=dict,
-        description="SHAP feature contributions. Structure owned by Member 2 (Contract 4).",
-    )
