@@ -64,24 +64,24 @@
                   <h3 class="profile-section-title">Personal Information</h3>
                   <div class="profile-form-grid">
                     <div class="pg-form-group">
-                      <label class="pg-label">First Name</label>
-                      <input class="pg-input" type="text" value="Aya" />
+                      <label class="pg-label" for="profileFirstName">First Name</label>
+                      <input class="pg-input" id="profileFirstName" type="text" value="Aya" />
                     </div>
                     <div class="pg-form-group">
-                      <label class="pg-label">Last Name</label>
-                      <input class="pg-input" type="text" value="Belk" />
+                      <label class="pg-label" for="profileLastName">Last Name</label>
+                      <input class="pg-input" id="profileLastName" type="text" value="Belk" />
                     </div>
                     <div class="pg-form-group">
-                      <label class="pg-label">Email Address</label>
-                      <input class="pg-input" type="email" value="aya.belk@vigilia.io" />
+                      <label class="pg-label" for="profileEmail">Email Address</label>
+                      <input class="pg-input" id="profileEmail" type="email" value="aya.belk@vigilia.io" />
                     </div>
                     <div class="pg-form-group">
-                      <label class="pg-label">Phone Number</label>
-                      <input class="pg-input" type="tel" value="+212 6XX XXX XXX" />
+                      <label class="pg-label" for="profilePhone">Phone Number</label>
+                      <input class="pg-input" id="profilePhone" type="tel" value="+212 6XX XXX XXX" />
                     </div>
                     <div class="pg-form-group" style="grid-column:1/-1">
-                      <label class="pg-label">City / Location</label>
-                      <input class="pg-input" type="text" value="Casablanca, Morocco" />
+                      <label class="pg-label" for="profileLocation">City / Location</label>
+                      <input class="pg-input" id="profileLocation" type="text" value="Casablanca, Morocco" />
                     </div>
                   </div>
                   <div class="profile-form-actions">
@@ -125,15 +125,15 @@
                   <h3 class="profile-section-title">Preferences</h3>
                   <div class="pg-toggle-row">
                     <div class="pg-toggle-info"><div class="pg-toggle-title">Email Notifications</div><div class="pg-toggle-desc">Receive alerts via email</div></div>
-                    <label class="pg-switch"><input type="checkbox" checked /><span class="pg-switch-track"></span></label>
+                    <label class="pg-switch" for="prefEmailNotifications"><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;">Email Notifications</span><input type="checkbox" id="prefEmailNotifications" checked /><span class="pg-switch-track"></span></label>
                   </div>
                   <div class="pg-toggle-row">
                     <div class="pg-toggle-info"><div class="pg-toggle-title">Transaction Receipts</div><div class="pg-toggle-desc">Auto-send receipt for each payment</div></div>
-                    <label class="pg-switch"><input type="checkbox" checked /><span class="pg-switch-track"></span></label>
+                    <label class="pg-switch" for="prefTransactionReceipts"><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;">Transaction Receipts</span><input type="checkbox" id="prefTransactionReceipts" checked /><span class="pg-switch-track"></span></label>
                   </div>
                   <div class="pg-toggle-row">
                     <div class="pg-toggle-info"><div class="pg-toggle-title">Dark Mode</div><div class="pg-toggle-desc">Coming soon</div></div>
-                    <label class="pg-switch"><input type="checkbox" disabled /><span class="pg-switch-track"></span></label>
+                    <label class="pg-switch" for="prefDarkMode"><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;">Dark Mode</span><input type="checkbox" id="prefDarkMode" disabled /><span class="pg-switch-track"></span></label>
                   </div>
                 </div>
               </div>

@@ -103,7 +103,7 @@ function luhnCheck(num) {
   let sum = 0;
   let shouldDouble = false;
   for (let i = clean.length - 1; i >= 0; i--) {
-    let digit = parseInt(clean.charAt(i), 10);
+    let digit = Number.parseInt(clean.charAt(i), 10);
     if (shouldDouble) {
       if ((digit *= 2) > 9) digit -= 9;
     }
@@ -115,7 +115,7 @@ function luhnCheck(num) {
 
 // ── Currency Formatter ──────────────────────────────────────────────────────
 const fmtCurrency = (amt) => {
-  const num = typeof amt === 'number' ? amt : parseFloat(amt) || 0;
+  const num = typeof amt === 'number' ? amt : Number.parseFloat(amt) || 0;
   return num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 };
 
@@ -635,7 +635,7 @@ function renderBeneficiaries(beneficiaries) {
     btn.addEventListener('click', () => {
       container.querySelectorAll('.cst-ben-avatar-btn').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
-      const idx = parseInt(btn.dataset.idx, 10);
+      const idx = Number.parseInt(btn.dataset.idx, 10);
       selectedBeneficiary = beneficiaries[idx];
       updateQuickSendLabel();
     });
@@ -648,7 +648,7 @@ function updateQuickSendLabel() {
   if (!labelEl) return;
 
   const sym = getCurrencySymbol(currentWallet?.currency || 'EUR');
-  const amt = parseFloat(amountInput ? amountInput.value : 50) || 50;
+  const amt = Number.parseFloat(amountInput ? amountInput.value : 50) || 50;
   const rawName = selectedBeneficiary?.nickname || selectedBeneficiary?.recipientName || 'Recipient';
   const cleanName = rawName.replace(/[^\p{L}\p{N}\s]/gu, '').trim() || 'Recipient';
   labelEl.textContent = `Send ${sym}${fmtCurrency(amt)} to ${cleanName.split(/\s+/)[0]}`;
@@ -1034,7 +1034,7 @@ function setupEventListeners() {
         e.stopPropagation();
         timeOptions.forEach(o => o.classList.remove('active'));
         opt.classList.add('active');
-        activeTimeRangeDays = parseInt(opt.dataset.days || '30', 10);
+        activeTimeRangeDays = Number.parseInt(opt.dataset.days || '30', 10);
         if (timeBtn) timeBtn.textContent = opt.textContent;
         timeMenu.classList.remove('open');
         timeDropdownBtn.classList.remove('open');
@@ -1126,8 +1126,8 @@ function setupEventListeners() {
   const quickSendBtn = document.getElementById('cstQuickSendSubmitBtn');
   if (quickSendBtn) {
     quickSendBtn.addEventListener('click', async () => {
-      const amount = parseFloat(quickAmountInput ? quickAmountInput.value : 0);
-      if (isNaN(amount) || amount <= 0) {
+      const amount = Number.parseFloat(quickAmountInput ? quickAmountInput.value : 0);
+      if (Number.isNaN(amount) || amount <= 0) {
         showToast('Please enter a valid transfer amount');
         return;
       }
@@ -1257,8 +1257,8 @@ function setupEventListeners() {
 
   if (submitTopUpBtn) {
     submitTopUpBtn.addEventListener('click', async () => {
-      const amount = parseFloat(topUpInput ? topUpInput.value : 0);
-      if (isNaN(amount) || amount <= 0) {
+      const amount = Number.parseFloat(topUpInput ? topUpInput.value : 0);
+      if (Number.isNaN(amount) || amount <= 0) {
         showToast('Please enter a valid amount');
         return;
       }

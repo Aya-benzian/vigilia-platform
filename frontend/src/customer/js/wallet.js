@@ -260,9 +260,9 @@ async function loadWallet() {
     }
 
     if (wallet) {
-      WALLET_DATA.totalBalance   = parseFloat(wallet.totalBalance ?? wallet.balance ?? 0);
-      WALLET_DATA.onHoldFunds    = parseFloat(wallet.heldBalance ?? wallet.onHoldAmount ?? 0);
-      WALLET_DATA.availableFunds = parseFloat(wallet.availableBalance ?? (WALLET_DATA.totalBalance - WALLET_DATA.onHoldFunds));
+      WALLET_DATA.totalBalance   = Number.parseFloat(wallet.totalBalance ?? wallet.balance ?? 0);
+      WALLET_DATA.onHoldFunds    = Number.parseFloat(wallet.heldBalance ?? wallet.onHoldAmount ?? 0);
+      WALLET_DATA.availableFunds = Number.parseFloat(wallet.availableBalance ?? (WALLET_DATA.totalBalance - WALLET_DATA.onHoldFunds));
       WALLET_DATA.currency       = wallet.currency || 'EUR';
       isCardFrozen               = Boolean(wallet.cardFrozen);
 
@@ -588,7 +588,7 @@ function initControls() {
     }
     const card = selectedFundingCard || linkedFundingCards[0];
     const amountInput = document.getElementById('topUpAmount');
-    const amount = parseFloat(amountInput?.value) || 0;
+    const amount = Number.parseFloat(amountInput?.value) || 0;
     if (amount <= 0) { amountInput?.focus(); return; }
     submitTopUp.disabled = true;
     try {

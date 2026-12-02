@@ -561,7 +561,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   window.addEventListener('vigilia:notification-selected', (e) => {
     const id = e.detail?.id;
     const item = pageState.items.find((x) => x.id === id);
-    if (item) openDetailModal(item);
+    if (item) void openDetailModal(item);
   });
 
   bindPreferenceToggles();
