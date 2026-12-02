@@ -1059,6 +1059,7 @@
                     id="dhSearchInput" 
                     class="dh-search-input" 
                     placeholder="Search by Transaction ID..." 
+                    aria-label="Search by Transaction ID"
                   />
                 </div>
 
@@ -1070,7 +1071,7 @@
                     <line x1="8" y1="2" x2="8" y2="6"></line>
                     <line x1="3" y1="10" x2="21" y2="10"></line>
                   </svg>
-                  <select class="dh-select" id="filterDateRange">
+                  <select class="dh-select" id="filterDateRange" aria-label="Filter by date range">
                     <option value="30">Last 30 days</option>
                     <option value="7">Last 7 days</option>
                     <option value="90">Last 90 days</option>
@@ -1080,7 +1081,7 @@
 
                 <!-- Decisions Filter Dropdown -->
                 <div class="dh-select-wrap">
-                  <select class="dh-select" id="filterDecision">
+                  <select class="dh-select" id="filterDecision" aria-label="Filter by decision">
                     <option value="all">All Decisions</option>
                     <option value="Approved">Approved</option>
                     <option value="Rejected">Rejected</option>
@@ -1090,7 +1091,7 @@
 
                 <!-- Reason Codes Dropdown -->
                 <div class="dh-select-wrap">
-                  <select class="dh-select" id="filterReason">
+                  <select class="dh-select" id="filterReason" aria-label="Filter by reason code">
                     <option value="all">All Reason Codes</option>
                     <option value="BENIGN_HIGH_SPENDER">BENIGN_HIGH_SPENDER</option>
                     <option value="CARD_NOT_PRESENT_FRAUD">CARD_NOT_PRESENT_FRAUD</option>

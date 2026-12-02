@@ -7,6 +7,7 @@ Tests:
 3. Split and preprocessing helpers in train_isolated_domains.
 """
 
+import pickle
 import sys
 from pathlib import Path
 
@@ -22,12 +23,14 @@ if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
 from calibrated_wrapper import CalibratedModelWrapper
+from config import ARTIFACTS_DIR
 from cross_domain_features import (
     PURCHASE_COLUMNS_29,
-    TRANSFER_COLUMNS_20,
+    TRANSFER_COLUMNS_22,
     SENTINEL_TIME_S,
     SENTINEL_DAYS,
 )
+from schema import validate_transfer_features
 from train_isolated_domains import split_chronological, build_preprocessor
 
 
@@ -141,11 +144,13 @@ def test_purchase_columns_count_and_uniqueness():
 
 
 def test_transfer_columns_count_and_uniqueness():
-    assert len(TRANSFER_COLUMNS_20) == 20
-    assert len(set(TRANSFER_COLUMNS_20)) == 20
+    assert len(TRANSFER_COLUMNS_22) == 22
+    assert len(set(TRANSFER_COLUMNS_22)) == 22
+    assert "balance_drain_pct" in TRANSFER_COLUMNS_22
+    assert "cold_start_drain_interaction" in TRANSFER_COLUMNS_22
     # Crucial domain isolation verification: zero purchase/merchant features
     purchase_keywords = ["merchant", "merch", "city_pop", "distance_home"]
-    for col in TRANSFER_COLUMNS_20:
+    for col in TRANSFER_COLUMNS_22:
         for kw in purchase_keywords:
             assert kw not in col.lower(), f"Unexpected purchase keyword '{kw}' found in transfer feature '{col}'"
 
@@ -255,5 +260,89 @@ def test_balance_drain_regression_scenarios(drain_ratio):
 
     assert probs[0, 1] >= 0.10, f"Balance drain ratio {drain_ratio} must not produce near-zero risk!"
     assert probs[0, 1] > 0.0
+
+
+def _build_cold_start_transfer_row(
+    amount: float,
+    sender_balance: float,
+    history_length: int = 0,
+    is_new_recipient: int = 1,
+    amount_to_balance_ratio: float | None = None,
+) -> dict[str, float]:
+    ratio = amount / sender_balance if sender_balance > 0 else 0.0
+    drain = min(1.0, max(0.0, ratio))
+    row = {col: 0.0 for col in TRANSFER_COLUMNS_22}
+    row.update({
+        "amount": float(amount),
+        "log_amount": float(np.log1p(amount)),
+        "hour_of_day": 14.0,
+        "day_of_week": 2.0,
+        "sender_avg_amount": 0.0 if history_length == 0 else 150.0,
+        "sender_max_amount": 0.0 if history_length == 0 else 200.0,
+        "amount_to_avg_ratio": 1.0 if history_length == 0 else amount / 150.0,
+        "is_new_recipient": float(is_new_recipient),
+        "pair_transfer_count": 0.0 if is_new_recipient else 5.0,
+        "recipient_share": 0.0 if is_new_recipient else 0.5,
+        "days_since_last_pair_transfer": 30.0 if is_new_recipient else 2.0,
+        "distinct_recipients_30d": 0.0 if history_length == 0 else 3.0,
+        "amount_to_balance_ratio": float(
+            amount_to_balance_ratio if amount_to_balance_ratio is not None else ratio
+        ),
+        "history_length": float(history_length),
+        "balance_drain_pct": drain,
+        "cold_start_drain_interaction": drain * is_new_recipient / (1.0 + history_length),
+    })
+    return row
+
+
+def test_transfer_feature_validator_bounds():
+    valid = _build_cold_start_transfer_row(amount=2600.49, sender_balance=2693.49)
+    validated = validate_transfer_features(valid)
+    assert pytest.approx(validated.balance_drain_pct, rel=1e-5) == 2600.49 / 2693.49
+    assert pytest.approx(validated.cold_start_drain_interaction, rel=1e-5) == 2600.49 / 2693.49
+
+    invalid = dict(valid)
+    invalid["balance_drain_pct"] = 1.5
+    with pytest.raises(Exception):
+        validate_transfer_features(invalid)
+
+
+@pytest.mark.parametrize(
+    "scenario_name,drain_ratio,abr_override",
+    [
+        ("drain_80_pct", 0.80, None),
+        ("drain_95_pct", 0.95, None),
+        ("original_1069_cold_start", 2600.49 / 2693.49, 27.96),
+        ("drain_100_pct", 1.00, None),
+    ],
+)
+def test_real_transfer_artifact_balance_drain_and_cold_start(scenario_name, drain_ratio, abr_override):
+    """End-to-end regression test on real trained transfer-v2 artifact."""
+    summary_path = ARTIFACTS_DIR / "transfer_benchmark_summary.json"
+    pipeline_path = ARTIFACTS_DIR / "transfer_champion_pipeline.pkl"
+    if not summary_path.exists() or not pipeline_path.exists():
+        pytest.skip("Real trained transfer benchmark artifact not present (CI synthetic fallback).")
+
+    with open(pipeline_path, "rb") as fh:
+        pipeline = pickle.load(fh)
+
+    bal = 2693.49
+    amt = 2600.49 if "1069" in scenario_name else round(bal * drain_ratio, 2)
+    row = _build_cold_start_transfer_row(
+        amount=amt,
+        sender_balance=bal,
+        history_length=0,
+        is_new_recipient=1,
+        amount_to_balance_ratio=abr_override,
+    )
+    df = pd.DataFrame([row])[TRANSFER_COLUMNS_22]
+    cal_prob = float(pipeline.predict_proba(df)[0, 1])
+
+    assert cal_prob >= 0.25, f"{scenario_name} collapsed or scored too low: cal_prob={cal_prob:.4f}"
+
+    # Verify trusted-recipient low-drain transfer stays far below elevated cold-start drains
+    low_row = _build_cold_start_transfer_row(amount=120.0, sender_balance=bal, history_length=10, is_new_recipient=0)
+    low_prob = float(pipeline.predict_proba(pd.DataFrame([low_row])[TRANSFER_COLUMNS_22])[0, 1])
+    assert cal_prob > low_prob * 10.0, f"{scenario_name} ({cal_prob:.4f}) not elevated over benign ({low_prob:.4f})"
 
 

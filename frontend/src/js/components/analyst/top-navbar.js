@@ -404,7 +404,7 @@ class AnalystNavbar extends HTMLElement {
     this._bindSidebarToggle();
     this._bindPopovers();
     this._bindSearch(searchId);
-    this._bindProfile();
+    void this._bindProfile();
     void this._loadNotifications();
     this._pollTimer = setInterval(() => {
       if (document.visibilityState === 'visible') {

@@ -41,7 +41,7 @@ import mlflow.sklearn
 from mlflow import MlflowClient
 
 from config import MLFLOW_TRACKING_URI, ARTIFACTS_DIR, SEED
-from cross_domain_features import PURCHASE_COLUMNS_29, TRANSFER_COLUMNS_20
+from cross_domain_features import PURCHASE_COLUMNS_29, TRANSFER_COLUMNS_22
 
 logging.basicConfig(
     level=logging.INFO,
@@ -84,23 +84,45 @@ def _register_pipeline(
 ) -> str:
     client = MlflowClient()
 
+    card_path = ARTIFACTS_DIR / f"{domain}_model_card.json"
+    existing_card = _load_bench(card_path) if card_path.exists() else {}
+    existing_perf = existing_card.get("performance", {}) if isinstance(existing_card, dict) else {}
+    merged_perf = {
+        **existing_perf,
+        **{k: v for k, v in metrics.items() if isinstance(v, (int, float))},
+    }
+
     card = {
         "schema_version": "1.0",
         "domain": domain,
         "registered_name": model_name,
         "champion_alias": CHAMPION_ALIAS,
+        "calibration_method": metrics.get(
+            "calibration_method", existing_card.get("calibration_method", "unknown")
+        ),
         "feature_count": len(feature_cols),
         "feature_columns": feature_cols,
-        "performance": {
-            k: v for k, v in metrics.items()
-            if isinstance(v, (int, float))
-        },
+        "performance": merged_perf,
         "dataset": "Sparkov" if domain == "purchase" else "PaySim",
         "seed": SEED,
         "note": "Domain-isolated — zero cross-domain features (supervisor directive).",
     }
 
-    card_path = ARTIFACTS_DIR / f"{domain}_model_card.json"
+    conf_file = ARTIFACTS_DIR / f"{domain}_conformal_config.json"
+    if conf_file.exists():
+        conf_data = _load_bench(conf_file)
+        conf_metrics = conf_data.get("metrics", {})
+        card["conformal"] = {
+            "method": conf_data.get("method", "split_conformal"),
+            "alpha": conf_data.get("alpha"),
+            "q_hat": conf_data.get("q_hat"),
+            "empirical_coverage": conf_data.get("empirical_test_coverage"),
+            "class_coverage": conf_metrics.get("class_coverage"),
+            "mean_set_size": conf_metrics.get("mean_set_size"),
+        }
+    elif "conformal" in existing_card:
+        card["conformal"] = existing_card["conformal"]
+
     with open(card_path, "w", encoding="utf-8") as fh:
         json.dump(card, fh, indent=2)
 
@@ -185,15 +207,15 @@ def main():
         domain="purchase",
     )
 
-    # 2. Transfer model (20 features)
-    logger.info("Registering TRANSFER champion (20 features)...")
+    # 2. Transfer model (22 features)
+    logger.info("Registering TRANSFER champion (22 features)...")
     t_pipe = _load_pkl(TRANSFER_PKL)
     t_metrics = _load_bench(TRANSFER_BENCH)
     _register_pipeline(
         pipeline=t_pipe,
         model_name=TRANSFER_MODEL_NAME,
         metrics=t_metrics,
-        feature_cols=TRANSFER_COLUMNS_20,
+        feature_cols=TRANSFER_COLUMNS_22,
         domain="transfer",
     )
 

@@ -134,7 +134,7 @@ def test_explain_transfer_success_200(test_client: TestClient, setup_explainable
     assert not math.isnan(data["base_value"])
 
     contributions = data["contributions"]
-    assert len(contributions) == 20
+    assert len(contributions) == 22
 
     # Verify descending absolute SHAP order
     for i in range(len(contributions) - 1):

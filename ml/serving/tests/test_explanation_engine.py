@@ -210,17 +210,17 @@ def test_extract_components_missing_model() -> None:
 
 
 def test_transfer_feature_mapping_1to1() -> None:
-    """Verifies that Transfer domain has exactly 20 features mapped 1:1 to transformed columns."""
+    """Verifies that Transfer domain has exactly 22 features mapped 1:1 to transformed columns."""
     pipeline = create_synthetic_transfer_pipeline()
     explainer = create_model_explainer("transfer", pipeline)
 
-    assert len(explainer.raw_feature_names) == 20
-    assert len(explainer.feature_mapping) == 20
+    assert len(explainer.raw_feature_names) == 22
+    assert len(explainer.feature_mapping) == 22
     for feat, indices in explainer.feature_mapping.items():
         assert len(indices) == 1, f"Transfer feature {feat} mapped to {len(indices)} columns (expected 1)"
 
     all_indices = [idx for indices in explainer.feature_mapping.values() for idx in indices]
-    assert sorted(all_indices) == list(range(20))
+    assert sorted(all_indices) == list(range(22))
 
 
 def test_purchase_feature_mapping_and_ohe_aggregation() -> None:
@@ -277,7 +277,7 @@ def test_successful_purchase_explanation() -> None:
 
 
 def test_successful_transfer_explanation() -> None:
-    """Verifies complete Transfer explanation with exactly 20 contributions and descending absolute ordering."""
+    """Verifies complete Transfer explanation with exactly 22 contributions and descending absolute ordering."""
     pipeline = create_synthetic_transfer_pipeline()
     explainer = create_model_explainer("transfer", pipeline)
 
@@ -287,7 +287,7 @@ def test_successful_transfer_explanation() -> None:
 
     assert not math.isnan(base_val)
     assert not math.isinf(base_val)
-    assert len(contributions) == 20
+    assert len(contributions) == 22
 
     # Descending absolute ordering
     for i in range(len(contributions) - 1):
@@ -335,7 +335,7 @@ def test_independent_explainer_initialization() -> None:
     assert p_explainer.family == "purchase"
     assert t_explainer.family == "transfer"
     assert len(p_explainer.raw_feature_names) == 29
-    assert len(t_explainer.raw_feature_names) == 20
+    assert len(t_explainer.raw_feature_names) == 22
     assert "merchant_category" in p_explainer.feature_mapping
     assert "merchant_category" not in t_explainer.feature_mapping
 

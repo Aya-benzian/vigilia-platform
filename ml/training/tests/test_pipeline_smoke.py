@@ -6,7 +6,7 @@ and invoked for predictions WITHOUT retraining. They run against the live MLflow
 
 Domain Isolation (Supervisor Directive):
     - purchase-fraud-model : 29 pure purchase features (Sparkov)
-    - transfer-fraud-model : 20 pure transfer features (PaySim)
+    - transfer-fraud-model : 22 pure transfer features (PaySim)
 
 Tests:
     1. Load purchase champion model by alias @champion.
@@ -31,7 +31,7 @@ SRC_DIR = Path(__file__).resolve().parent.parent / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from cross_domain_features import PURCHASE_COLUMNS_29, TRANSFER_COLUMNS_20
+from cross_domain_features import PURCHASE_COLUMNS_29, TRANSFER_COLUMNS_22
 
 MLFLOW_URI = os.getenv("MLFLOW_TRACKING_URI", "http://localhost:5000")
 PURCHASE_MODEL = "purchase-fraud-model"
@@ -85,8 +85,8 @@ def _make_purchase_row() -> pd.DataFrame:
 
 
 def _make_transfer_row() -> pd.DataFrame:
-    """Build one minimal valid transfer-domain row with exactly 20 features."""
-    row = {col: 0.0 for col in TRANSFER_COLUMNS_20}
+    """Build one minimal valid transfer-domain row with exactly 22 features."""
+    row = {col: 0.0 for col in TRANSFER_COLUMNS_22}
     row["amount"]                  = 500.00
     row["log_amount"]              = float(np.log1p(500.00))
     row["hour_of_day"]             = 10

@@ -111,7 +111,7 @@ def test_prepare_inference_input_transfer_columns_and_order(
 ) -> None:
     df = prepare_inference_input("transfer", transfer_20_features, feature_spec_version="transfer-v2")
     assert isinstance(df, pd.DataFrame)
-    assert df.shape == (1, 20)
+    assert df.shape == (1, 22)
 
     expected_cols = [f["name"] for f in CANONICAL_FEATURE_SPECS["transfer"]["features"]]
     assert df.columns.tolist() == expected_cols
@@ -361,21 +361,21 @@ def test_predict_fraud_probability_missing_model_or_predict_proba(
 def test_sample_features_completeness() -> None:
     """Verifies that sample warm-up features are 100% compliant with canonical specs."""
     assert len(SAMPLE_PURCHASE_FEATURES) == 29
-    assert len(SAMPLE_TRANSFER_FEATURES) == 20
+    assert len(SAMPLE_TRANSFER_FEATURES) == 22
 
     # Ensure get_sample_features_for_family returns complete sets
     purchase_sample = get_sample_features_for_family("purchase")
     transfer_sample = get_sample_features_for_family("transfer")
 
     assert len(purchase_sample) == 29
-    assert len(transfer_sample) == 20
+    assert len(transfer_sample) == 22
 
     # Must pass validation without error
     p_df = prepare_inference_input("purchase", purchase_sample)
     assert p_df.shape == (1, 29)
 
     t_df = prepare_inference_input("transfer", transfer_sample)
-    assert t_df.shape == (1, 20)
+    assert t_df.shape == (1, 22)
 
 
 def test_warmup_model_with_controlled_mock() -> None:
@@ -393,7 +393,7 @@ def test_warmup_model_with_controlled_mock() -> None:
     mock_t = MockEstimator(classes=[0, 1])
     warmup_model(mock_t, "transfer")
     assert isinstance(mock_t.last_input, pd.DataFrame)
-    assert mock_t.last_input.shape == (1, 20)
+    assert mock_t.last_input.shape == (1, 22)
     assert mock_t.last_input.columns.tolist() == [
         f["name"] for f in CANONICAL_FEATURE_SPECS["transfer"]["features"]
     ]
