@@ -803,13 +803,14 @@
               id="rqCaseSearch" 
               class="rq-search-input" 
               placeholder="Search by Case ID, Transaction ID or customer..." 
+              aria-label="Search by Case ID, Transaction ID or customer"
             />
           </div>
 
           <!-- Domain Select -->
           <div class="rq-filter-select-wrap">
-            <span class="rq-filter-label">Domain</span>
-            <select class="rq-filter-select" id="filterDomain">
+            <label class="rq-filter-label" for="filterDomain">Domain</label>
+            <select class="rq-filter-select" id="filterDomain" aria-label="Filter by domain">
               <option value="all">All</option>
               <option value="purchase">Purchase</option>
               <option value="transfer">Transfer</option>
@@ -818,8 +819,8 @@
 
           <!-- Risk Level Select -->
           <div class="rq-filter-select-wrap">
-            <span class="rq-filter-label">Risk Level</span>
-            <select class="rq-filter-select" id="filterRisk">
+            <label class="rq-filter-label" for="filterRisk">Risk Level</label>
+            <select class="rq-filter-select" id="filterRisk" aria-label="Filter by risk level">
               <option value="all">All</option>
               <option value="high">High (> 0.85)</option>
               <option value="medium">Medium (0.60–0.85)</option>
@@ -845,8 +846,8 @@
 
           <!-- Amount Select -->
           <div class="rq-filter-select-wrap">
-            <span class="rq-filter-label">Amount</span>
-            <select class="rq-filter-select" id="filterAmount">
+            <label class="rq-filter-label" for="filterAmount">Amount</label>
+            <select class="rq-filter-select" id="filterAmount" aria-label="Filter by amount">
               <option value="all">All</option>
               <option value="high">&gt; $5,000</option>
               <option value="medium">$1,000 – $5,000</option>
@@ -872,7 +873,7 @@
               <thead>
                 <tr>
                   <th style="width: 38px; text-align: center;">
-                    <input type="checkbox" class="rq-checkbox" id="checkAll" />
+                    <input type="checkbox" class="rq-checkbox" id="checkAll" aria-label="Select all cases" />
                   </th>
                   <th>Case / Tx ID</th>
                   <th>
@@ -899,7 +900,7 @@
                 <!-- Row 1: VG-2048 -->
                 <tr data-domain="purchase" data-risk="0.93" data-ambiguous="false" data-amount="4850">
                   <td style="text-align: center;">
-                    <input type="checkbox" class="rq-checkbox" />
+                    <input type="checkbox" class="rq-checkbox" id="selectCase2048" aria-label="Select case VG-2048" />
                   </td>
                   <td>
                     <div class="rq-case-cell">
@@ -951,7 +952,7 @@
                 <!-- Row 2: VG-2045 -->
                 <tr data-domain="transfer" data-risk="0.87" data-ambiguous="true" data-amount="12300">
                   <td style="text-align: center;">
-                    <input type="checkbox" class="rq-checkbox" />
+                    <input type="checkbox" class="rq-checkbox" id="selectCase2045" aria-label="Select case VG-2045" />
                   </td>
                   <td>
                     <div class="rq-case-cell">
@@ -1003,7 +1004,7 @@
                 <!-- Row 3: VG-2039 -->
                 <tr data-domain="purchase" data-risk="0.76" data-ambiguous="false" data-amount="795">
                   <td style="text-align: center;">
-                    <input type="checkbox" class="rq-checkbox" />
+                    <input type="checkbox" class="rq-checkbox" id="selectCase2039" aria-label="Select case VG-2039" />
                   </td>
                   <td>
                     <div class="rq-case-cell">
@@ -1055,7 +1056,7 @@
                 <!-- Row 4: VG-2036 -->
                 <tr data-domain="transfer" data-risk="0.71" data-ambiguous="false" data-amount="2200">
                   <td style="text-align: center;">
-                    <input type="checkbox" class="rq-checkbox" />
+                    <input type="checkbox" class="rq-checkbox" id="selectCase2036" aria-label="Select case VG-2036" />
                   </td>
                   <td>
                     <div class="rq-case-cell">
@@ -1107,7 +1108,7 @@
                 <!-- Row 5: VG-2031 -->
                 <tr data-domain="purchase" data-risk="0.79" data-ambiguous="true" data-amount="6750">
                   <td style="text-align: center;">
-                    <input type="checkbox" class="rq-checkbox" />
+                    <input type="checkbox" class="rq-checkbox" id="selectCase2031" aria-label="Select case VG-2031" />
                   </td>
                   <td>
                     <div class="rq-case-cell">

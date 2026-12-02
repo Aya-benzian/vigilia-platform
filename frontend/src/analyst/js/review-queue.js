@@ -176,7 +176,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       tr.innerHTML = `
         <td style="text-align: center;">
-          <input type="checkbox" class="rq-checkbox" data-case="${c.id}" />
+          <input type="checkbox" class="rq-checkbox" data-case="${c.id}" aria-label="Select case ${caseCode}" />
         </td>
         <td>
           <div class="rq-case-cell">

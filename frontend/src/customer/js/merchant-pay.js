@@ -35,7 +35,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   document.getElementById('mpPayBtn')?.addEventListener('click', async () => {
-    const amount = parseFloat(document.getElementById('mpAmount')?.value) || 0;
+    const amount = Number.parseFloat(document.getElementById('mpAmount')?.value) || 0;
     if (!amount || !selectedMerchant) return;
 
     try {
