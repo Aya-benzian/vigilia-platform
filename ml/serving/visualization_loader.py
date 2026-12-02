@@ -36,6 +36,14 @@ from visualization_schemas import (
 
 logger = logging.getLogger("ml_serving.visualization_loader")
 
+_CANONICAL_FAMILIES: Dict[str, str] = {"purchase": "purchase", "transfer": "transfer"}
+_CANONICAL_METHODS: Dict[str, str] = {"pca": "pca", "tsne": "tsne"}
+
+
+def _safe_log_arg(value: Any) -> str:
+    """Strip CR/LF and control characters before logging untrusted values."""
+    return str(value).replace("\r", "\\r").replace("\n", "\\n")
+
 
 class VisualizationManager:
     """
@@ -85,32 +93,33 @@ class VisualizationManager:
         Injects a pre-validated artifact into memory (useful for tests and synthetic fixtures).
         Thread-safe and atomic.
         """
-        clean_family = family.strip().lower()
-        clean_method = method.strip().lower()
-        self._validate_family_and_method(clean_family, clean_method)
+        safe_family, safe_method = self._validate_family_and_method(family, method)
 
-        if artifact.method.value != clean_method:
+        if artifact.method.value != safe_method:
             raise VisualizationCorruptedError(
-                f"Artifact specifies method '{artifact.method.value}', but was injected under method '{clean_method}'."
+                f"Artifact specifies method '{artifact.method.value}', but was injected under method '{safe_method}'."
             )
-        if artifact.family != clean_family:
+        if artifact.family != safe_family:
             raise VisualizationCorruptedError(
-                f"Artifact specifies family '{artifact.family}', but was injected under family '{clean_family}'."
+                f"Artifact specifies family '{artifact.family}', but was injected under family '{safe_family}'."
             )
 
         with self._lock:
-            self._cache[(clean_family, clean_method)] = artifact
-            logger.info("Injected visualization artifact into cache: (%s, %s)", clean_family, clean_method)
+            self._cache[(safe_family, safe_method)] = artifact
+            logger.info("Injected visualization artifact into cache: (%s, %s)", safe_family, safe_method)
 
-    def _validate_family_and_method(self, family: str, method: str) -> None:
-        if family not in self.SUPPORTED_FAMILIES:
+    def _validate_family_and_method(self, family: str, method: str) -> Tuple[str, str]:
+        clean_family = family.strip().lower()
+        clean_method = method.strip().lower()
+        if clean_family not in _CANONICAL_FAMILIES:
             raise VisualizationNotFoundError(
-                f"Unknown model family '{family}'. Supported families: {sorted(list(self.SUPPORTED_FAMILIES))}."
+                f"Unknown model family '{clean_family}'. Supported families: {sorted(list(self.SUPPORTED_FAMILIES))}."
             )
-        if method == "umap":
+        if clean_method == "umap":
             raise VisualizationMethodNotSupportedError(method="umap")
-        if method not in self.SUPPORTED_METHODS:
-            raise VisualizationMethodNotSupportedError(method=method)
+        if clean_method not in _CANONICAL_METHODS:
+            raise VisualizationMethodNotSupportedError(method=clean_method)
+        return _CANONICAL_FAMILIES[clean_family], _CANONICAL_METHODS[clean_method]
 
     def _resolve_safe_artifact_path(self, family: str, method: str) -> Path:
         """
@@ -146,9 +155,7 @@ class VisualizationManager:
         Retrieves a visualization artifact from in-memory cache or loads it lazily from disk.
         Thread-safe. Atomically updates cache only upon complete validation.
         """
-        clean_family = family.strip().lower()
-        clean_method = method.strip().lower()
-        self._validate_family_and_method(clean_family, clean_method)
+        clean_family, clean_method = self._validate_family_and_method(family, method)
 
         key = (clean_family, clean_method)
 
@@ -164,18 +171,19 @@ class VisualizationManager:
                 return self._cache[key]
 
             file_path = self._resolve_safe_artifact_path(clean_family, clean_method)
-            logger.info("Loading visualization artifact from disk: %s", file_path)
+            safe_path_log = _safe_log_arg(file_path)
+            logger.info("Loading visualization artifact from disk: %s", safe_path_log)
 
             try:
                 with open(file_path, "r", encoding="utf-8") as f:
                     raw_data = json.load(f)
             except json.JSONDecodeError as json_err:
-                logger.error("JSON decode error in visualization artifact '%s': %s", file_path, json_err)
+                logger.error("JSON decode error in visualization artifact '%s': %s", safe_path_log, _safe_log_arg(json_err))
                 raise VisualizationCorruptedError(
                     f"Visualization artifact '{file_path.name}' contains invalid JSON: {json_err}"
                 )
             except Exception as read_err:
-                logger.error("Failed to read visualization artifact '%s': %s", file_path, read_err)
+                logger.error("Failed to read visualization artifact '%s': %s", safe_path_log, _safe_log_arg(read_err))
                 raise VisualizationCorruptedError(
                     f"Failed to read visualization artifact '{file_path.name}': {read_err}"
                 )
@@ -184,7 +192,7 @@ class VisualizationManager:
             try:
                 artifact = VisualizationArtifact.model_validate(raw_data)
             except ValidationError as val_err:
-                logger.error("Validation error in visualization artifact '%s': %s", file_path, val_err)
+                logger.error("Validation error in visualization artifact '%s': %s", safe_path_log, _safe_log_arg(val_err))
                 raise VisualizationCorruptedError(
                     f"Visualization artifact '{file_path.name}' failed schema validation: {val_err}"
                 )
@@ -193,9 +201,9 @@ class VisualizationManager:
             if artifact.method.value != clean_method:
                 logger.error(
                     "Method mismatch in artifact '%s': contains method '%s', but requested method is '%s'.",
-                    file_path.name,
-                    artifact.method.value,
-                    clean_method,
+                    _safe_log_arg(file_path.name),
+                    _safe_log_arg(artifact.method.value),
+                    _safe_log_arg(clean_method),
                 )
                 raise VisualizationCorruptedError(
                     f"Artifact '{file_path.name}' contains method '{artifact.method.value}', "
@@ -204,7 +212,11 @@ class VisualizationManager:
 
             # 4. Atomic cache update
             self._cache[key] = artifact
-            logger.info("Successfully loaded and cached visualization artifact for (%s, %s).", clean_family, clean_method)
+            logger.info(
+                "Successfully loaded and cached visualization artifact for (%s, %s).",
+                _safe_log_arg(clean_family),
+                _safe_log_arg(clean_method),
+            )
             return artifact
 
     def filter_and_paginate(
