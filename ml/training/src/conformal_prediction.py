@@ -32,7 +32,7 @@ if str(SRC_DIR) not in sys.path:
 
 import mlflow
 from config import ARTIFACTS_DIR, DATA_INT_DIR, MLFLOW_TRACKING_URI
-from cross_domain_features import PURCHASE_COLUMNS_29, TRANSFER_COLUMNS_20
+from cross_domain_features import PURCHASE_COLUMNS_29, TRANSFER_COLUMNS_22
 from mlflow import MlflowClient
 from train_isolated_domains import split_chronological
 
@@ -211,7 +211,7 @@ def _load_data_splits(domain: str) -> tuple[pd.DataFrame, pd.DataFrame, list[str
         cal_id = "sparkov_purchase_chronological_part_c"
     elif domain == "transfer":
         data_path = DATA_INT_DIR / "transfer_features_38.parquet"
-        feature_cols = TRANSFER_COLUMNS_20
+        feature_cols = TRANSFER_COLUMNS_22
         cal_id = "paysim_transfer_chronological_part_c"
     else:
         raise ValueError(f"Unknown domain: {domain}")
@@ -321,6 +321,22 @@ def run_conformal_calibration(
     with open(domain_artifact_path, "w", encoding="utf-8") as fh:
         json.dump(config, fh, indent=2)
     logger.info(f"Saved local artifact to: {domain_artifact_path}")
+
+    # Sync conformal coverage into {domain}_model_card.json when present
+    card_path = ARTIFACTS_DIR / f"{domain}_model_card.json"
+    if card_path.exists():
+        with open(card_path, "r", encoding="utf-8") as fh:
+            card_data = json.load(fh)
+        card_data["conformal"] = {
+            "method": "split_conformal",
+            "alpha": alpha,
+            "q_hat": q_hat,
+            "empirical_coverage": eval_metrics["empirical_test_coverage"],
+            "class_coverage": eval_metrics["class_coverage"],
+            "mean_set_size": eval_metrics["mean_set_size"],
+        }
+        with open(card_path, "w", encoding="utf-8") as fh:
+            json.dump(card_data, fh, indent=2)
 
     # 7. Publish to MLflow
     if publish_mlflow and champion_run_id:

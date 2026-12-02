@@ -1,21 +1,74 @@
 {
   "domain": "transfer",
-  "feature_count": 20,
   "champion_model": "xgboost",
-  "optimal_threshold": 0.33,
-  "calibrated_pr_auc": 0.7870402180190506,
-  "test_pr_auc": 0.7870402180190506,
-  "test_roc_auc": 0.9996293126496194,
-  "test_f1": 0.8592592592592593,
-  "test_f2": 0.9385113268608414,
-  "test_precision": 0.7532467532467533,
-  "test_recall": 1.0,
-  "test_specificity": 0.9991533731396489,
-  "test_brier_calibrated": 0.0007222700514830649,
-  "confusion_matrix": {
-    "tp": 58,
-    "fp": 19,
-    "tn": 22423,
-    "fn": 0
+  "calibration_method": "logit_platt_sigmoid",
+  "feature_count": 22,
+  "features": [
+    "amount",
+    "log_amount",
+    "hour_of_day",
+    "day_of_week",
+    "sender_avg_amount",
+    "sender_std_amount",
+    "sender_max_amount",
+    "amount_to_avg_ratio",
+    "sender_amount_zscore",
+    "is_new_recipient",
+    "pair_transfer_count",
+    "recipient_share",
+    "days_since_last_pair_transfer",
+    "distinct_recipients_30d",
+    "recipient_inbound_count_24h",
+    "recipient_unique_senders_24h",
+    "sender_txn_count_1h",
+    "sender_txn_count_24h",
+    "amount_to_balance_ratio",
+    "history_length",
+    "balance_drain_pct",
+    "cold_start_drain_interaction"
+  ],
+  "calibrated_pr_auc": 0.9801876042474962,
+  "raw_pr_auc": 0.9801876042474962,
+  "test_roc_auc": 0.9999615868030695,
+  "test_brier_calibrated": 0.00022571948154096312,
+  "calibration_diagnostics": {
+    "cal_total": 15000,
+    "cal_fraud_count": 28,
+    "iso_val_brier": 0.00016226526349782944,
+    "platt_val_brier": 0.00018163964713365034,
+    "iso_probe_0_1069": 0.0,
+    "platt_probe_0_1069": 0.029984566636451288
+  },
+  "candidates": {
+    "logreg": {
+      "val_pr_auc": 0.20269450729714664,
+      "val_roc_auc": 0.9456511338627882,
+      "val_brier": 0.2487862406637153,
+      "fit_time_s": 0.3864421844482422
+    },
+    "rf": {
+      "val_pr_auc": 0.921371098171481,
+      "val_roc_auc": 0.9991820027854857,
+      "val_brier": 0.0031832231028890413,
+      "fit_time_s": 4.710186004638672
+    },
+    "xgboost": {
+      "val_pr_auc": 0.9913348312508566,
+      "val_roc_auc": 0.9999638524755738,
+      "val_brier": 0.00018351608014199883,
+      "fit_time_s": 1.9372332096099854
+    },
+    "svm": {
+      "val_pr_auc": 0.19420775490754805,
+      "val_roc_auc": 0.9477417365696,
+      "val_brier": 0.1735331493868919,
+      "fit_time_s": 1.9033141136169434
+    },
+    "mlp": {
+      "val_pr_auc": 0.12928555831398572,
+      "val_roc_auc": 0.9254463687685388,
+      "val_brier": 0.01033078834024876,
+      "fit_time_s": 15.017797946929932
+    }
   }
 }

@@ -15,19 +15,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   let currentCase = null;
 
   // ── 2. Formatters ─────────────────────────────────────────────────
-  const formatAmount = (amt, curr) => {
-    return new Intl.NumberFormat('fr-FR', {
-      style: 'currency',
-      currency: curr || 'EUR',
-      maximumFractionDigits: 2
-    }).format(amt || 0);
-  };
-
+  const formatAmount = (amt, curr) => window.VigiliaAnalystUtils.formatAmount(amt, curr);
   const formatDate = (isoStr) => {
-    if (!isoStr) return '21 Nov 2026 • 14:32 UTC';
-    const d = new Date(isoStr);
-    return d.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }) +
-      ' • ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }) + ' UTC';
+    const parts = window.VigiliaAnalystUtils.formatDate(isoStr);
+    return `${parts.main} • ${parts.sub}`;
   };
 
   // ── 3. Load Dataset ───────────────────────────────────────────────
@@ -43,9 +34,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Find target case or fallback
   if (allCases.length > 0) {
     if (targetId) {
-      currentCase = allCases.find(c => 
-        c.id === targetId || 
-        c.case_number === targetId || 
+      currentCase = allCases.find(c =>
+        c.id === targetId ||
+        c.case_number === targetId ||
         (c.case_number && c.case_number.toLowerCase() === targetId.toLowerCase()) ||
         c.id.toLowerCase().startsWith(targetId.toLowerCase())
       );
@@ -295,7 +286,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           </tr>
           <tr style="border-bottom: 1px solid #e2e8f0; height: 38px;">
             <td style="color: #64748b;">Adresse IP Émettrice</td>
-            <td style="font-family: monospace; color: #0f172a;">${currentCase.ip_address || '196.200.145.22'}</td>
+            <td style="font-family: monospace; color: #0f172a;">${currentCase.ip_address || 'N/A'}</td>
           </tr>
           <tr style="border-bottom: 1px solid #e2e8f0; height: 38px;">
             <td style="color: #64748b;">Horodatage Horloge Système</td>
@@ -456,7 +447,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       // 1. Dual Mode: Dispatch to Spring Boot Backend API if online
       const API_BASE = window.VIGILIA_API_URL || 'http://localhost:8080';
       const backendDecision = decision === 'approve' ? 'APPROVED' : (decision === 'reject' ? 'REJECTED' : 'PENDING_REVIEW');
-      
+
       if (backendDecision === 'APPROVED' || backendDecision === 'REJECTED') {
         fetch(`${API_BASE}/api/v1/risk/reviews/${currentCase.id}/decision`, {
           method: 'POST',

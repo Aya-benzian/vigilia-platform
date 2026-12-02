@@ -47,7 +47,7 @@ if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
 from config import ARTIFACTS_DIR, DATA_INT_DIR, SEED
-from cross_domain_features import PURCHASE_COLUMNS_29, TRANSFER_COLUMNS_20
+from cross_domain_features import PURCHASE_COLUMNS_29, TRANSFER_COLUMNS_22
 from train_isolated_domains import split_chronological
 
 logging.basicConfig(
@@ -159,7 +159,7 @@ def generate_domain_visualizations(domain: str) -> dict[str, Any]:
         dbscan_eps = 4.0
     elif domain == "transfer":
         data_path = DATA_INT_DIR / "transfer_features_38.parquet"
-        feature_cols = TRANSFER_COLUMNS_20
+        feature_cols = TRANSFER_COLUMNS_22
         model_name = TRANSFER_MODEL_NAME
         threshold = TRANSFER_THRESHOLD
         dataset_name = "PaySim"

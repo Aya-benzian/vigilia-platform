@@ -263,7 +263,7 @@ def _handle_prediction(family: str, request: PredictionRequest) -> PredictionRes
         )
 
     # 3. Input preparation & feature validation via Phase 1 validator
-    # Validates full feature vector (29 for purchase, 20 for transfer).
+    # Validates full feature vector (29 for purchase, 22 for transfer).
     # Raises FeatureValidationError (422) or FeatureSpecMismatchError (409).
     try:
         input_df = prepare_inference_input(
@@ -409,7 +409,7 @@ def predict_transfer(request: PredictionRequest, response: Response) -> Predicti
     """
     Executes fraud prediction for peer/account transfer transactions (Design 2 Section 15.3).
 
-    Requires canonical feature specification 'transfer-v2' with exactly 20 mandatory features:
+    Requires canonical feature specification 'transfer-v2' with exactly 22 mandatory features:
     - amount (float): Transfer amount
     - log_amount (float): Natural log of amount
     - hour_of_day (int): Hour of transfer [0-23]
@@ -430,6 +430,8 @@ def predict_transfer(request: PredictionRequest, response: Response) -> Predicti
     - sender_txn_count_24h (int): Sender velocity in past 24 hours
     - amount_to_balance_ratio (float): Ratio amount / sender account balance
     - history_length (int): Cumulative historical transfer count for sender
+    - balance_drain_pct (float): Bounded drain ratio clip(amount / sender_balance, 0, 1)
+    - cold_start_drain_interaction (float): Cold-start drain risk interaction term
     """
     response.headers["X-Request-Id"] = request.request_id
     return _handle_prediction(family="transfer", request=request)
@@ -506,7 +508,7 @@ def explain_purchase(request: PredictionRequest, response: Response) -> Explanat
 def explain_transfer(request: PredictionRequest, response: Response) -> ExplanationResponse:
     """
     Computes SHAP feature attributions for peer/account transfer transactions (Design 2 Section 15.3).
-    Validates complete 20-feature vector (transfer-v2) and returns exactly 20 contributions ordered by absolute importance.
+    Validates complete 22-feature vector (transfer-v2) and returns exactly 22 contributions ordered by absolute importance.
     """
     response.headers["X-Request-Id"] = request.request_id
     return _handle_explanation(family="transfer", request=request)

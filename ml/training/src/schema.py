@@ -159,6 +159,41 @@ class PredictionOutput(BaseModel):
         ...,
         description="Model version string, e.g. 'fraud-model-v1'. Contract 10.",
     )
+
+
+class TransferFeatureValidator(BaseModel):
+    """
+    Authoritative validator for the 22 canonical transfer-v2 features.
+    Enforces bounds on balance_drain_pct and cold_start_drain_interaction in [0.0, 1.0].
+    """
+
+    amount: float = Field(..., ge=0.0)
+    log_amount: float = Field(..., ge=0.0)
+    hour_of_day: int = Field(..., ge=0, le=23)
+    day_of_week: int = Field(..., ge=0, le=6)
+    sender_avg_amount: float = Field(..., ge=0.0)
+    sender_std_amount: float = Field(..., ge=0.0)
+    sender_max_amount: float = Field(..., ge=0.0)
+    amount_to_avg_ratio: float = Field(..., ge=0.0)
+    sender_amount_zscore: float
+    is_new_recipient: int = Field(..., ge=0, le=1)
+    pair_transfer_count: int = Field(..., ge=0)
+    recipient_share: float = Field(..., ge=0.0, le=1.0)
+    days_since_last_pair_transfer: float = Field(..., ge=0.0)
+    distinct_recipients_30d: int = Field(..., ge=0)
+    recipient_inbound_count_24h: int = Field(..., ge=0)
+    recipient_unique_senders_24h: int = Field(..., ge=0)
+    sender_txn_count_1h: int = Field(..., ge=0)
+    sender_txn_count_24h: int = Field(..., ge=0)
+    amount_to_balance_ratio: float = Field(..., ge=0.0)
+    history_length: int = Field(..., ge=0)
+    balance_drain_pct: float = Field(..., ge=0.0, le=1.0)
+    cold_start_drain_interaction: float = Field(..., ge=0.0, le=1.0)
+
+
+def validate_transfer_features(row: dict) -> TransferFeatureValidator:
+    """Validate a canonical 22-feature transfer-v2 record."""
+    return TransferFeatureValidator.model_validate(row)
     explanation: dict = Field(
         default_factory=dict,
         description="SHAP feature contributions. Structure owned by Member 2 (Contract 4).",

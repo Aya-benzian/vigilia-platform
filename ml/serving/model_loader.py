@@ -201,7 +201,7 @@ SAMPLE_PURCHASE_FEATURES: Dict[str, Any] = {
     "days_since_first_txn": 45.0,
 }
 
-# Transfer: exactly 20 canonical features matching transfer-v2
+# Transfer: exactly 22 canonical features matching transfer-v2
 SAMPLE_TRANSFER_FEATURES: Dict[str, Any] = {
     "amount": 2500.0,
     "log_amount": 7.824,
@@ -223,6 +223,8 @@ SAMPLE_TRANSFER_FEATURES: Dict[str, Any] = {
     "sender_txn_count_24h": 3,
     "amount_to_balance_ratio": 0.45,
     "history_length": 65,
+    "balance_drain_pct": 0.45,
+    "cold_start_drain_interaction": 0.0,
 }
 
 
@@ -247,7 +249,7 @@ def prepare_inference_input(
 
     Requirements:
     - Reuses the authoritative FeatureSpecValidator from Phase 1.
-    - Ensures exactly 29 Purchase features or 20 Transfer features.
+    - Ensures exactly 29 Purchase features or 22 Transfer features.
     - DataFrame columns follow the exact canonical feature order.
     - DataFrame is constructed explicitly with canonical columns (not relying solely on dict insertion order).
     - No historical feature engineering or cold-start calculation is performed in M2.
@@ -491,7 +493,7 @@ class ModelExplainer:
         if self.family == "transfer":
             if n_output != len(self.raw_feature_names):
                 raise ValueError(
-                    f"Transfer preprocessor output dimension ({n_output}) does not match expected 20 features."
+                    f"Transfer preprocessor output dimension ({n_output}) does not match expected {len(self.raw_feature_names)} features."
                 )
             for idx, out_name in enumerate(self.output_feature_names):
                 matched = False
@@ -506,7 +508,7 @@ class ModelExplainer:
 
             if len(self.feature_mapping) != len(self.raw_feature_names):
                 raise ValueError(
-                    f"Failed to map all 20 Transfer features (mapped {len(self.feature_mapping)}/20)."
+                    f"Failed to map all {len(self.raw_feature_names)} Transfer features (mapped {len(self.feature_mapping)}/{len(self.raw_feature_names)})."
                 )
 
         elif self.family == "purchase":

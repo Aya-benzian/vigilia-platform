@@ -38,10 +38,14 @@ import static org.mockito.Mockito.*;
 @DisplayName("ReviewService unit tests")
 class ReviewServiceTest {
 
-    @Mock private ReviewCaseRepository caseRepository;
-    @Mock private ReviewDecisionRepository decisionRepository;
-    @Mock private ReviewNoteRepository noteRepository;
-    @Mock private OutboxEventRepository outboxRepository;
+    @Mock
+    private ReviewCaseRepository caseRepository;
+    @Mock
+    private ReviewDecisionRepository decisionRepository;
+    @Mock
+    private ReviewNoteRepository noteRepository;
+    @Mock
+    private OutboxEventRepository outboxRepository;
 
     private ReviewService service;
 
@@ -224,7 +228,8 @@ class ReviewServiceTest {
                 UUID.randomUUID().toString(), RiskStatus.APPROVED, "Verified legitimate transaction");
 
         ObjectMapper failingMapper = mock(ObjectMapper.class);
-        when(failingMapper.writeValueAsString(any())).thenThrow(new JsonProcessingException("Serialization error") {});
+        when(failingMapper.writeValueAsString(any())).thenThrow(new JsonProcessingException("Serialization error") {
+        });
 
         ReviewService serviceWithFailingMapper = new ReviewService(
                 caseRepository, decisionRepository, noteRepository, outboxRepository, failingMapper);
@@ -238,5 +243,23 @@ class ReviewServiceTest {
                 .hasMessageContaining("Cannot serialize outbox event");
 
         verify(outboxRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("listDecisions: delegates pagination query to decisionRepository")
+    void listDecisions_delegatesToRepository() {
+        ReviewDecisionEntity decision = new ReviewDecisionEntity();
+        decision.setId(UUID.randomUUID());
+        decision.setDecision("APPROVED");
+        Page<ReviewDecisionEntity> expected = new PageImpl<>(List.of(decision));
+        Pageable pageable = PageRequest.of(0, 20);
+
+        when(decisionRepository.findAll(pageable)).thenReturn(expected);
+
+        Page<ReviewDecisionEntity> result = service.listDecisions(pageable);
+
+        assertThat(result.getContent()).hasSize(1);
+        assertThat(result.getContent().get(0).getDecision()).isEqualTo("APPROVED");
+        verify(decisionRepository).findAll(pageable);
     }
 }

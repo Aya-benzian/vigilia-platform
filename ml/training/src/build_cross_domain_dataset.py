@@ -26,7 +26,7 @@ from cross_domain_features import (
     PointInTimeLedger,
     haversine_km,
     PURCHASE_COLUMNS_48,
-    TRANSFER_COLUMNS_38,
+    TRANSFER_COLUMNS_40,
 )
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
@@ -202,7 +202,7 @@ def build_unified_datasets(
     # Generate 250 Golden Rows for Java Parity Verification
     logger.info("Extracting 250 Golden Rows for Java parity testing...")
     golden_p = p_features_df[PURCHASE_COLUMNS_48].head(250).to_dict(orient="records")
-    golden_t = t_features_df[TRANSFER_COLUMNS_38].head(250).to_dict(orient="records")
+    golden_t = t_features_df[TRANSFER_COLUMNS_40].head(250).to_dict(orient="records")
 
     with open(GOLDEN_PURCHASE_FILE, "w", encoding="utf-8") as f:
         json.dump(golden_p, f, indent=2)
