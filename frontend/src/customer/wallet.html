@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vigilia — My Wallet</title>
+  <link rel="icon" type="image/png" href="../favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/variables.css" />
+  <link rel="stylesheet" href="/css/layout.css" />
+  <link rel="stylesheet" href="css/customer-pages.css" />
+  <link rel="stylesheet" href="css/wallet.css" />
+</head>
+<body>
+  <div class="app-shell">
+
+    <customer-sidebar active="wallet" workspace="CUSTOMER WORKSPACE"></customer-sidebar>
+
+    <div class="app-main-wrapper">
+      <customer-navbar></customer-navbar>
+
+      <main class="main-stage">
+        <div class="pg-content-wrap wlt-page-wrap">
+
+          <!-- Page Header -->
+          <div class="pg-header wlt-header">
+            <div class="pg-header-left">
+              <h1 class="pg-title wlt-title">My Wallet</h1>
+              <p class="pg-subtitle">Ledger allocation, virtual card controls, funding sources, and cash flow</p>
+            </div>
+            <div class="pg-header-actions">
+              <button class="btn btn-primary" id="walletTopUpBtn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" width="15" height="15"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                Deposit Funds
+              </button>
+            </div>
+          </div>
+
+          <!-- Top Strip: Wallet Account Details & Ledger Allocation -->
+          <div class="wlt-top-strip">
+
+            <!-- Wallet Account / IBAN Card -->
+            <div class="wlt-panel wlt-account-panel">
+              <div class="wlt-panel-head">
+                <div class="wlt-head-title-wrap">
+                  <span class="wlt-head-icon blue">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M2 10h20"/></svg>
+                  </span>
+                  <div>
+                    <h3 class="wlt-section-title">Wallet Account Details</h3>
+                    <span class="wlt-muted-sub" id="wltHolderLabel">Account Holder: —</span>
+                  </div>
+                </div>
+                <span class="pg-badge green" id="wltStatusBadge"><span class="dot"></span> Active</span>
+              </div>
+
+              <div class="wlt-acct-meta-grid">
+                <div class="wlt-meta-box">
+                  <span class="wlt-meta-lbl">Account / IBAN</span>
+                  <div class="wlt-meta-val-row">
+                    <span class="wlt-meta-val font-mono" id="wltAccountNum">—</span>
+                    <button class="wlt-copy-btn" id="walletCopyBtn" aria-label="Copy account number" title="Copy account number">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13">
+                        <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+                <div class="wlt-meta-box">
+                  <span class="wlt-meta-lbl">Settlement Currency</span>
+                  <div class="wlt-curr-select-wrap">
+                    <select id="wltCurrencySelect" class="wlt-curr-select" aria-label="Settlement Currency">
+                      <option value="EUR">EUR (€)</option>
+                      <option value="MAD">MAD (DH)</option>
+                      <option value="USD">USD ($)</option>
+                      <option value="GBP">GBP (£)</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Ledger Allocation Bar Card -->
+            <div class="wlt-panel wlt-allocation-panel">
+              <div class="wlt-panel-head">
+                <div class="wlt-head-title-wrap">
+                  <span class="wlt-head-icon green">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg>
+                  </span>
+                  <div class="wlt-alloc-title-row">
+                    <h3 class="wlt-section-title">Ledger Allocation</h3>
+                    <button class="wlt-eye-btn" id="wltEyeBtn" aria-label="Toggle visibility" title="Hide/Show Balances">
+                      <svg id="wltEyeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
+                        <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+                <span class="wlt-total-ledger font-mono" id="wltTotalLedger">—</span>
+              </div>
+
+              <div class="wlt-alloc-bar-track">
+                <div class="wlt-alloc-bar-avail" id="wltAllocAvailBar" style="width: 100%;"></div>
+                <div class="wlt-alloc-bar-held" id="wltAllocHeldBar" style="width: 0%;"></div>
+              </div>
+
+              <div class="wlt-alloc-legend">
+                <div class="wlt-alloc-pill avail">
+                  <span class="wlt-dot green"></span>
+                  <span class="wlt-alloc-lbl" id="wltAvailPctLabel">Available</span>
+                  <strong class="wlt-alloc-val font-mono" id="wltAvailableFunds">—</strong>
+                </div>
+                <div class="wlt-alloc-pill held">
+                  <span class="wlt-dot amber"></span>
+                  <span class="wlt-alloc-lbl" id="wltHeldPctLabel">Held</span>
+                  <strong class="wlt-alloc-val font-mono" id="wltOnHoldFunds">—</strong>
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- 2-Column Main Workspace -->
+          <div class="wlt-workspace-grid">
+
+            <!-- LEFT COLUMN: Virtual Card + Linked Funding Sources -->
+            <div class="wlt-col-left">
+
+              <!-- Vigilia Virtual Card & Controls -->
+              <div class="wlt-panel wlt-card-panel">
+                <div class="wlt-card-header">
+                  <h3 class="wlt-section-title">Vigilia Virtual Card</h3>
+                  <div class="wlt-card-controls">
+                    <button type="button" class="wlt-mini-btn" id="wltToggleCardDetailsBtn" title="Show/Hide card number">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                      <span id="wltRevealText">Reveal</span>
+                    </button>
+                    <button type="button" class="wlt-mini-btn freeze" id="wltFreezeCardBtn" title="Freeze/Unfreeze virtual card">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13"><path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93L4.93 19.07"/></svg>
+                      <span id="wltFreezeText">Freeze</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="wlt-virtual-card" id="wltVirtualCardBox">
+                  <div class="wlt-vc-glow"></div>
+                  <div class="wlt-vc-glow-blue"></div>
+                  <div class="wlt-vc-top">
+                    <div class="wlt-vc-brand">
+                      <img src="../assets/vigilia-logo-white-mark.png" alt="Vigilia" class="wlt-vc-logo" />
+                      <span class="wlt-vc-name">VIGILIA PAY</span>
+                    </div>
+                    <span class="wlt-vc-status-tag" id="wltCardStatusPill">ACTIVE</span>
+                  </div>
+                  <div class="wlt-vc-chip">
+                    <div class="wlt-chip-gold"></div>
+                  </div>
+                  <div class="wlt-vc-number font-mono" id="wltCardNumber">•••• •••• •••• ••••</div>
+                  <div class="wlt-vc-bottom">
+                    <div>
+                      <span class="wlt-vc-lbl">CARDHOLDER</span>
+                      <span class="wlt-vc-val" id="wltCardHolder">CUSTOMER</span>
+                    </div>
+                    <div>
+                      <span class="wlt-vc-lbl">CURRENCY</span>
+                      <span class="wlt-vc-val font-mono" id="wltCardCurrencyBadge">EUR</span>
+                    </div>
+                    <div>
+                      <span class="wlt-vc-lbl">TYPE</span>
+                      <span class="wlt-vc-val">VIRTUAL</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Linked Funding Sources (Synced with Overview Sandbox Cards) -->
+              <div class="wlt-panel wlt-funding-panel">
+                <div class="wlt-card-header">
+                  <h3 class="wlt-section-title">Funding Sources</h3>
+                  <button type="button" class="wlt-link-btn" id="wltOpenLinkCardBtn">+ Link Card</button>
+                </div>
+                <div class="wlt-funding-list" id="wltFundingList">
+                  <div class="wlt-empty-funding">Loading linked cards...</div>
+                </div>
+              </div>
+
+              <!-- Cash Flow Summary (Real Inflows vs Outflows) -->
+              <div class="wlt-cashflow-strip">
+                <div class="wlt-cf-card inflow">
+                  <div class="wlt-cf-top">
+                    <span class="wlt-cf-label">Total Deposits</span>
+                    <span class="wlt-cf-icon green">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" width="13" height="13"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>
+                    </span>
+                  </div>
+                  <strong class="wlt-cf-val positive font-mono" id="wltTotalInflows">+ €0.00</strong>
+                  <span class="wlt-cf-sub" id="wltInflowCount">0 deposits</span>
+                </div>
+                <div class="wlt-cf-card outflow">
+                  <div class="wlt-cf-top">
+                    <span class="wlt-cf-label">Total Outflows</span>
+                    <span class="wlt-cf-icon copper">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" width="13" height="13"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
+                    </span>
+                  </div>
+                  <strong class="wlt-cf-val font-mono" id="wltTotalOutflows">- €0.00</strong>
+                  <span class="wlt-cf-sub" id="wltOutflowCount">0 debits</span>
+                </div>
+                <div class="wlt-cf-card net">
+                  <div class="wlt-cf-net-left">
+                    <span class="wlt-cf-icon blue">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" width="13" height="13"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                    </span>
+                    <div>
+                      <span class="wlt-cf-label">Net Cash Flow</span>
+                      <span class="wlt-cf-sub">Across loaded ledger</span>
+                    </div>
+                  </div>
+                  <strong class="wlt-cf-val font-mono" id="wltNetFlow">€0.00</strong>
+                </div>
+              </div>
+
+            </div>
+
+            <!-- RIGHT COLUMN: Funding & Held Ledger (Full Height) -->
+            <div class="wlt-col-right">
+
+              <!-- Wallet Ledger with Filter Tabs -->
+              <div class="wlt-panel wlt-txn-panel">
+                <div class="wlt-txn-header">
+                  <div class="wlt-tabs" id="wltLedgerTabs">
+                    <button type="button" class="wlt-tab active" data-filter="all">All Ledger</button>
+                    <button type="button" class="wlt-tab" data-filter="deposits">Deposits &amp; Top-Ups</button>
+                    <button type="button" class="wlt-tab" data-filter="held">Held / In Review</button>
+                  </div>
+                  <a href="transactions.html" class="wlt-view-all">Full History →</a>
+                </div>
+                <div class="pg-table-wrap wlt-table-scroll">
+                  <table class="pg-table">
+                    <thead>
+                      <tr>
+                        <th>Description</th>
+                        <th>Date</th>
+                        <th>Category</th>
+                        <th style="text-align:right">Amount</th>
+                        <th>Status</th>
+                      </tr>
+                    </thead>
+                    <tbody id="wltRecentTxBody">
+                      <tr><td colspan="5" style="text-align:center; padding: 28px; color: #94a3b8; font-size: 13px;">Loading wallet ledger...</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+            </div>
+
+          </div>
+
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Top Up Modal -->
+  <div class="wlt-modal-backdrop" id="topUpModal" style="display:none">
+    <div class="wlt-modal">
+      <div class="wlt-modal-header">
+        <h3>Deposit Funds to Wallet</h3>
+        <button class="wlt-modal-close" id="closeTopUpModal">✕</button>
+      </div>
+      <div class="wlt-modal-body">
+        <div class="wlt-modal-source-pill" id="wltTopUpSourcePill">
+          <span class="wlt-brand-pill" id="wltModalCardBrand">VISA</span>
+          <span>Funding from •••• <strong id="wltModalCardLast4">4242</strong></span>
+        </div>
+        <div class="pg-form-group" style="margin-top: 12px;">
+          <label class="pg-label" for="topUpAmount">Amount to deposit</label>
+          <div class="pg-input-group">
+            <span class="pg-input-prefix" id="wltTopUpPrefix">€</span>
+            <input type="number" id="topUpAmount" placeholder="100.00" min="1" step="0.01" value="100.00"/>
+          </div>
+          <div class="wlt-modal-presets">
+            <button type="button" class="wlt-preset-btn" data-amt="50">+50</button>
+            <button type="button" class="wlt-preset-btn active" data-amt="100">+100</button>
+            <button type="button" class="wlt-preset-btn" data-amt="250">+250</button>
+            <button type="button" class="wlt-preset-btn" data-amt="500">+500</button>
+          </div>
+          <p class="pg-hint">Funds are immediately available upon completion.</p>
+        </div>
+      </div>
+      <div class="wlt-modal-footer">
+        <button class="btn btn-outline" id="cancelTopUp">Cancel</button>
+        <button class="btn btn-primary" id="submitTopUp">Deposit Funds</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="wlt-toast" id="wltToast" role="status" aria-live="polite"></div>
+
+  <!-- Link Card Modal -->
+  <div class="wlt-modal-backdrop" id="wltLinkCardModal" style="display:none">
+    <div class="wlt-modal">
+      <div class="wlt-modal-header">
+        <h3>Link Funding Card (Sandbox)</h3>
+        <button class="wlt-modal-close" id="wltCloseLinkCardModal">✕</button>
+      </div>
+      <div class="wlt-modal-body">
+        <div class="pg-form-group">
+          <label class="pg-label" for="wltNewCardNumber">Card Number</label>
+          <div class="pg-input-group">
+            <input type="text" id="wltNewCardNumber" class="font-mono" placeholder="4242 4242 4242 4242" maxlength="19" style="padding-left:12px;" />
+          </div>
+          <div style="display:flex; gap:10px; margin-top:10px;">
+            <div style="flex:1;">
+              <label class="pg-label" for="wltNewCardExp">Expiry</label>
+              <input type="text" id="wltNewCardExp" class="pg-input font-mono" placeholder="12/28" maxlength="5" value="12/28" />
+            </div>
+            <div style="flex:1;">
+              <label class="pg-label" for="wltNewCardCvv">CVV</label>
+              <input type="text" id="wltNewCardCvv" class="pg-input font-mono" placeholder="123" maxlength="4" value="123" />
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="wlt-modal-footer">
+        <button class="btn btn-outline" id="wltCancelLinkCard">Cancel</button>
+        <button class="btn btn-primary" id="wltSubmitLinkCard">Link Card</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/wallet.js"></script>
+</body>
+</html>

@@ -24,6 +24,7 @@ infrastructure/kubernetes/secrets.yaml
 *.iml
 .DS_Store
 Thumbs.db
+desktop.ini
 *~
 
 # Java and Maven
@@ -64,6 +65,8 @@ ml/training/mlruns/
 ml/serving/models/
 *.joblib
 *.pkl
+!ml/training/artifacts/*_champion_pipeline.pkl
+!ml/training/artifacts/*_pca_model.pkl
 *.onnx
 *.db
 *.sqlite

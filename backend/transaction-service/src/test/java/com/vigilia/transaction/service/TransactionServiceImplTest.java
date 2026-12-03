@@ -2,15 +2,18 @@ package com.vigilia.transaction.service;
 
 import com.vigilia.transaction.client.RiskEvaluationClient;
 import com.vigilia.transaction.dto.IdempotencyCheckResult;
+import com.vigilia.transaction.dto.LinkFundingCardRequest;
 import com.vigilia.transaction.dto.PaginationMeta;
 import com.vigilia.transaction.dto.RiskEvaluationRequest;
 import com.vigilia.transaction.dto.RiskEvaluationResponse;
 import com.vigilia.transaction.dto.RiskStatus;
+import com.vigilia.transaction.dto.WalletResponse;
 import com.vigilia.transaction.dto.TransactionCreateRequest;
 import com.vigilia.transaction.dto.TransactionPageResponse;
 import com.vigilia.transaction.dto.TransactionResponse;
 import com.vigilia.transaction.dto.TransactionType;
 import com.vigilia.transaction.entity.MerchantEntity;
+import com.vigilia.transaction.entity.LinkedFundingCardEntity;
 import com.vigilia.transaction.entity.PaymentEntity;
 import com.vigilia.transaction.entity.TransactionEntity;
 import com.vigilia.transaction.entity.TransactionStatusHistoryEntity;
@@ -21,6 +24,7 @@ import com.vigilia.transaction.exception.InsufficientFundsException;
 import com.vigilia.transaction.exception.InvalidAmountException;
 import com.vigilia.transaction.exception.InvalidOperationException;
 import com.vigilia.transaction.exception.ResourceNotFoundException;
+import com.vigilia.transaction.repository.LinkedFundingCardRepository;
 import com.vigilia.transaction.repository.MerchantRepository;
 import com.vigilia.transaction.repository.PaymentRepository;
 import com.vigilia.transaction.repository.TransactionRepository;
@@ -38,6 +42,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.transaction.PlatformTransactionManager;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -82,6 +87,9 @@ class TransactionServiceImplTest {
     private MerchantRepository merchantRepository;
 
     @Mock
+    private LinkedFundingCardRepository linkedFundingCardRepository;
+
+    @Mock
     private WalletService walletService;
 
     @Mock
@@ -92,6 +100,9 @@ class TransactionServiceImplTest {
 
     @Mock
     private TransactionOutboxService transactionOutboxService;
+
+    @Mock
+    private PlatformTransactionManager txManager;
 
     @InjectMocks
     private TransactionServiceImpl transactionService;
@@ -133,6 +144,8 @@ class TransactionServiceImplTest {
         when(idempotencyService.calculateRequestHash(request)).thenReturn("hash123");
         when(idempotencyService.checkOrThrow("customer:" + customerId, idempotencyKey, "hash123"))
                 .thenReturn(IdempotencyCheckResult.newKey("hash123"));
+        when(idempotencyService.claimKey("customer:" + customerId, idempotencyKey, "hash123"))
+                .thenReturn(true);
 
         when(walletService.getWalletEntityByCustomerId(customerId)).thenReturn(customerWallet);
 
@@ -148,6 +161,9 @@ class TransactionServiceImplTest {
             }
             return entity;
         });
+        TransactionEntity pendingTxn = new TransactionEntity("PURCHASE", customerId, new BigDecimal("49.99"), "EUR", "PENDING");
+        pendingTxn.setId(txnId);
+        when(transactionRepository.findByIdForUpdate(txnId)).thenReturn(Optional.of(pendingTxn));
 
         RiskEvaluationResponse approvedRisk = new RiskEvaluationResponse(
                 UUID.randomUUID(), txnId, RiskStatus.APPROVED, 0.05, "Low risk score", Instant.now()
@@ -164,8 +180,8 @@ class TransactionServiceImplTest {
         assertThat(response.getAmount()).isEqualByComparingTo("49.99");
         assertThat(response.getCurrency()).isEqualTo("EUR");
 
-        // 1. Funds held first
-        verify(walletService).holdFunds(walletId, null, new BigDecimal("49.99"));
+        // 1. Funds held with real txnId
+        verify(walletService).holdFunds(walletId, txnId, new BigDecimal("49.99"));
 
         // 2. Transaction saved (initial PENDING, then finalized APPROVED)
         verify(transactionRepository, times(2)).save(any(TransactionEntity.class));
@@ -216,6 +232,9 @@ class TransactionServiceImplTest {
             }
             return entity;
         });
+        TransactionEntity pendingTxn = new TransactionEntity("PURCHASE", customerId, new BigDecimal("100.00"), "EUR", "PENDING");
+        pendingTxn.setId(txnId);
+        when(transactionRepository.findByIdForUpdate(txnId)).thenReturn(Optional.of(pendingTxn));
 
         RiskEvaluationResponse rejectedRisk = new RiskEvaluationResponse(
                 UUID.randomUUID(), txnId, RiskStatus.REJECTED, 0.95, "Suspected fraud", Instant.now()
@@ -225,7 +244,7 @@ class TransactionServiceImplTest {
         TransactionResponse response = transactionService.createTransaction(request, null, "127.0.0.1");
 
         assertThat(response.getStatus()).isEqualTo(RiskStatus.REJECTED);
-        verify(walletService).holdFunds(walletId, null, new BigDecimal("100.00"));
+        verify(walletService).holdFunds(walletId, txnId, new BigDecimal("100.00"));
         verify(walletService).releaseFunds(walletId, txnId, new BigDecimal("100.00"));
         verify(walletService, never()).settleHold(any(), any(), any());
     }
@@ -253,6 +272,9 @@ class TransactionServiceImplTest {
             }
             return entity;
         });
+        TransactionEntity pendingTxn = new TransactionEntity("PURCHASE", customerId, new BigDecimal("250.00"), "EUR", "PENDING");
+        pendingTxn.setId(txnId);
+        when(transactionRepository.findByIdForUpdate(txnId)).thenReturn(Optional.of(pendingTxn));
 
         RiskEvaluationResponse reviewRisk = new RiskEvaluationResponse(
                 UUID.randomUUID(), txnId, RiskStatus.PENDING_REVIEW, 0.65, "Unusual location", Instant.now()
@@ -262,7 +284,7 @@ class TransactionServiceImplTest {
         TransactionResponse response = transactionService.createTransaction(request, null, "127.0.0.1");
 
         assertThat(response.getStatus()).isEqualTo(RiskStatus.PENDING_REVIEW);
-        verify(walletService).holdFunds(walletId, null, new BigDecimal("250.00"));
+        verify(walletService).holdFunds(walletId, txnId, new BigDecimal("250.00"));
         // Funds remain held: neither settle nor release
         verify(walletService, never()).settleHold(any(), any(), any());
         verify(walletService, never()).releaseFunds(any(), any(), any());
@@ -284,14 +306,21 @@ class TransactionServiceImplTest {
         merchant.setId(UUID.randomUUID());
         when(merchantRepository.findByNameIgnoreCase("Store")).thenReturn(Optional.of(merchant));
 
-        when(walletService.holdFunds(walletId, null, new BigDecimal("99999.00")))
+        UUID txnId = UUID.randomUUID();
+        when(transactionRepository.save(any(TransactionEntity.class))).thenAnswer(invocation -> {
+            TransactionEntity entity = invocation.getArgument(0);
+            if (entity.getId() == null) {
+                entity.setId(txnId);
+            }
+            return entity;
+        });
+        when(walletService.holdFunds(eq(walletId), any(), eq(new BigDecimal("99999.00"))))
                 .thenThrow(new InsufficientFundsException("Solde disponible insuffisant"));
 
         assertThatThrownBy(() -> transactionService.createTransaction(request, null, "127.0.0.1"))
                 .isInstanceOf(InsufficientFundsException.class)
                 .hasMessageContaining("Solde disponible insuffisant");
 
-        verify(transactionRepository, never()).save(any());
         verify(paymentRepository, never()).save(any());
         verifyNoInteractions(riskEvaluationClient);
     }
@@ -407,6 +436,10 @@ class TransactionServiceImplTest {
 
         when(walletService.getWalletEntityByCustomerId(customerId)).thenReturn(customerWallet);
         when(walletRepository.findByAccountNumber(recipientIban)).thenReturn(Optional.of(recipientWallet));
+        when(walletRepository.findByIdForUpdate(walletId)).thenReturn(Optional.of(customerWallet));
+        when(walletRepository.findByIdForUpdate(recipientWalletId)).thenReturn(Optional.of(recipientWallet));
+        when(walletRepository.findByIdForUpdate(walletId)).thenReturn(Optional.of(customerWallet));
+        when(walletRepository.findByIdForUpdate(recipientWalletId)).thenReturn(Optional.of(recipientWallet));
 
         UUID txnId = UUID.randomUUID();
         when(transactionRepository.save(any(TransactionEntity.class))).thenAnswer(invocation -> {
@@ -416,6 +449,11 @@ class TransactionServiceImplTest {
             }
             return entity;
         });
+        TransactionEntity pendingTxn = new TransactionEntity("TRANSFER", customerId, new BigDecimal("75.00"), "EUR", "PENDING");
+        pendingTxn.setId(txnId);
+        when(transactionRepository.findByIdForUpdate(txnId)).thenReturn(Optional.of(pendingTxn));
+        TransferEntity transfer = new TransferEntity(txnId, walletId, recipientWalletId, recipientCustomerId, "Remboursement resto");
+        when(transferRepository.findByTransactionId(txnId)).thenReturn(Optional.of(transfer));
 
         RiskEvaluationResponse approvedRisk = new RiskEvaluationResponse(
                 UUID.randomUUID(), txnId, RiskStatus.APPROVED, 0.02, "Trusted transfer", Instant.now()
@@ -435,8 +473,8 @@ class TransactionServiceImplTest {
         lockOrder.verify(walletRepository).findByIdForUpdate(smallerUuid);
         lockOrder.verify(walletRepository).findByIdForUpdate(largerUuid);
 
-        // Sender funds held
-        verify(walletService).holdFunds(walletId, null, new BigDecimal("75.00"));
+        // Sender funds held with real txnId
+        verify(walletService).holdFunds(walletId, txnId, new BigDecimal("75.00"));
 
         // Transfer details persisted
         verify(transferRepository).save(any(TransferEntity.class));
@@ -469,6 +507,10 @@ class TransactionServiceImplTest {
 
         when(walletService.getWalletEntityByCustomerId(customerId)).thenReturn(customerWallet);
         when(walletRepository.findByAccountNumber(recipientIban)).thenReturn(Optional.of(recipientWallet));
+        when(walletRepository.findByIdForUpdate(walletId)).thenReturn(Optional.of(customerWallet));
+        when(walletRepository.findByIdForUpdate(recipientWalletId)).thenReturn(Optional.of(recipientWallet));
+        when(walletRepository.findByIdForUpdate(walletId)).thenReturn(Optional.of(customerWallet));
+        when(walletRepository.findByIdForUpdate(recipientWalletId)).thenReturn(Optional.of(recipientWallet));
 
         UUID txnId = UUID.randomUUID();
         when(transactionRepository.save(any(TransactionEntity.class))).thenAnswer(invocation -> {
@@ -478,6 +520,11 @@ class TransactionServiceImplTest {
             }
             return entity;
         });
+        TransactionEntity pendingTxn = new TransactionEntity("TRANSFER", customerId, new BigDecimal("150.00"), "EUR", "PENDING");
+        pendingTxn.setId(txnId);
+        when(transactionRepository.findByIdForUpdate(txnId)).thenReturn(Optional.of(pendingTxn));
+        TransferEntity transfer = new TransferEntity(txnId, walletId, recipientWalletId, recipientCustomerId, null);
+        when(transferRepository.findByTransactionId(txnId)).thenReturn(Optional.of(transfer));
 
         RiskEvaluationResponse rejectedRisk = new RiskEvaluationResponse(
                 UUID.randomUUID(), txnId, RiskStatus.REJECTED, 0.98, "High risk IBAN", Instant.now()
@@ -572,7 +619,7 @@ class TransactionServiceImplTest {
         TransactionEntity txn = new TransactionEntity("PURCHASE", customerId, new BigDecimal("80.00"), "EUR", "PENDING_REVIEW");
         txn.setId(txnId);
 
-        when(transactionRepository.findById(txnId)).thenReturn(Optional.of(txn));
+        when(transactionRepository.findByIdForUpdate(txnId)).thenReturn(Optional.of(txn));
         when(walletService.getWalletEntityByCustomerId(customerId)).thenReturn(customerWallet);
         when(transactionRepository.save(any(TransactionEntity.class))).thenAnswer(i -> i.getArgument(0));
 
@@ -591,7 +638,7 @@ class TransactionServiceImplTest {
         TransactionEntity txn = new TransactionEntity("PURCHASE", customerId, new BigDecimal("80.00"), "EUR", "PENDING_REVIEW");
         txn.setId(txnId);
 
-        when(transactionRepository.findById(txnId)).thenReturn(Optional.of(txn));
+        when(transactionRepository.findByIdForUpdate(txnId)).thenReturn(Optional.of(txn));
         when(walletService.getWalletEntityByCustomerId(customerId)).thenReturn(customerWallet);
         when(transactionRepository.save(any(TransactionEntity.class))).thenAnswer(i -> i.getArgument(0));
 
@@ -612,7 +659,7 @@ class TransactionServiceImplTest {
 
         TransferEntity transfer = new TransferEntity(txnId, walletId, recipientWalletId, UUID.randomUUID(), "Ref123");
 
-        when(transactionRepository.findById(txnId)).thenReturn(Optional.of(txn));
+        when(transactionRepository.findByIdForUpdate(txnId)).thenReturn(Optional.of(txn));
         when(transferRepository.findByTransactionId(txnId)).thenReturn(Optional.of(transfer));
         when(transactionRepository.save(any(TransactionEntity.class))).thenAnswer(i -> i.getArgument(0));
 
@@ -630,7 +677,7 @@ class TransactionServiceImplTest {
         TransactionEntity txn = new TransactionEntity("PURCHASE", customerId, new BigDecimal("50.00"), "EUR", "APPROVED");
         txn.setId(txnId);
 
-        when(transactionRepository.findById(txnId)).thenReturn(Optional.of(txn));
+        when(transactionRepository.findByIdForUpdate(txnId)).thenReturn(Optional.of(txn));
 
         assertThatThrownBy(() -> transactionService.resolveAnalystDecision(txnId, RiskStatus.REJECTED, "Trop tard", "analyst-1"))
                 .isInstanceOf(InvalidOperationException.class)
@@ -685,5 +732,186 @@ class TransactionServiceImplTest {
 
         assertThat(pageRes.getContent()).hasSize(1);
         assertThat(pageRes.getMeta().getTotalElements()).isEqualTo(1);
+
+        when(transactionRepository.findAll(any(Specification.class), any(PageRequest.class)))
+                .thenReturn(new PageImpl<>(Collections.emptyList(), PageRequest.of(0, 10), 0));
+        TransactionPageResponse unfiltered = transactionService.listTransactions(null, null, null, PageRequest.of(0, 10));
+        assertThat(unfiltered.getContent()).isEmpty();
+        assertThat(unfiltered.getMeta().getTotalElements()).isZero();
+    }
+
+    @Test
+    @DisplayName("Top-up - uses the requested linked card and records an approved deposit")
+    void topUpWallet_UsesRequestedCard() {
+        LinkedFundingCardEntity card = new LinkedFundingCardEntity();
+        card.setCardBrand("VISA");
+        card.setCardLast4("4242");
+        card.setExpiryMonth("08");
+        card.setExpiryYear("2030");
+        card.setDefault(true);
+        when(linkedFundingCardRepository.findByCustomerIdOrderByCreatedAtDesc(customerId))
+                .thenReturn(List.of(card));
+        when(walletService.getWalletEntityByCustomerId(customerId)).thenReturn(customerWallet);
+
+        MerchantEntity merchant = new MerchantEntity("MCH_DEPOSIT", "Wallet Deposit (VISA •••• 4242)", "DEPOSIT");
+        merchant.setId(UUID.randomUUID());
+        when(merchantRepository.findByNameIgnoreCase(merchant.getName())).thenReturn(Optional.of(merchant));
+        UUID transactionId = UUID.randomUUID();
+        when(transactionRepository.saveAndFlush(any(TransactionEntity.class))).thenAnswer(invocation -> {
+            TransactionEntity txn = invocation.getArgument(0);
+            txn.setId(transactionId);
+            return txn;
+        });
+        WalletResponse expectedWallet = new WalletResponse();
+        when(walletService.getWalletByCustomerId(customerId)).thenReturn(expectedWallet);
+
+        WalletResponse result = transactionService.topUpWallet(
+                customerId, new BigDecimal("25.00"), "MASTERCARD", "4242", "192.168.1.12");
+
+        assertThat(result).isSameAs(expectedWallet);
+        verify(walletService).creditFunds(walletId, transactionId, new BigDecimal("25.00"));
+        verify(paymentRepository).save(any(PaymentEntity.class));
+        verify(statusHistoryRepository).save(any(TransactionStatusHistoryEntity.class));
+    }
+
+    @Test
+    @DisplayName("Top-up - rejects missing cards, invalid amounts and an unlinked card")
+    void topUpWallet_RejectsInvalidRequests() {
+        assertThatThrownBy(() -> transactionService.topUpWallet(null, BigDecimal.ONE, "VISA", "4242", null))
+                .isInstanceOf(InvalidOperationException.class);
+        assertThatThrownBy(() -> transactionService.topUpWallet(customerId, BigDecimal.ZERO, "VISA", "4242", null))
+                .isInstanceOf(InvalidAmountException.class);
+
+        when(walletService.getWalletEntityByCustomerId(customerId)).thenReturn(customerWallet);
+        when(linkedFundingCardRepository.findByCustomerIdOrderByCreatedAtDesc(customerId)).thenReturn(List.of());
+        assertThatThrownBy(() -> transactionService.topUpWallet(customerId, BigDecimal.ONE, "VISA", "4242", null))
+                .isInstanceOf(InvalidOperationException.class);
+
+        LinkedFundingCardEntity card = new LinkedFundingCardEntity();
+        card.setCardLast4("4242");
+        when(linkedFundingCardRepository.findByCustomerIdOrderByCreatedAtDesc(customerId)).thenReturn(List.of(card));
+        assertThatThrownBy(() -> transactionService.topUpWallet(customerId, BigDecimal.ONE, "VISA", "0000", null))
+                .isInstanceOf(InvalidOperationException.class);
+    }
+
+    @Test
+    @DisplayName("Top-up - defaults to the first default card and creates the deposit merchant")
+    void topUpWallet_DefaultCardAndMerchantCreation() {
+        LinkedFundingCardEntity card = new LinkedFundingCardEntity();
+        card.setCardBrand("MASTERCARD");
+        card.setCardLast4("4444");
+        card.setDefault(true);
+        when(walletService.getWalletEntityByCustomerId(customerId)).thenReturn(customerWallet);
+        when(linkedFundingCardRepository.findByCustomerIdOrderByCreatedAtDesc(customerId)).thenReturn(List.of(card));
+        when(merchantRepository.findByNameIgnoreCase("Wallet Deposit (MASTERCARD •••• 4444)"))
+                .thenReturn(Optional.empty());
+        when(merchantRepository.findByMerchantCode("MCH_WALLETDEPOSITMASTERCARD4444"))
+                .thenReturn(Optional.empty());
+        when(merchantRepository.save(any(MerchantEntity.class))).thenAnswer(invocation -> {
+            MerchantEntity merchant = invocation.getArgument(0);
+            merchant.setId(UUID.randomUUID());
+            return merchant;
+        });
+        when(transactionRepository.saveAndFlush(any(TransactionEntity.class))).thenAnswer(invocation -> {
+            TransactionEntity txn = invocation.getArgument(0);
+            txn.setId(UUID.randomUUID());
+            return txn;
+        });
+
+        transactionService.topUpWallet(customerId, BigDecimal.TEN, "VISA", null, "127.0.0.1");
+
+        verify(merchantRepository).save(any(MerchantEntity.class));
+        verify(walletService).creditFunds(eq(walletId), any(UUID.class), eq(BigDecimal.TEN));
+    }
+
+    @Test
+    @DisplayName("Funding cards - lists customer cards and rejects a missing customer")
+    void listFundingCards() {
+        LinkedFundingCardEntity card = new LinkedFundingCardEntity();
+        card.setId(UUID.randomUUID());
+        card.setCustomerId(customerId);
+        card.setCardBrand("VISA");
+        card.setCardLast4("4242");
+        card.setExpiryMonth("08");
+        card.setExpiryYear("2030");
+        card.setDefault(true);
+        when(linkedFundingCardRepository.findByCustomerIdOrderByCreatedAtDesc(customerId)).thenReturn(List.of(card));
+
+        assertThat(transactionService.listFundingCards(customerId)).hasSize(1);
+        assertThatThrownBy(() -> transactionService.listFundingCards(null))
+                .isInstanceOf(InvalidOperationException.class);
+    }
+
+    @Test
+    @DisplayName("Funding cards - links a valid card, normalizes expiry and returns an existing duplicate")
+    void linkFundingCard() {
+        LinkFundingCardRequest request = new LinkFundingCardRequest();
+        request.setCardNumber("4111 1111 1111 1111");
+        request.setCardholderName("  Customer Name  ");
+        request.setExpiry("09/30");
+        when(linkedFundingCardRepository.findFirstByCustomerIdAndCardLast4OrderByCreatedAtDesc(customerId, "1111"))
+                .thenReturn(Optional.empty());
+        when(linkedFundingCardRepository.existsByCustomerId(customerId)).thenReturn(false);
+        when(linkedFundingCardRepository.save(any(LinkedFundingCardEntity.class))).thenAnswer(invocation -> {
+            LinkedFundingCardEntity saved = invocation.getArgument(0);
+            saved.setId(UUID.randomUUID());
+            saved.setCreatedAt(Instant.now());
+            return saved;
+        });
+
+        var response = transactionService.linkFundingCard(customerId, request);
+
+        assertThat(response.brand()).isEqualTo("VISA");
+        assertThat(response.last4()).isEqualTo("1111");
+        assertThat(response.cardholderName()).isEqualTo("Customer Name");
+        assertThat(response.exp()).isEqualTo("09/30");
+        assertThat(response.isDefault()).isTrue();
+
+        LinkedFundingCardEntity existing = new LinkedFundingCardEntity();
+        existing.setId(UUID.randomUUID());
+        existing.setCardBrand("visa");
+        existing.setCardLast4("1111");
+        existing.setExpiryMonth("09");
+        existing.setExpiryYear("2030");
+        existing.setCreatedAt(Instant.now());
+        when(linkedFundingCardRepository.findFirstByCustomerIdAndCardLast4OrderByCreatedAtDesc(customerId, "1111"))
+                .thenReturn(Optional.of(existing));
+        assertThat(transactionService.linkFundingCard(customerId, request).brand()).isEqualTo("visa");
+        assertThatThrownBy(() -> transactionService.linkFundingCard(null, request))
+                .isInstanceOf(InvalidOperationException.class);
+
+        request.setCardNumber("1234");
+        assertThatThrownBy(() -> transactionService.linkFundingCard(customerId, request))
+                .isInstanceOf(InvalidOperationException.class);
+
+        request.setCardNumber("5555 5555 5555 4444");
+        when(linkedFundingCardRepository.findFirstByCustomerIdAndCardLast4OrderByCreatedAtDesc(customerId, "4444"))
+                .thenReturn(Optional.empty());
+        when(linkedFundingCardRepository.existsByCustomerId(customerId)).thenReturn(true);
+        var mastercard = transactionService.linkFundingCard(customerId, request);
+        assertThat(mastercard.brand()).isEqualTo("MASTERCARD");
+        assertThat(mastercard.isDefault()).isFalse();
+
+        request.setCardNumber("4111 1111 1111 1111");
+        request.setExpiry("08/2031");
+        when(linkedFundingCardRepository.findFirstByCustomerIdAndCardLast4OrderByCreatedAtDesc(customerId, "1111"))
+                .thenReturn(Optional.empty());
+        var longExpiry = transactionService.linkFundingCard(customerId, request);
+        assertThat(longExpiry.exp()).isEqualTo("08/31");
+    }
+
+    @Test
+    @DisplayName("Funding cards - removes a card owned by the customer and reports missing cards")
+    void unlinkFundingCard() {
+        UUID cardId = UUID.randomUUID();
+        LinkedFundingCardEntity card = new LinkedFundingCardEntity();
+        when(linkedFundingCardRepository.findByIdAndCustomerId(cardId, customerId)).thenReturn(Optional.of(card));
+
+        transactionService.unlinkFundingCard(customerId, cardId);
+
+        verify(linkedFundingCardRepository).delete(card);
+        when(linkedFundingCardRepository.findByIdAndCustomerId(cardId, customerId)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> transactionService.unlinkFundingCard(customerId, cardId))
+                .isInstanceOf(ResourceNotFoundException.class);
     }
 }

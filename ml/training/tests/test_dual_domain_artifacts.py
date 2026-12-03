@@ -23,7 +23,7 @@ SRC_DIR = Path(__file__).resolve().parent.parent / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from cross_domain_features import PURCHASE_COLUMNS_29, TRANSFER_COLUMNS_20
+from cross_domain_features import PURCHASE_COLUMNS_29, TRANSFER_COLUMNS_22
 from calibrated_wrapper import CalibratedModelWrapper
 from config import ARTIFACTS_DIR
 
@@ -76,13 +76,13 @@ def test_feature_spec_counts_and_keys(feature_spec):
     transfer_items = feature_spec["transfer"]["features"]
 
     assert len(purchase_items) == 29, f"Expected 29 purchase features, got {len(purchase_items)}"
-    assert len(transfer_items) == 20, f"Expected 20 transfer features, got {len(transfer_items)}"
+    assert len(transfer_items) == 22, f"Expected 22 transfer features, got {len(transfer_items)}"
 
     purchase_names = [f["name"] for f in purchase_items]
     transfer_names = [f["name"] for f in transfer_items]
 
     assert purchase_names == PURCHASE_COLUMNS_29
-    assert transfer_names == TRANSFER_COLUMNS_20
+    assert transfer_names == TRANSFER_COLUMNS_22
 
 
 def test_golden_rows_counts_and_keys(golden_purchase, golden_transfer):
@@ -95,7 +95,7 @@ def test_golden_rows_counts_and_keys(golden_purchase, golden_transfer):
         assert col in row_p, f"Missing {col} in purchase golden row"
 
     row_t = golden_transfer[0]
-    for col in TRANSFER_COLUMNS_20:
+    for col in TRANSFER_COLUMNS_22:
         assert col in row_t, f"Missing {col} in transfer golden row"
 
 
@@ -139,6 +139,6 @@ def test_benchmark_summaries_exist_and_valid():
     assert "calibrated_pr_auc" in p_sum
 
     assert t_sum["domain"] == "transfer"
-    assert t_sum["feature_count"] == 20
+    assert t_sum["feature_count"] == 22
     assert t_sum["champion_model"] == "xgboost"
     assert "calibrated_pr_auc" in t_sum

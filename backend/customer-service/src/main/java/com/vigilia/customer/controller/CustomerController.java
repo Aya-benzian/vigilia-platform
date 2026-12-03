@@ -19,6 +19,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/customers")
+@CrossOrigin(origins = {"http://localhost:8087", "http://127.0.0.1:8087", "http://localhost:5173", "http://localhost:3000", "*"})
 @Tag(name = "Customer Management", description = "Endpoints for authenticated customer profile, preferences, and beneficiaries")
 public class CustomerController {
 
@@ -108,7 +109,7 @@ public class CustomerController {
     }
 
     private static final java.util.regex.Pattern ACCOUNT_NUMBER_PATTERN =
-            java.util.regex.Pattern.compile("^[A-Z0-9]{6,34}$");
+            java.util.regex.Pattern.compile("^[A-Z0-9-]{6,34}$");
 
     // =========================================================================
     // 4. Recherche de compte destinataire (Lookup avec masquage de nom)

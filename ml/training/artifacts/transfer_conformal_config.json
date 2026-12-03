@@ -1,0 +1,31 @@
+{
+  "model_name": "transfer-fraud-model",
+  "model_version": "3",
+  "feature_spec_version": "v2",
+  "method": "split_conformal",
+  "alpha": 0.05,
+  "q_hat": 1.1081346680597015e-05,
+  "quantile_status": "EXACT_FINITE",
+  "calibration_samples_count": 22500,
+  "rank_k": 21376,
+  "calibration_dataset_id": "paysim_transfer_chronological_part_c",
+  "test_samples_count": 22500,
+  "empirical_test_coverage": 0.992533,
+  "created_at": "2026-12-01T21:07:03.043904+00:00",
+  "metrics": {
+    "empirical_test_coverage": 0.992533,
+    "class_coverage": {
+      "legitimate": 0.993182,
+      "fraud": 0.741379
+    },
+    "mean_set_size": 0.9926,
+    "singleton_rate": 0.992578,
+    "ambiguous_rate": 0.0,
+    "empty_rate": 0.007422,
+    "singleton_breakdown": {
+      "legitimate_rate": 0.990622,
+      "fraud_rate": 0.001956
+    }
+  },
+  "notes": "Split Conformal Prediction offline calibration. Guarantees marginal coverage >= 1 - alpha under exchangeability. Independent calibration Part C and holdout test set. No model retraining."
+}

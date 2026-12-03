@@ -3,6 +3,7 @@
   "domain": "purchase",
   "registered_name": "fraud-model",
   "champion_alias": "champion",
+  "calibration_method": "isotonic",
   "feature_count": 29,
   "feature_columns": [
     "amount",
@@ -36,13 +37,27 @@
     "days_since_first_txn"
   ],
   "performance": {
+    "optimal_threshold": 0.12,
+    "test_pr_auc": 0.8665023439509577,
+    "test_raw_pr_auc": 0.8852422921785821,
+    "test_roc_auc": 0.9918706162995986,
+    "test_brier_calibrated": 0.0022761684376746416,
     "feature_count": 29,
-    "calibrated_pr_auc": 0.9292571121974292,
-    "raw_pr_auc": 0.9531350349541577,
-    "test_roc_auc": 0.9987461567051483,
-    "test_brier_calibrated": 0.0015930113149806857
+    "calibrated_pr_auc": 0.8665023439509577,
+    "raw_pr_auc": 0.8852422921785821
   },
   "dataset": "Sparkov",
   "seed": 42,
-  "note": "Domain-isolated \u2014 zero cross-domain features (supervisor directive)."
+  "note": "Domain-isolated \u2014 zero cross-domain features (supervisor directive).",
+  "conformal": {
+    "method": "split_conformal",
+    "alpha": 0.05,
+    "q_hat": 0.004106760025024414,
+    "empirical_coverage": 0.954578,
+    "class_coverage": {
+      "legitimate": 0.957539,
+      "fraud": 0.619289
+    },
+    "mean_set_size": 0.9549
+  }
 }

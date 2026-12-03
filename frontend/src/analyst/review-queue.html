@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vigilia — Review Queue (Cases Workspace)</title>
+  <link rel="icon" type="image/png" href="../favicon.png" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="/css/variables.css" />
+  <link rel="stylesheet" href="/css/layout.css" />
+  <link rel="stylesheet" href="css/review-queue.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <analyst-sidebar active="queue" workspace="ANALYST WORKSPACE"></analyst-sidebar>
+
+    <div class="app-main-wrapper">
+      <analyst-navbar search-placeholder="Search cases, transactions, or customers..."></analyst-navbar>
+
+      <main class="main-stage">
+
+        <!-- 1. Executive Cockpit Hero Header -->
+        <header class="rq-cockpit-hero">
+          <div class="rq-hero-left">
+            <h1 class="rq-hero-title">Cases Workspace</h1>
+            <p class="rq-hero-subtext">Triage flagged transactions, inspect conformal uncertainty sets, and launch case investigations.</p>
+          </div>
+
+          <div class="rq-hero-actions">
+            <a href="decision-history.html" class="rq-btn-cta outline">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+                <circle cx="12" cy="12" r="10"/>
+                <polyline points="12 6 12 12 16 14"/>
+              </svg>
+              <span>Decision History</span>
+            </a>
+            <button type="button" class="rq-btn-cta primary" id="btnRefresh">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <polyline points="23 4 23 10 17 10"/>
+                <polyline points="1 20 1 14 7 14"/>
+                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+              </svg>
+              <span>Refresh Queue</span>
+            </button>
+          </div>
+        </header>
+
+        <!-- 2. Compact 4-Card Live Queue KPI Strip -->
+        <section class="rq-kpi-strip" aria-label="Queue metrics">
+          <div class="rq-kpi-card">
+            <div class="rq-kpi-top">
+              <span class="rq-kpi-label">Pending Queue</span>
+              <span class="rq-kpi-icon blue">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4-1-4-1z"/>
+                  <line x1="4" y1="22" x2="4" y2="15"/>
+                </svg>
+              </span>
+            </div>
+            <div class="rq-kpi-val" id="rqKpiTotal">—</div>
+            <span class="rq-kpi-sub" id="rqKpiTotalSub">Awaiting analyst review</span>
+          </div>
+
+          <div class="rq-kpi-card">
+            <div class="rq-kpi-top">
+              <span class="rq-kpi-label">Critical Priority</span>
+              <span class="rq-kpi-icon red">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/>
+                  <line x1="12" y1="9" x2="12" y2="13"/>
+                  <line x1="12" y1="17" x2="12.01" y2="17"/>
+                </svg>
+              </span>
+            </div>
+            <div class="rq-kpi-val" id="rqKpiUrgent">—</div>
+            <span class="rq-kpi-sub" id="rqKpiUrgentSub">Loading priority stats...</span>
+          </div>
+
+          <div class="rq-kpi-card">
+            <div class="rq-kpi-top">
+              <span class="rq-kpi-label">Ambiguous Conformal</span>
+              <span class="rq-kpi-icon amber">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <circle cx="12" cy="12" r="10"/>
+                  <line x1="12" y1="8" x2="12" y2="12"/>
+                  <line x1="12" y1="16" x2="12.01" y2="16"/>
+                </svg>
+              </span>
+            </div>
+            <div class="rq-kpi-val" id="rqKpiAmbiguous">—</div>
+            <span class="rq-kpi-sub" id="rqKpiAmbiguousSub">[legit, fraud] uncertainty sets</span>
+          </div>
+
+          <div class="rq-kpi-card">
+            <div class="rq-kpi-top">
+              <span class="rq-kpi-label">Domain Split</span>
+              <span class="rq-kpi-icon purple">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/>
+                  <path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>
+                </svg>
+              </span>
+            </div>
+            <div class="rq-kpi-val" id="rqKpiDomain">—</div>
+            <span class="rq-kpi-sub" id="rqKpiDomainSub">Transfers / Purchases</span>
+          </div>
+        </section>
+
+        <!-- 3. Triage Queue Filter Tabs -->
+        <div class="rq-tabs-row" role="tablist" aria-label="Queue triage tabs">
+          <button class="rq-tab-btn active" id="tabAll" data-tab="all" type="button" role="tab" aria-selected="true">
+            <span>All Pending</span>
+            <span class="rq-tab-count" id="countAll">0</span>
+          </button>
+
+          <button class="rq-tab-btn" id="tabUrgent" data-tab="critical" type="button" role="tab" aria-selected="false">
+            <span>Critical Priority</span>
+            <span class="rq-tab-count" id="countUrgent">0</span>
+          </button>
+
+          <button class="rq-tab-btn" id="tabAmbiguous" data-tab="ambiguous" type="button" role="tab" aria-selected="false">
+            <span>Ambiguous [legit, fraud]</span>
+            <span class="rq-tab-count" id="countAmbiguous">0</span>
+          </button>
+
+          <button class="rq-tab-btn" id="tabHighValue" data-tab="high_value" type="button" role="tab" aria-selected="false">
+            <span>High Value (&ge; €1,000)</span>
+            <span class="rq-tab-count" id="countHighValue">0</span>
+          </button>
+        </div>
+
+        <!-- 4. Filter & Controls Bar -->
+        <section class="rq-filter-bar">
+          <div class="rq-search-box">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <label class="sr-only" for="rqCaseSearch">Search review cases</label>
+            <input
+              type="text"
+              id="rqCaseSearch"
+              class="rq-search-input"
+              placeholder="Search by Case ID, Transaction ID, customer, or reason..."
+              autocomplete="off"
+            />
+          </div>
+
+          <div class="rq-filter-select-wrap">
+            <span class="rq-filter-label">Domain</span>
+            <select class="rq-filter-select" id="filterDomain" aria-label="Filter by domain">
+              <option value="all">All</option>
+              <option value="purchase">Purchase</option>
+              <option value="transfer">Transfer</option>
+            </select>
+          </div>
+
+          <div class="rq-filter-select-wrap">
+            <span class="rq-filter-label">Risk Level</span>
+            <select class="rq-filter-select" id="filterRisk" aria-label="Filter by risk level">
+              <option value="all">All</option>
+              <option value="critical">Critical (&ge; 0.62)</option>
+              <option value="high">High (0.55–0.61)</option>
+              <option value="medium">Medium (0.45–0.54)</option>
+              <option value="low">Low (&lt; 0.45)</option>
+            </select>
+          </div>
+
+          <label class="rq-toggle-wrap" for="toggleAmbiguous">
+            <div class="rq-switch">
+              <input type="checkbox" id="toggleAmbiguous" />
+              <span class="rq-slider"></span>
+            </div>
+            <span class="rq-toggle-text">
+              <span>Ambiguous Only</span>
+              <svg class="rq-info-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" title="Show only cases with conformal set [legit, fraud]">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="16" x2="12" y2="12"></line>
+                <line x1="12" y1="8" x2="12.01" y2="8"></line>
+              </svg>
+            </span>
+          </label>
+
+          <div class="rq-filter-select-wrap">
+            <span class="rq-filter-label">Amount</span>
+            <select class="rq-filter-select" id="filterAmount" aria-label="Filter by amount">
+              <option value="all">All</option>
+              <option value="high">&ge; €3,000</option>
+              <option value="medium">€1,000 – €3,000</option>
+              <option value="low">&lt; €1,000</option>
+            </select>
+          </div>
+
+          <button class="rq-btn-clear" id="btnQuickReset" type="button" hidden>Clear</button>
+        </section>
+
+        <!-- 5. Cases Data Table -->
+        <section class="rq-table-card" id="rqTableCard">
+          <div class="rq-table-wrap">
+            <table class="rq-table" id="rqTable">
+              <thead>
+                <tr>
+                  <th style="width: 38px; text-align: center;">
+                    <input type="checkbox" class="rq-checkbox" id="checkAll" aria-label="Select all cases on page" />
+                  </th>
+                  <th>Case / Tx ID</th>
+                  <th>
+                    <button type="button" class="rq-sort-btn" id="sortDateBtn" title="Sort by opened time">
+                      <span>Opened</span>
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>
+                    </button>
+                  </th>
+                  <th>Type &amp; Counterparty</th>
+                  <th>Amount &amp; Customer</th>
+                  <th>
+                    <button type="button" class="rq-sort-btn" id="sortScoreBtn" title="Sort by ML fraud score">
+                      <span>Score ML</span>
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>
+                    </button>
+                  </th>
+                  <th>Conformal Set</th>
+                  <th>SLA Remaining</th>
+                  <th style="text-align: right;">Action</th>
+                </tr>
+              </thead>
+              <tbody id="rqTableBody">
+                <tr>
+                  <td colspan="9" class="rq-loading-cell">
+                    <div class="rq-spinner"></div>
+                    <span>Loading live cases from Risk Management Service...</span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Pagination Bar -->
+          <div class="rq-pagination-bar">
+            <span id="rqShowingText">Loading cases...</span>
+            <div class="rq-pagination-controls"></div>
+          </div>
+        </section>
+
+        <!-- 6. Empty / Error State Card -->
+        <section class="rq-empty-card" id="rqEmptyCard" hidden>
+          <div class="rq-empty-art">
+            <svg width="56" height="56" viewBox="0 0 64 64" fill="none">
+              <rect x="12" y="8" width="40" height="48" rx="8" fill="#eff6ff" stroke="#bfdbfe" stroke-width="2"></rect>
+              <line x1="20" y1="20" x2="44" y2="20" stroke="#93c5fd" stroke-width="2.5" stroke-linecap="round"></line>
+              <line x1="20" y1="28" x2="36" y2="28" stroke="#93c5fd" stroke-width="2.5" stroke-linecap="round"></line>
+              <line x1="20" y1="36" x2="40" y2="36" stroke="#93c5fd" stroke-width="2.5" stroke-linecap="round"></line>
+              <circle cx="44" cy="44" r="12" fill="#ffffff" stroke="#2563eb" stroke-width="3"></circle>
+              <line x1="53" y1="53" x2="60" y2="60" stroke="#2563eb" stroke-width="4" stroke-linecap="round"></line>
+            </svg>
+          </div>
+          <div class="rq-empty-content">
+            <h3 class="rq-empty-title" id="rqEmptyTitle">No cases match your current filters</h3>
+            <p class="rq-empty-subtext" id="rqEmptySubtext">Try adjusting your search or resetting active filters.</p>
+            <button class="rq-btn-reset" id="btnResetFilters" type="button">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <polyline points="23 4 23 10 17 10"></polyline>
+                <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+              </svg>
+              <span>Reset filters</span>
+            </button>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <script type="module" src="js/review-queue.js"></script>
+</body>
+</html>

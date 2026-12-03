@@ -1,0 +1,508 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vigilia — Profile & Settings</title>
+  <link rel="icon" type="image/png" href="../favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/variables.css" />
+  <link rel="stylesheet" href="/css/layout.css" />
+  <link rel="stylesheet" href="css/customer-pages.css" />
+  <link rel="stylesheet" href="css/profile.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <customer-sidebar active="profile" workspace="CUSTOMER WORKSPACE"></customer-sidebar>
+
+    <div class="app-main-wrapper">
+      <customer-navbar></customer-navbar>
+
+      <main class="main-stage">
+        <div class="pg-content-wrap prof-page-wrap">
+
+          <!-- Page Header -->
+          <div class="pg-header prof-header">
+            <div class="pg-header-left">
+              <h1 class="pg-title prof-title">Profile & Settings</h1>
+              <p class="pg-subtitle">Manage your personal identity, security posture, and account preferences</p>
+            </div>
+            <div class="pg-header-actions">
+              <button type="button" class="btn btn-outline" id="profHeaderCopyAcctBtn" disabled>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15">
+                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                </svg>
+                <span>Copy Account ID</span>
+              </button>
+              <a href="wallet.html" class="btn btn-outline">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15">
+                  <path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a8 8 0 0 1-16 0V6"/>
+                </svg>
+                My Wallet
+              </a>
+            </div>
+          </div>
+
+          <!-- Compact KPI Strip -->
+          <div class="prof-kpi-strip">
+            <div class="prof-kpi-card">
+              <div class="prof-kpi-icon green">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="19" height="19">
+                  <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                  <polyline points="22 4 12 14.01 9 11.01"/>
+                </svg>
+              </div>
+              <div class="prof-kpi-body">
+                <span class="prof-kpi-label">Account Status</span>
+                <div class="prof-kpi-val" id="profKpiStatus">—</div>
+                <span class="prof-kpi-sub" id="profKpiMemberSince">Loading account...</span>
+              </div>
+            </div>
+
+            <div class="prof-kpi-card">
+              <div class="prof-kpi-icon blue">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="19" height="19">
+                  <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
+                  <circle cx="12" cy="10" r="3"/>
+                </svg>
+              </div>
+              <div class="prof-kpi-body">
+                <span class="prof-kpi-label">Home Baseline</span>
+                <div class="prof-kpi-val" id="profKpiLocation">—</div>
+                <span class="prof-kpi-sub" id="profKpiCoords">—</span>
+              </div>
+            </div>
+
+            <div class="prof-kpi-card">
+              <div class="prof-kpi-icon coral">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="19" height="19">
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+                  <circle cx="9" cy="7" r="4"/>
+                  <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                </svg>
+              </div>
+              <div class="prof-kpi-body">
+                <span class="prof-kpi-label">Saved Network</span>
+                <div class="prof-kpi-val" id="profKpiNetwork">—</div>
+                <span class="prof-kpi-sub" id="profKpiCards">—</span>
+              </div>
+            </div>
+
+            <div class="prof-kpi-card">
+              <div class="prof-kpi-icon amber">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="19" height="19">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                </svg>
+              </div>
+              <div class="prof-kpi-body">
+                <span class="prof-kpi-label">Activity &amp; Standing</span>
+                <div class="prof-kpi-val" id="profKpiTxCount">—</div>
+                <span class="prof-kpi-sub" id="profKpiAlerts">—</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2-Column Workspace -->
+          <div class="prof-layout">
+
+            <!-- Left Column: Identity Card & Section Navigation -->
+            <aside class="prof-sidebar-col">
+              <div class="pg-card prof-identity-card">
+                <div class="prof-identity-banner"></div>
+                <div class="prof-avatar-wrap">
+                  <div class="prof-avatar-circle" id="profAvatarCircle">—</div>
+                </div>
+                <strong class="prof-name" id="profDisplayName">Loading profile...</strong>
+                <span class="prof-email" id="profDisplayEmail">—</span>
+
+                <div class="prof-badges-row">
+                  <span class="pg-badge grey" id="profAuthBadge"><span class="dot"></span>Checking...</span>
+                  <span class="prof-role-pill" id="profRoleBadge">CUSTOMER</span>
+                </div>
+
+                <div class="prof-account-box">
+                  <span class="prof-account-lbl">Vigilia Account</span>
+                  <div class="prof-account-row">
+                    <span class="prof-account-val font-mono" id="profAccountChip">—</span>
+                    <button type="button" class="prof-icon-btn" id="profCopyAccountBtn" title="Copy account number" aria-label="Copy account number" disabled>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13">
+                        <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="prof-meta-list">
+                  <div class="prof-meta-row">
+                    <span>Customer ID</span>
+                    <strong class="font-mono" id="profCustomerId" title="">—</strong>
+                  </div>
+                  <div class="prof-meta-row">
+                    <span>Member Since</span>
+                    <strong id="profMemberSince">—</strong>
+                  </div>
+                  <div class="prof-meta-row">
+                    <span>Last Updated</span>
+                    <strong id="profLastUpdated">—</strong>
+                  </div>
+                </div>
+              </div>
+
+              <nav class="pg-card prof-nav" aria-label="Profile sections">
+                <button type="button" class="prof-nav-item active" data-section="personal">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                    <circle cx="12" cy="7" r="4"/>
+                  </svg>
+                  <span>Personal Info</span>
+                </button>
+                <button type="button" class="prof-nav-item" data-section="security">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                  </svg>
+                  <span>Security &amp; Activity</span>
+                </button>
+                <button type="button" class="prof-nav-item" data-section="preferences">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+                    <circle cx="12" cy="12" r="3"/>
+                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+                  </svg>
+                  <span>Preferences</span>
+                </button>
+              </nav>
+            </aside>
+
+            <!-- Right Column: Section Content -->
+            <div class="prof-content-col">
+
+              <!-- ═══ SECTION 1: PERSONAL INFO ═══ -->
+              <section class="prof-section" id="sectionPersonal">
+                <form class="pg-card prof-card" id="personalInfoForm" novalidate>
+                  <div class="prof-card-header">
+                    <div>
+                      <h2 class="prof-section-title">Personal Information</h2>
+                      <p class="prof-section-sub">Your verified customer record stored in Vigilia Customer Service</p>
+                    </div>
+                    <span class="prof-dirty-pill" id="profDirtyBadge" hidden>Unsaved changes</span>
+                  </div>
+
+                  <div class="prof-alert" id="profPersonalAlert" hidden></div>
+
+                  <div class="prof-form-grid">
+                    <div class="pg-form-group">
+                      <label class="pg-label" for="profFullNameInput">Full Name</label>
+                      <input class="pg-input" id="profFullNameInput" name="fullName" type="text" placeholder="Enter your full name" minlength="2" maxlength="200" required />
+                      <span class="pg-hint">Displayed on your wallet, virtual card, and recipient lookups</span>
+                    </div>
+
+                    <div class="pg-form-group">
+                      <label class="pg-label" for="profEmailInput">Email Address <span class="prof-readonly-tag">Login Identity</span></label>
+                      <input class="pg-input prof-input-readonly" id="profEmailInput" type="email" placeholder="—" readonly />
+                      <span class="pg-hint">Managed by Vigilia Auth Service</span>
+                    </div>
+
+                    <div class="pg-form-group">
+                      <label class="pg-label" for="profCountrySelect">Home Country</label>
+                      <select class="pg-select" id="profCountrySelect" name="homeCountry" required>
+                        <option value="">Loading countries...</option>
+                      </select>
+                    </div>
+
+                    <div class="pg-form-group">
+                      <label class="pg-label" for="profCityInput">Home City</label>
+                      <input class="pg-input" id="profCityInput" name="homeCity" type="text" placeholder="e.g. Lyon" minlength="1" maxlength="100" required />
+                    </div>
+
+                    <div class="pg-form-group">
+                      <label class="pg-label" for="profDobInput">Date of Birth <span class="prof-readonly-tag">Verified</span></label>
+                      <input class="pg-input prof-input-readonly" id="profDobInput" type="text" placeholder="—" readonly />
+                    </div>
+
+                    <div class="pg-form-group">
+                      <label class="pg-label" for="profAccountInput">Account Number <span class="prof-readonly-tag">IBAN / VGL</span></label>
+                      <div class="prof-input-copy-wrap">
+                        <input class="pg-input prof-input-readonly font-mono" id="profAccountInput" type="text" placeholder="—" readonly />
+                        <button type="button" class="prof-inline-copy" id="profFormCopyAcctBtn" title="Copy account number">Copy</button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Fraud Shield Demographic Baseline (Real fields from CustomerResponse & CustomerUpdateRequest) -->
+                  <div class="prof-baseline-box">
+                    <div class="prof-baseline-head">
+                      <div class="prof-baseline-title-wrap">
+                        <div class="prof-baseline-icon" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" width="18" height="18">
+                            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                            <path d="m9 12 2 2 4-4"/>
+                          </svg>
+                        </div>
+                        <div>
+                          <strong>AI Fraud Shield — Home Geolocation Baseline</strong>
+                          <span>Used by Risk Management Service to detect anomalous distance &amp; velocity shifts</span>
+                        </div>
+                      </div>
+                      <button type="button" class="btn btn-outline prof-btn-sm" id="profToggleGeoEditBtn">Edit Coordinates</button>
+                    </div>
+
+                    <div class="prof-geo-grid">
+                      <div class="pg-form-group">
+                        <label class="pg-label" for="profLatInput">Home Latitude</label>
+                        <input class="pg-input font-mono prof-input-readonly" id="profLatInput" name="homeLat" type="number" step="0.000001" min="-90" max="90" placeholder="—" readonly />
+                      </div>
+                      <div class="pg-form-group">
+                        <label class="pg-label" for="profLonInput">Home Longitude</label>
+                        <input class="pg-input font-mono prof-input-readonly" id="profLonInput" name="homeLon" type="number" step="0.000001" min="-180" max="180" placeholder="—" readonly />
+                      </div>
+                      <div class="pg-form-group">
+                        <label class="pg-label" for="profPopInput">City Population</label>
+                        <input class="pg-input font-mono prof-input-readonly" id="profPopInput" name="cityPopulation" type="number" min="1" step="1" placeholder="—" readonly />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="prof-form-actions">
+                    <button type="button" class="btn btn-outline" id="profResetPersonalBtn" disabled>Reset</button>
+                    <button type="submit" class="btn btn-primary prof-cta-btn" id="profSavePersonalBtn" disabled>Save Changes</button>
+                  </div>
+                </form>
+              </section>
+
+              <!-- ═══ SECTION 2: SECURITY & ACTIVITY ═══ -->
+              <section class="prof-section" id="sectionSecurity" hidden>
+                <div class="pg-card prof-card">
+                  <div class="prof-card-header">
+                    <div>
+                      <h2 class="prof-section-title">Account &amp; Card Protection</h2>
+                      <p class="prof-section-sub">Live status from Auth Service, Wallet Service, and Risk Engine</p>
+                    </div>
+                    <span class="pg-badge green" id="profSecOverallBadge"><span class="dot"></span>Checking...</span>
+                  </div>
+
+                  <div class="prof-security-item">
+                    <div class="prof-sec-left">
+                      <div class="prof-sec-icon blue">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="17" height="17">
+                          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
+                        </svg>
+                      </div>
+                      <div class="prof-sec-info">
+                        <strong>Authentication Identity</strong>
+                        <span id="profSecAuthSub">Loading user identity...</span>
+                      </div>
+                    </div>
+                    <span class="pg-badge grey" id="profSecAuthState">—</span>
+                  </div>
+
+                  <div class="prof-security-item">
+                    <div class="prof-sec-left">
+                      <div class="prof-sec-icon coral">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="17" height="17">
+                          <rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/>
+                        </svg>
+                      </div>
+                      <div class="prof-sec-info">
+                        <strong>Virtual Card Control</strong>
+                        <span id="profSecCardSub">Checking virtual card state...</span>
+                      </div>
+                    </div>
+                    <div class="prof-sec-actions">
+                      <span class="pg-badge grey" id="profSecCardBadge">—</span>
+                      <button type="button" class="btn btn-outline prof-btn-sm" id="profToggleFreezeBtn" disabled>Freeze Card</button>
+                    </div>
+                  </div>
+
+                  <div class="prof-security-item">
+                    <div class="prof-sec-left">
+                      <div class="prof-sec-icon green">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="17" height="17">
+                          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                          <polyline points="9 12 11 14 15 10"/>
+                        </svg>
+                      </div>
+                      <div class="prof-sec-info">
+                        <strong>Linked Funding Sources</strong>
+                        <span id="profSecFundingSub">Loading linked bank cards...</span>
+                      </div>
+                    </div>
+                    <a href="wallet.html" class="btn btn-outline prof-btn-sm">Manage in Wallet</a>
+                  </div>
+
+                  <div class="prof-security-item">
+                    <div class="prof-sec-left">
+                      <div class="prof-sec-icon amber">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="17" height="17">
+                          <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+                        </svg>
+                      </div>
+                      <div class="prof-sec-info">
+                        <strong>Transaction Risk Standing</strong>
+                        <span id="profSecTxSub">Checking ledger evaluations...</span>
+                      </div>
+                    </div>
+                    <a href="transactions.html" class="btn btn-outline prof-btn-sm">View Ledger</a>
+                  </div>
+
+                  <div class="prof-security-item">
+                    <div class="prof-sec-left">
+                      <div class="prof-sec-icon slate">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="17" height="17">
+                          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                          <polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>
+                        </svg>
+                      </div>
+                      <div class="prof-sec-info">
+                        <strong>Current Web Session</strong>
+                        <span id="profSecSessionSub">Signed in with RS256 JWT &amp; rotating refresh token</span>
+                      </div>
+                    </div>
+                    <button type="button" class="btn btn-danger prof-btn-sm" id="profSignOutBtn">Sign Out</button>
+                  </div>
+                </div>
+
+                <!-- Recent Security Events (Real Data from Notification Service) -->
+                <div class="pg-card prof-card">
+                  <div class="prof-card-header">
+                    <div>
+                      <h2 class="prof-section-title">Recent Security Events</h2>
+                      <p class="prof-section-sub">Live security audit notifications from Notification Service</p>
+                    </div>
+                    <div class="prof-card-head-actions">
+                      <button type="button" class="btn btn-outline prof-btn-sm" id="profRefreshSecEventsBtn">Refresh</button>
+                      <a href="notifications.html" class="prof-link-subtle">View all →</a>
+                    </div>
+                  </div>
+
+                  <div class="prof-sec-events" id="profSecurityEventsList">
+                    <div class="prof-events-empty">Loading security events...</div>
+                  </div>
+                </div>
+              </section>
+
+              <!-- ═══ SECTION 3: PREFERENCES ═══ -->
+              <section class="prof-section" id="sectionPreferences" hidden>
+                <div class="pg-card prof-card">
+                  <div class="prof-card-header">
+                    <div>
+                      <h2 class="prof-section-title">Regional &amp; Wallet Preferences</h2>
+                      <p class="prof-section-sub">Persisted across Customer Service and Transaction Service</p>
+                    </div>
+                    <span class="prof-sync-badge" id="profPrefsStatusBadge">Synced</span>
+                  </div>
+
+                  <div class="prof-form-grid">
+                    <div class="pg-form-group">
+                      <label class="pg-label" for="profLanguageSelect">Preferred Language</label>
+                      <select class="pg-select" id="profLanguageSelect">
+                        <option value="en">English (EN)</option>
+                        <option value="fr">Français (FR)</option>
+                        <option value="es">Español (ES)</option>
+                        <option value="de">Deutsch (DE)</option>
+                        <option value="ar">العربية (AR)</option>
+                      </select>
+                      <span class="pg-hint">Stored in your customer profile preferences</span>
+                    </div>
+
+                    <div class="pg-form-group">
+                      <label class="pg-label" for="profCurrencySelect">Settlement Wallet Currency</label>
+                      <select class="pg-select" id="profCurrencySelect">
+                        <option value="EUR">EUR (€) — Euro</option>
+                        <option value="USD">USD ($) — US Dollar</option>
+                        <option value="GBP">GBP (£) — British Pound</option>
+                        <option value="MAD">MAD (DH) — Moroccan Dirham</option>
+                      </select>
+                      <span class="pg-hint">Converts wallet display &amp; settlement balance</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="pg-card prof-card">
+                  <div class="prof-card-header">
+                    <div>
+                      <h2 class="prof-section-title">Notification Channels &amp; Alerts</h2>
+                      <p class="prof-section-sub">Synced with your Notification Center preferences</p>
+                    </div>
+                    <a href="notifications.html" class="prof-link-subtle">Notification Center →</a>
+                  </div>
+
+                  <div class="pg-toggle-row">
+                    <div class="pg-toggle-info">
+                      <div class="pg-toggle-title">Email Notifications</div>
+                      <div class="pg-toggle-desc">Receive critical security alerts and receipts via email</div>
+                    </div>
+                    <label class="pg-switch">
+                      <span class="sr-only">Email Notifications</span>
+                      <input type="checkbox" id="prefEmailNotifications" data-pref="emailNotifications" />
+                      <span class="pg-switch-track"></span>
+                    </label>
+                  </div>
+
+                  <div class="pg-toggle-row">
+                    <div class="pg-toggle-info">
+                      <div class="pg-toggle-title">In-App Notifications</div>
+                      <div class="pg-toggle-desc">Show live alerts in the portal bell and notifications feed</div>
+                    </div>
+                    <label class="pg-switch">
+                      <span class="sr-only">In-App Notifications</span>
+                      <input type="checkbox" id="prefInAppNotifications" data-pref="inAppNotifications" />
+                      <span class="pg-switch-track"></span>
+                    </label>
+                  </div>
+
+                  <div class="pg-toggle-row">
+                    <div class="pg-toggle-info">
+                      <div class="pg-toggle-title">Transaction Updates</div>
+                      <div class="pg-toggle-desc">Payment approvals, declines, and top-up confirmations</div>
+                    </div>
+                    <label class="pg-switch">
+                      <span class="sr-only">Transaction Updates</span>
+                      <input type="checkbox" id="prefTransactionUpdates" data-pref="transactionUpdates" />
+                      <span class="pg-switch-track"></span>
+                    </label>
+                  </div>
+
+                  <div class="pg-toggle-row">
+                    <div class="pg-toggle-info">
+                      <div class="pg-toggle-title">Security Alerts</div>
+                      <div class="pg-toggle-desc">New sign-ins, failed attempts, and account lock warnings</div>
+                    </div>
+                    <label class="pg-switch">
+                      <span class="sr-only">Security Alerts</span>
+                      <input type="checkbox" id="prefSecurityAlerts" data-pref="securityAlerts" />
+                      <span class="pg-switch-track"></span>
+                    </label>
+                  </div>
+
+                  <div class="pg-toggle-row">
+                    <div class="pg-toggle-info">
+                      <div class="pg-toggle-title">Transfer Reviews</div>
+                      <div class="pg-toggle-desc">Notify when a P2P transfer enters or clears manual review</div>
+                    </div>
+                    <label class="pg-switch">
+                      <span class="sr-only">Transfer Reviews</span>
+                      <input type="checkbox" id="prefTransferReviews" data-pref="transferReviews" />
+                      <span class="pg-switch-track"></span>
+                    </label>
+                  </div>
+                </div>
+              </section>
+
+            </div>
+          </div>
+
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="prof-toast" id="profToast" hidden></div>
+
+  <script type="module" src="js/profile.js"></script>
+</body>
+</html>

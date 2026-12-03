@@ -1,0 +1,659 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vigilia — Customer Overview</title>
+  <link rel="icon" type="image/png" href="../favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/variables.css" />
+  <link rel="stylesheet" href="/css/layout.css" />
+  <link rel="stylesheet" href="css/customer-overview.css" />
+</head>
+<body>
+  <div class="app-shell">
+
+    <!-- Reusable Customer Sidebar Component -->
+    <customer-sidebar active="overview" workspace="CUSTOMER WORKSPACE"></customer-sidebar>
+
+    <!-- ══════════════════════════════════════════════════════════════════
+         MAIN APPLICATION AREA
+         ══════════════════════════════════════════════════════════════════ -->
+    <div class="app-main-wrapper">
+
+      <!-- Reusable Customer Top Navbar Component -->
+      <customer-navbar></customer-navbar>
+
+      <!-- Main Stage Container -->
+      <main class="main-stage">
+
+        <!-- Top Header & Direct Action Bar -->
+        <header class="cst-cockpit-header">
+          <div class="cst-header-left">
+            <h1 class="cst-page-title">
+              <span id="cstGreetingTime" class="cst-greeting-text">Good afternoon,</span> <span id="cstHeroName" class="cst-hero-name">Customer</span>
+            </h1>
+            <p class="cst-page-desc">Here's a quick overview of your account and recent activity.</p>
+          </div>
+
+          <div class="cst-header-actions">
+            <a href="send-money.html" class="cst-btn-cta primary">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+              <span>Send Money</span>
+            </a>
+            <button type="button" class="cst-btn-cta secondary" id="cstTopUpBtn">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>
+              <span>Top Up</span>
+            </button>
+            <a href="merchant-pay.html" class="cst-btn-cta outline">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+              <span>Pay Merchant</span>
+            </a>
+          </div>
+        </header>
+
+        <!-- 2-Column Responsive Body Layout -->
+        <div class="cst-cockpit-grid">
+
+          <!-- LEFT COLUMN (67% width) -->
+          <div class="cst-grid-main">
+
+            <!-- 4-Card Unified Metrics Strip -->
+            <section class="cst-metrics-row">
+
+              <!-- Card 1: Total Balance -->
+              <div class="cst-metric-card card-balance">
+                <div class="cst-metric-top">
+                  <div class="cst-metric-label-group">
+                    <span class="cst-metric-label">Total Balance</span>
+                    <button class="cst-eye-toggle" id="cstEyeToggle" aria-label="Toggle balance visibility" title="Hide/Show Balance">
+                      <svg id="cstEyeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13">
+                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                        <circle cx="12" cy="12" r="3"/>
+                      </svg>
+                    </button>
+                  </div>
+                  <span class="cst-metric-icon-box blue">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M2 10h20"/><circle cx="18" cy="15" r="1.5"/></svg>
+                  </span>
+                </div>
+                <div class="cst-metric-val-row">
+                  <span class="cst-curr" id="cstTbCurrency">$</span>
+                  <span class="cst-metric-val" id="cstTotalBalance">0.00</span>
+                </div>
+                <div class="cst-metric-footer positive" id="cstBalanceTrend">
+                  <span class="cst-status-dot ready live-pulse"></span>
+                  <span id="cstBalanceTrendText">Real-time ledger balance</span>
+                </div>
+              </div>
+
+              <!-- Card 2: Available Funds -->
+              <div class="cst-metric-card card-available">
+                <div class="cst-metric-top">
+                  <span class="cst-metric-label">Available to Spend</span>
+                  <span class="cst-metric-icon-box green">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+                  </span>
+                </div>
+                <div class="cst-metric-val-row">
+                  <span class="cst-curr" id="cstAvailCurrency">$</span>
+                  <span class="cst-metric-val" id="cstAvailableFunds">0.00</span>
+                </div>
+                <div class="cst-metric-footer positive">
+                  <span class="cst-status-dot ready"></span>
+                  <span>Available for instant transfer</span>
+                </div>
+              </div>
+
+              <!-- Card 3: Funds On Hold -->
+              <div class="cst-metric-card card-hold">
+                <div class="cst-metric-top">
+                  <span class="cst-metric-label">In AI Review</span>
+                  <span class="cst-metric-icon-box amber">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                  </span>
+                </div>
+                <div class="cst-metric-val-row">
+                  <span class="cst-curr" id="cstHoldCurrency">$</span>
+                  <span class="cst-metric-val" id="cstOnHoldFunds">0.00</span>
+                </div>
+                <div class="cst-metric-footer neutral" id="cstHoldFooter">
+                  <span class="cst-status-dot neutral" id="cstHoldStatusDot"></span>
+                  <span id="cstHoldStatusText">No funds on hold</span>
+                </div>
+              </div>
+
+              <!-- Card 4: Monthly Outflow -->
+              <div class="cst-metric-card card-spent">
+                <div class="cst-metric-top">
+                  <span class="cst-metric-label">Spent This Month</span>
+                  <span class="cst-metric-icon-box purple">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+                  </span>
+                </div>
+                <div class="cst-metric-val-row">
+                  <span class="cst-curr" id="cstSpentCurrency">$</span>
+                  <span class="cst-metric-val" id="cstSpentAmount">0.00</span>
+                </div>
+                <div class="cst-metric-footer neutral" id="cstMonthlySpentFooter">
+                  <span class="cst-status-dot neutral" id="cstMonthlySpentDot"></span>
+                  <span id="cstMonthlySpentDesc">0 debits this month</span>
+                </div>
+              </div>
+
+            </section>
+
+            <!-- 2-Card Row: Transaction Frequency & Payment vs. Transfer -->
+            <div class="cst-overview-split-row">
+
+              <!-- Card 1: Transaction Frequency -->
+              <div class="cst-card cst-freq-card">
+                <div class="cst-card-header no-border">
+                  <div class="cst-card-title-group">
+                    <svg class="cst-card-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1e3a5f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                      <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+                      <line x1="16" y1="2" x2="16" y2="6"/>
+                      <line x1="8" y1="2" x2="8" y2="6"/>
+                      <line x1="3" y1="10" x2="21" y2="10"/>
+                      <path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01"/>
+                    </svg>
+                    <h3 class="cst-card-title">Transaction Frequency</h3>
+                  </div>
+                  <div class="cst-time-dropdown-wrap">
+                    <button class="cst-dropdown-pill" id="cstTimeRangeDropdown" type="button" aria-expanded="false">
+                      <span class="cst-dropdown-label" id="cstTimeBtn">Last 30 days</span>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="12" height="12"><polyline points="6 9 12 15 18 9"/></svg>
+                    </button>
+                    <div class="cst-time-menu" id="cstTimeMenu">
+                      <button class="cst-select-item" data-days="7" type="button">Last 7 days</button>
+                      <button class="cst-select-item active" data-days="30" type="button">Last 30 days</button>
+                      <button class="cst-select-item" data-days="90" type="button">Last 90 days</button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Frequency Histogram Chart -->
+                <div class="cst-freq-chart-stage">
+                  <div class="cst-freq-y-axis" id="cstFreqYAxis">
+                    <span>10</span>
+                    <span>8</span>
+                    <span>6</span>
+                    <span>4</span>
+                    <span>2</span>
+                    <span>0</span>
+                  </div>
+                  <div class="cst-freq-viewport">
+                    <svg viewBox="0 0 540 180" class="cst-freq-svg" id="cstFreqSvg" preserveAspectRatio="none">
+                      <defs>
+                        <linearGradient id="freqBarGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stop-color="#162e4d"/>
+                          <stop offset="100%" stop-color="#2a4e7a"/>
+                        </linearGradient>
+                      </defs>
+
+                      <!-- Horizontal grid lines at 10, 8, 6, 4, 2, 0 -->
+                      <line x1="0" y1="12"  x2="540" y2="12"  stroke="#f1f5f9" stroke-width="1"/>
+                      <line x1="0" y1="42"  x2="540" y2="42"  stroke="#f1f5f9" stroke-width="1"/>
+                      <line x1="0" y1="72"  x2="540" y2="72"  stroke="#f1f5f9" stroke-width="1"/>
+                      <line x1="0" y1="102" x2="540" y2="102" stroke="#f1f5f9" stroke-width="1"/>
+                      <line x1="0" y1="132" x2="540" y2="132" stroke="#f1f5f9" stroke-width="1"/>
+                      <line x1="0" y1="162" x2="540" y2="162" stroke="#e2e8f0" stroke-width="1"/>
+
+                      <!-- 18 Histogram Bars dynamically rendered from real transaction timestamps -->
+                      <g class="cst-freq-bars-group" id="cstFreqBarsGroup">
+                        <rect x="14"  y="117" width="13" height="45"  rx="3" fill="url(#freqBarGrad)" class="cst-freq-bar" data-val="3" data-date="Nov 1"/>
+                        <rect x="43"  y="132" width="13" height="30"  rx="3" fill="url(#freqBarGrad)" class="cst-freq-bar" data-val="2" data-date="Nov 3"/>
+                        <rect x="72"  y="102" width="13" height="60"  rx="3" fill="url(#freqBarGrad)" class="cst-freq-bar" data-val="4" data-date="Nov 5"/>
+                        <rect x="101" y="94"  width="13" height="68"  rx="3" fill="url(#freqBarGrad)" class="cst-freq-bar" data-val="4.5" data-date="Nov 6"/>
+                        <rect x="130" y="117" width="13" height="45"  rx="3" fill="url(#freqBarGrad)" class="cst-freq-bar" data-val="3" data-date="Nov 7"/>
+                        <rect x="159" y="132" width="13" height="30"  rx="3" fill="url(#freqBarGrad)" class="cst-freq-bar" data-val="2" data-date="Nov 9"/>
+                        <rect x="188" y="109" width="13" height="53"  rx="3" fill="url(#freqBarGrad)" class="cst-freq-bar" data-val="3.5" data-date="Nov 11"/>
+                        <rect x="217" y="70"  width="13" height="92"  rx="3" fill="url(#freqBarGrad)" class="cst-freq-bar" data-val="6.1" data-date="Nov 14"/>
+                        <rect x="246" y="94"  width="13" height="68"  rx="3" fill="url(#freqBarGrad)" class="cst-freq-bar" data-val="4.5" data-date="Nov 16"/>
+                        <rect x="275" y="117" width="13" height="45"  rx="3" fill="url(#freqBarGrad)" class="cst-freq-bar" data-val="3" data-date="Nov 17"/>
+                        <rect x="304" y="132" width="13" height="30"  rx="3" fill="url(#freqBarGrad)" class="cst-freq-bar" data-val="2" data-date="Nov 19"/>
+                        <rect x="333" y="114" width="13" height="48"  rx="3" fill="url(#freqBarGrad)" class="cst-freq-bar" data-val="3.2" data-date="Nov 20"/>
+                        <rect x="362" y="70"  width="13" height="92"  rx="3" fill="url(#freqBarGrad)" class="cst-freq-bar" data-val="6.1" data-date="Nov 21"/>
+                      </g>
+                    </svg>
+
+                    <!-- Dynamic X-Axis Labels -->
+                    <div class="cst-freq-x-axis" id="cstFreqXAxis">
+                      <span>Oct 23</span>
+                      <span>Oct 30</span>
+                      <span>Nov 7</span>
+                      <span>Nov 14</span>
+                      <span>Nov 21</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Card 2: Payment vs. Transfer -->
+              <div class="cst-card cst-donut-card">
+                <div class="cst-card-header no-border">
+                  <div class="cst-card-title-group">
+                    <svg class="cst-card-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1e3a5f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                      <circle cx="8" cy="21" r="1"/>
+                      <circle cx="19" cy="21" r="1"/>
+                      <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/>
+                    </svg>
+                    <h3 class="cst-card-title">Payment vs. Transfer</h3>
+                  </div>
+                </div>
+
+                <!-- Donut Visual + Legend Stats Stage -->
+                <div class="cst-donut-stage">
+                  <div class="cst-donut-visual-wrap">
+                    <svg viewBox="0 0 160 160" class="cst-donut-svg">
+                      <!-- Background circle track -->
+                      <circle cx="80" cy="80" r="60" class="cst-donut-ring-bg" />
+                      <!-- Payments segment: stroke-dasharray dynamically calculated -->
+                      <circle cx="80" cy="80" r="60" class="cst-donut-segment-pay" id="cstDonutPaySegment"
+                              stroke-dasharray="326 376.99" stroke-dashoffset="-2.5" />
+                      <!-- Transfers segment: stroke-dasharray dynamically calculated -->
+                      <circle cx="80" cy="80" r="60" class="cst-donut-segment-trans" id="cstDonutTransSegment"
+                              stroke-dasharray="40 376.99" stroke-dashoffset="-334" />
+                    </svg>
+
+                    <!-- Center total display (spacious, zero ring overlap) -->
+                    <div class="cst-donut-center-text">
+                      <span class="cst-donut-center-num" id="cstDonutTotal">25</span>
+                      <span class="cst-donut-center-label">total transactions</span>
+                    </div>
+                  </div>
+
+                  <!-- Legend details -->
+                  <div class="cst-donut-legend">
+                    <!-- Payments Item -->
+                    <div class="cst-donut-stat-item">
+                      <div class="cst-donut-stat-header">
+                        <span class="cst-donut-stat-dot payment"></span>
+                        <span class="cst-donut-stat-label">Payments</span>
+                      </div>
+                      <div class="cst-donut-stat-pct" id="cstPaymentsPct">88%</div>
+                      <div class="cst-donut-stat-count" id="cstPaymentsCount">(22)</div>
+                    </div>
+
+                    <!-- Transfers Item -->
+                    <div class="cst-donut-stat-item">
+                      <div class="cst-donut-stat-header">
+                        <span class="cst-donut-stat-dot transfer"></span>
+                        <span class="cst-donut-stat-label">Transfers</span>
+                      </div>
+                      <div class="cst-donut-stat-pct" id="cstTransfersPct">12%</div>
+                      <div class="cst-donut-stat-count" id="cstTransfersCount">(3)</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+            </div><!-- /cst-overview-split-row -->
+
+            <!-- Row 2 of Main Column: Spending by Category + Recent transactions -->
+            <div class="cst-overview-split-row">
+
+              <!-- Card 3: Spending by Category -->
+              <div class="cst-card cst-category-card">
+                <div class="cst-card-header no-border">
+                  <div class="cst-card-title-group">
+                    <svg class="cst-card-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1e3a5f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                      <circle cx="12" cy="11" r="3"/>
+                    </svg>
+                    <h3 class="cst-card-title">Spending by Category</h3>
+                  </div>
+                  <div class="cst-time-dropdown-wrap">
+                    <button class="cst-dropdown-pill" id="cstCatDropdown" type="button" aria-expanded="false">
+                      <span class="cst-dropdown-label" id="cstCatDropdownLabel">Last 30 days</span>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="12" height="12"><polyline points="6 9 12 15 18 9"/></svg>
+                    </button>
+                    <div class="cst-time-menu" id="cstCatMenu">
+                      <button class="cst-select-item" data-days="7" type="button">Last 7 days</button>
+                      <button class="cst-select-item active" data-days="30" type="button">Last 30 days</button>
+                      <button class="cst-select-item" data-days="90" type="button">Last 90 days</button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Category List -->
+                <div class="cst-category-list" id="cstCategoryList">
+                  <!-- Row 1: Shopping -->
+                  <div class="cst-category-item">
+                    <div class="cst-cat-icon-badge cst-cat-blue">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>
+                    </div>
+                    <span class="cst-cat-name">Shopping</span>
+                    <div class="cst-cat-bar-track">
+                      <div class="cst-cat-bar-fill cst-fill-navy" style="width: 32%;"></div>
+                    </div>
+                    <span class="cst-cat-amount">$ 892.00</span>
+                    <span class="cst-cat-pct">32%</span>
+                  </div>
+
+                  <!-- Row 2: Transfers -->
+                  <div class="cst-category-item">
+                    <div class="cst-cat-icon-badge cst-cat-terracotta">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                    </div>
+                    <span class="cst-cat-name">Transfers</span>
+                    <div class="cst-cat-bar-track">
+                      <div class="cst-cat-bar-fill cst-fill-terracotta" style="width: 23%;"></div>
+                    </div>
+                    <span class="cst-cat-amount">$ 642.00</span>
+                    <span class="cst-cat-pct">23%</span>
+                  </div>
+
+                  <!-- Row 3: Food & Dining -->
+                  <div class="cst-category-item">
+                    <div class="cst-cat-icon-badge cst-cat-amber">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 2v6a3 3 0 0 1-3 3 3 3 0 0 1-3-3V2"/><path d="M15 2v10"/><path d="M12 2v20"/><path d="M6 2v20"/><path d="M6 7h4"/></svg>
+                    </div>
+                    <span class="cst-cat-name">Food & Dining</span>
+                    <div class="cst-cat-bar-track">
+                      <div class="cst-cat-bar-fill cst-fill-slate-blue" style="width: 15%;"></div>
+                    </div>
+                    <span class="cst-cat-amount">$ 418.00</span>
+                    <span class="cst-cat-pct">15%</span>
+                  </div>
+
+                  <!-- Row 4: Travel -->
+                  <div class="cst-category-item">
+                    <div class="cst-cat-icon-badge cst-cat-sky">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.3c.4-.2.6-.6.5-1.1z"/></svg>
+                    </div>
+                    <span class="cst-cat-name">Travel</span>
+                    <div class="cst-cat-bar-track">
+                      <div class="cst-cat-bar-fill cst-fill-light-slate" style="width: 11%;"></div>
+                    </div>
+                    <span class="cst-cat-amount">$ 312.00</span>
+                    <span class="cst-cat-pct">11%</span>
+                  </div>
+
+                  <!-- Row 5: Other -->
+                  <div class="cst-category-item">
+                    <div class="cst-cat-icon-badge cst-cat-gray">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/><circle cx="5" cy="12" r="1.5"/></svg>
+                    </div>
+                    <span class="cst-cat-name">Other</span>
+                    <div class="cst-cat-bar-track">
+                      <div class="cst-cat-bar-fill cst-fill-muted-gray" style="width: 19%;"></div>
+                    </div>
+                    <span class="cst-cat-amount">$ 668.00</span>
+                    <span class="cst-cat-pct">19%</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Card 4: Recent transactions -->
+              <div class="cst-card cst-recent-tx-card">
+                <div class="cst-card-header no-border">
+                  <h3 class="cst-card-title">Recent transactions</h3>
+                  <a href="transactions.html" class="cst-view-all-link">View all</a>
+                </div>
+
+                <div class="cst-recent-tx-list" id="cstRecentTxList">
+                  <div style="padding: 24px; text-align: center; color: #94a3b8; font-size: 13px;">Loading transactions...</div>
+                </div>
+              </div>
+
+            </div><!-- /cst-overview-split-row 2 -->
+
+          </div><!-- /cst-grid-main -->
+
+          <!-- RIGHT COLUMN (33% width) -->
+          <div class="cst-grid-side">
+
+            <!-- Card: Linked Cards (PayPal Sandbox style) -->
+            <div class="cst-card cst-virtual-card-widget">
+              <div class="cst-card-header no-border">
+                <div class="cst-card-title-group">
+                  <h3 class="cst-card-title">Linked Payment Cards</h3>
+                  <span class="cst-sandbox-tag">Sandbox</span>
+                </div>
+                <button type="button" class="cst-link-card-btn" id="cstOpenLinkCardBtn" title="Link a new test debit/credit card">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+                  <span>Link Card</span>
+                </button>
+              </div>
+
+              <!-- Empty State when no card is linked -->
+              <div class="cst-empty-card-state" id="cstEmptyCardState" style="display: none;">
+                <div class="cst-empty-card-icon">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+                </div>
+                <strong class="cst-empty-card-title">No Payment Card Linked</strong>
+                <p class="cst-empty-card-desc">Connect a test card (Visa, Mastercard) to enable instant wallet top-ups.</p>
+                <button type="button" class="cst-empty-link-btn" id="cstEmptyLinkCardBtn">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+                  <span>Link a Card</span>
+                </button>
+              </div>
+
+              <!-- Realistic Modern Glassmorphic Debit Card displaying active linked card -->
+              <div class="cst-obsidian-card" id="cstActiveLinkedCardVisual">
+                <div class="cst-card-glow-bg"></div>
+                <div class="cst-card-top-row">
+                  <div class="cst-card-brand-logo">
+                    <img src="../assets/vigilia-logo-white-mark.png" alt="Vigilia" class="cst-card-vigilia-logo" />
+                    <span class="cst-card-brand-name" id="cstLinkedCardBrand">VISA</span>
+                  </div>
+                  <span class="cst-card-badge-chip">Linked Test Card</span>
+                </div>
+
+                <div class="cst-card-chip-row">
+                  <div class="cst-chip-gold">
+                    <div class="cst-chip-line"></div>
+                    <div class="cst-chip-line horiz"></div>
+                  </div>
+                </div>
+
+                <div class="cst-card-num-row font-mono" id="cstVirtualCardNumber">
+                  <span>••••</span> <span>••••</span> <span>••••</span> <span id="cstCardLast4">4242</span>
+                </div>
+
+                <div class="cst-card-footer-row">
+                  <div>
+                    <span class="cst-cf-label">CARDHOLDER</span>
+                    <span class="cst-cf-val" id="cstCardHolderName">DEMO CUSTOMER</span>
+                  </div>
+                  <div>
+                    <span class="cst-cf-label">EXPIRES</span>
+                    <span class="cst-cf-val font-mono" id="cstCardExpiry">12/28</span>
+                  </div>
+                  <div class="cst-card-network-pill" id="cstCardTypePill">TEST</div>
+                </div>
+              </div>
+
+              <div class="cst-card-actions-strip">
+                <button type="button" class="cst-card-action-btn primary" id="cstCardTopUpActionBtn">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>
+                  <span>Top Up from Card</span>
+                </button>
+                <button type="button" class="cst-card-action-btn" id="cstSwitchCardBtn">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+                  <span id="cstSwitchCardText">Add / Switch</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Card: Instant Transfer to Beneficiaries -->
+            <div class="cst-card cst-quick-transfer-card">
+              <div class="cst-card-header">
+                <h3 class="cst-card-title">Quick Transfer</h3>
+                <a href="beneficiaries.html" class="cst-view-all-link">Manage →</a>
+              </div>
+
+              <div class="cst-beneficiaries-avatars-row" id="cstBeneficiariesList">
+                <a href="beneficiaries.html" class="cst-ben-avatar-btn add" title="Add recipient">
+                  <span class="cst-ben-avatar add">+</span>
+                  <span class="cst-ben-name">Add</span>
+                </a>
+              </div>
+
+              <div class="cst-instant-send-form">
+                <div class="cst-instant-input-wrap">
+                  <span class="cst-input-currency" id="cstQuickInputCurrency">€</span>
+                  <input type="number" id="cstQuickAmountInput" aria-label="Quick send amount" placeholder="50.00" value="50.00" min="1" step="0.01" />
+                  <div class="cst-preset-pills">
+                    <button type="button" class="cst-preset-pill" data-amount="20">€20</button>
+                    <button type="button" class="cst-preset-pill active" data-amount="50">€50</button>
+                    <button type="button" class="cst-preset-pill" data-amount="100">€100</button>
+                  </div>
+                </div>
+                <button type="button" class="cst-btn-instant-send" id="cstQuickSendSubmitBtn">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                  <span id="cstQuickSendLabel">Send €50.00 to recipient</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Card: Account & Security -->
+            <div class="cst-card cst-ai-guardrail-card">
+              <div class="cst-card-header">
+                <div class="cst-ai-shield-title">
+                  <div class="cst-shield-pulse-dot"></div>
+                  <h3 class="cst-card-title">Account &amp; Security</h3>
+                </div>
+                <span class="cst-ai-accuracy-tag" id="cstAccountStatusTag">Protected</span>
+              </div>
+
+              <div class="cst-ai-security-status-body">
+                <div class="cst-security-metric-row">
+                  <div class="cst-sec-item-left">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.3"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+                    <span>Account Status</span>
+                  </div>
+                  <span class="cst-sec-item-badge ok" id="cstAccountKycBadge">Verified</span>
+                </div>
+
+                <div class="cst-security-metric-row">
+                  <div class="cst-sec-item-left">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2.3"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                    <span>Pending Reviews</span>
+                  </div>
+                  <span class="cst-sec-item-badge ok" id="cstPersonalReviewBadge">All Clear</span>
+                </div>
+
+                <div class="cst-security-metric-row">
+                  <div class="cst-sec-item-left">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2.3"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M2 10h20"/></svg>
+                    <span>Wallet Account</span>
+                  </div>
+                  <span class="cst-sec-item-badge blue font-mono" id="cstWalletAccountBadge">•••• 0000</span>
+                </div>
+              </div>
+
+              <a href="security-overview.html" class="cst-security-hub-btn">
+                <span>View Security Audit &amp; Device Log</span>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+              </a>
+            </div>
+
+          </div><!-- /cst-grid-side -->
+
+        </div><!-- /cst-cockpit-grid -->
+
+      </main>
+
+    </div><!-- /app-main-wrapper -->
+
+  </div><!-- /app-shell -->
+
+  <!-- Top-Up Modal (via Linked Card) -->
+  <div class="cst-modal-backdrop" id="cstTopUpModal" style="display: none;">
+    <div class="cst-modal-card">
+      <div class="cst-modal-header">
+        <h3 class="cst-modal-title">Deposit Funds (Top Up)</h3>
+        <button class="cst-modal-close" id="cstCloseTopUpModal" aria-label="Close modal">&times;</button>
+      </div>
+      <div class="cst-modal-body">
+        <span class="cst-input-label">Funding Source</span>
+        <div class="cst-funding-card-pill" id="cstTopUpFundingSource">
+          <span class="cst-funding-brand" id="cstFundingBrand">VISA</span>
+          <span class="cst-funding-text">•••• <span id="cstFundingLast4">4242</span></span>
+          <span class="cst-funding-sub">Sandbox Test Card</span>
+        </div>
+
+        <label for="cstTopUpAmount" class="cst-input-label" style="margin-top: 14px;">Amount to deposit</label>
+        <div class="cst-input-group">
+          <span class="cst-input-prefix">$</span>
+          <input type="number" id="cstTopUpAmount" placeholder="100.00" min="1" step="0.01" value="100.00" />
+        </div>
+
+        <div class="cst-preset-amounts">
+          <button type="button" class="cst-preset-btn" data-amt="50">+$50</button>
+          <button type="button" class="cst-preset-btn active" data-amt="100">+$100</button>
+          <button type="button" class="cst-preset-btn" data-amt="250">+$250</button>
+          <button type="button" class="cst-preset-btn" data-amt="500">+$500</button>
+        </div>
+
+        <p class="cst-modal-hint">Funds are credited to your Vigilia wallet ledger immediately via our Sandbox Acquirer Simulator.</p>
+      </div>
+      <div class="cst-modal-footer">
+        <button class="cst-btn secondary" id="cstCancelTopUp">Cancel</button>
+        <button class="cst-btn primary" id="cstSubmitTopUp">Deposit Funds</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Link Card Modal (PayPal Sandbox Style) -->
+  <div class="cst-modal-backdrop" id="cstLinkCardModal" style="display: none;">
+    <div class="cst-modal-card">
+      <div class="cst-modal-header">
+        <h3 class="cst-modal-title">Link a Card</h3>
+        <button class="cst-modal-close" id="cstCloseLinkCardModal" aria-label="Close modal">&times;</button>
+      </div>
+      <div class="cst-modal-body">
+        <p class="cst-modal-intro">Link a test Visa or Mastercard to deposit funds into your Vigilia wallet.</p>
+        
+        <div class="cst-form-field">
+          <label for="cstNewCardHolder" class="cst-input-label">Name on card</label>
+          <input type="text" id="cstNewCardHolder" class="cst-modal-input" placeholder="e.g. Julie Moreau" />
+        </div>
+
+        <div class="cst-form-field">
+          <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px;">
+            <label for="cstNewCardNumber" class="cst-input-label" style="margin-bottom: 0;">Card number (16 digits)</label>
+            <button type="button" class="cst-fill-test-btn" id="cstFillTestCardBtn">Fill Test Card (4242)</button>
+          </div>
+          <div class="cst-card-input-wrap">
+            <input type="text" id="cstNewCardNumber" class="cst-modal-input font-mono" placeholder="4242 4242 4242 4242" maxlength="19" />
+            <span class="cst-card-brand-preview" id="cstBrandPreview">VISA</span>
+          </div>
+          <span class="cst-input-hint">Enter a 16-digit card number (e.g. <strong>4242 4242 4242 4242</strong>).</span>
+        </div>
+
+        <div class="cst-form-row-2">
+          <div class="cst-form-field">
+            <label for="cstNewCardExp" class="cst-input-label">Expires</label>
+            <input type="text" id="cstNewCardExp" class="cst-modal-input font-mono" placeholder="MM/YY" maxlength="5" />
+          </div>
+          <div class="cst-form-field">
+            <label for="cstNewCardCvv" class="cst-input-label">Security code</label>
+            <input type="password" id="cstNewCardCvv" class="cst-modal-input font-mono" placeholder="CVV" maxlength="4" />
+          </div>
+        </div>
+
+        <div class="cst-sandbox-notice">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <span>PCI-DSS Compliant Sandbox. Full PAN is never stored. Card verified via Luhn algorithm.</span>
+        </div>
+      </div>
+      <div class="cst-modal-footer">
+        <button class="cst-btn secondary" id="cstCancelLinkCard">Cancel</button>
+        <button class="cst-btn primary" id="cstSubmitLinkCard">Link Card</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="cst-toast" id="cstToast" style="display: none;">
+    <span id="cstToastMsg">Copied!</span>
+  </div>
+
+  <script type="module" src="js/customer-overview.js"></script>
+</body>
+</html>

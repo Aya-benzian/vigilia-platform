@@ -17,9 +17,12 @@ public class RiskEvaluationRequest {
     private Instant timestamp;
 
     // Feature fields
+    private String merchantId;
     private String merchantCategory;
     private Double merchantLatitude;
     private Double merchantLongitude;
+    private String recipientId;
+    private Double senderBalance;
 
     public RiskEvaluationRequest() {
     }
@@ -81,6 +84,14 @@ public class RiskEvaluationRequest {
         this.timestamp = timestamp;
     }
 
+    public String getMerchantId() {
+        return merchantId;
+    }
+
+    public void setMerchantId(String merchantId) {
+        this.merchantId = merchantId;
+    }
+
     public String getMerchantCategory() {
         return merchantCategory;
     }
@@ -103,5 +114,21 @@ public class RiskEvaluationRequest {
 
     public void setMerchantLongitude(Double merchantLongitude) {
         this.merchantLongitude = merchantLongitude;
+    }
+
+    public String getRecipientId() {
+        return recipientId;
+    }
+
+    public void setRecipientId(String recipientId) {
+        this.recipientId = recipientId;
+    }
+
+    public Double getSenderBalance() {
+        return senderBalance;
+    }
+
+    public void setSenderBalance(Double senderBalance) {
+        this.senderBalance = senderBalance;
     }
 }

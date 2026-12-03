@@ -1,0 +1,1760 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vigilia — Analyst Overview</title>
+  <link rel="icon" type="image/png" href="../favicon.png" />
+
+  <!-- Google Fonts: Plus Jakarta Sans, Inter & JetBrains Mono (Matches Customer Overview) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- Global Base Stylesheets -->
+  <link rel="stylesheet" href="/css/variables.css" />
+  <link rel="stylesheet" href="/css/layout.css" />
+
+  <style>
+    :root {
+      --cst-bg-app:        #f4f6fa;
+      --cst-bg-card:       #ffffff;
+      --cst-text-main:     #0f172a;
+      --cst-text-muted:    #64748b;
+      --cst-text-subtle:   #94a3b8;
+      --cst-border-light:  #f1f5f9;
+      --cst-border-subtle: #e2e8f0;
+      --cst-navy:          #091522;
+      --cst-copper:        #c25e2e;
+      --cst-shadow-xs:     0 1px 3px rgba(15, 23, 42, 0.04);
+      --cst-shadow-sm:     0 2px 8px rgba(15, 23, 42, 0.05);
+      --font-sans:         'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-body:         'Inter', sans-serif;
+      --font-mono:         'JetBrains Mono', monospace;
+      --ao-space-edge-x:   12px;
+      --ao-space-grid-x:   10px;
+      --ao-space-section-y: 9px;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100vh;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      background-color: var(--cst-bg-app);
+      color: var(--cst-text-main);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    .app-shell {
+      display: flex;
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+    }
+
+    svg {
+      display: inline-block;
+      vertical-align: middle;
+      max-width: 100%;
+    }
+
+    .app-main-wrapper {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+      min-width: 0;
+    }
+
+    /* ── Main Stage (Fits 100vh Desktop Viewport Without Outer Scroll) ── */
+    .main-stage {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      overflow-x: hidden;
+      background: var(--cst-bg-app);
+      padding: 10px var(--ao-space-edge-x) 10px;
+      display: flex;
+      flex-direction: column;
+      gap: var(--ao-space-section-y);
+    }
+
+    @media (min-width: 1181px) {
+      .main-stage {
+        overflow: hidden;
+      }
+    }
+
+    .main-stage::-webkit-scrollbar { width: 5px; }
+    .main-stage::-webkit-scrollbar-track { background: transparent; }
+    .main-stage::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    .main-stage::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    /* ── Executive Cockpit Hero Header (Borderless) ── */
+    .cst-cockpit-header {
+      position: relative;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 20px;
+      background: transparent;
+      border: none;
+      padding: 2px 0;
+      margin-bottom: 0;
+      flex-shrink: 0;
+    }
+
+    .cst-header-left {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+      z-index: 1;
+    }
+
+    .ao-hero-eyebrow-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .ao-hero-eyebrow {
+      font-family: var(--font-body), var(--font-sans);
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: #1e3a5f;
+    }
+
+    .cst-page-title {
+      font-family: var(--font-sans);
+      font-size: 25px;
+      font-weight: 800;
+      color: #091522;
+      letter-spacing: -0.035em;
+      line-height: 1.1;
+      margin: 0;
+    }
+
+    .ao-status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2.5px 9px;
+      border-radius: 999px;
+      background: #ecfdf5;
+      color: #059669;
+      border: 1px solid #a7f3d0;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .cst-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+      z-index: 1;
+    }
+
+    .cst-btn-cta {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 13px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      text-decoration: none;
+      transition: all 0.16s ease;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .cst-btn-cta.primary {
+      background: linear-gradient(135deg, #091522 0%, #152a45 100%);
+      color: #ffffff;
+      box-shadow: 0 3px 10px rgba(9, 21, 34, 0.24);
+    }
+
+    .cst-btn-cta.primary:hover {
+      background: linear-gradient(135deg, #10243b 0%, #1d395c 100%);
+      transform: translateY(-1px);
+      box-shadow: 0 5px 14px rgba(9, 21, 34, 0.30);
+    }
+
+    .cst-btn-cta.secondary {
+      background: #1e3a5f;
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(30, 58, 95, 0.22);
+    }
+
+    .cst-btn-cta.secondary:hover {
+      background: #162e4d;
+      transform: translateY(-1px);
+    }
+
+    .cst-btn-cta.outline {
+      background: #ffffff;
+      color: #0d2137;
+      border: 1px solid #cbd9ea;
+    }
+
+    .cst-btn-cta.outline:hover {
+      background: #f0f4fa;
+      border-color: #9fb4cf;
+      color: #091522;
+      transform: translateY(-1px);
+    }
+
+    /* ── Top KPI Strip: 5 Full-Width Cards (Matches Customer Overview) ── */
+    .cst-metrics-row {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: var(--ao-space-grid-x);
+      flex-shrink: 0;
+    }
+
+    .cst-metric-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 9px 14px 9px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 76px;
+      min-width: 0;
+      position: relative;
+      transition: all 0.18s ease;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    }
+
+    .cst-metric-card:hover {
+      border-color: #cbd5e1;
+      transform: translateY(-1px);
+      box-shadow: 0 6px 16px -4px rgba(15, 23, 42, 0.07);
+    }
+
+    .cst-metric-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .cst-metric-label {
+      font-family: var(--font-body), var(--font-sans);
+      font-size: 12px;
+      font-weight: 600;
+      color: #64748b;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .cst-metric-icon-box {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: transform 0.2s ease;
+    }
+
+    .cst-metric-card:hover .cst-metric-icon-box {
+      transform: scale(1.06);
+    }
+
+    .cst-metric-icon-box.red {
+      background: #fef2f2;
+      color: #dc2626;
+      border: 1px solid #fee2e2;
+    }
+
+    .cst-metric-icon-box.blue {
+      background: #eff6ff;
+      color: #2563eb;
+      border: 1px solid #dbeafe;
+    }
+
+    .cst-metric-icon-box.green {
+      background: #ecfdf5;
+      color: #059669;
+      border: 1px solid #d1fae5;
+    }
+
+    .cst-metric-icon-box.amber {
+      background: #fffbeb;
+      color: #d97706;
+      border: 1px solid #fef3c7;
+    }
+
+    .cst-metric-icon-box.purple {
+      background: #f5f3ff;
+      color: #7c3aed;
+      border: 1px solid #ede9fe;
+    }
+
+    .cst-metric-val-row {
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+      margin: 2px 0 3px;
+    }
+
+    .cst-metric-val {
+      font-family: var(--font-body), var(--font-sans);
+      font-size: 22px;
+      font-weight: 800;
+      color: #0f172a;
+      letter-spacing: -0.035em;
+      line-height: 1.1;
+      font-variant-numeric: tabular-nums;
+      font-feature-settings: "tnum" 1, "cv05" 1;
+      flex-shrink: 0;
+    }
+
+    .cst-metric-footer {
+      display: inline-flex;
+      align-items: center;
+      align-self: flex-start;
+      gap: 6px;
+      font-family: var(--font-body), var(--font-sans);
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #475569;
+      padding: 2.5px 8px;
+      border-radius: 999px;
+      background: #f1f5f9;
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+      min-width: 0;
+    }
+
+    .cst-metric-footer.positive { background: #ecfdf5; color: #059669; }
+    .cst-metric-footer.warning  { background: #fffbeb; color: #b45309; }
+    .cst-metric-footer.danger   { background: #fef2f2; color: #dc2626; }
+    .cst-metric-footer.neutral  { background: #f1f5f9; color: #475569; }
+    .cst-metric-footer.warning .cst-status-dot { background: #f59e0b; }
+
+    .cst-status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .cst-status-dot.ready   { background: #10b981; }
+    .cst-status-dot.danger  { background: #ef4444; }
+    .cst-status-dot.neutral { background: #94a3b8; }
+
+    .cst-status-dot.live-pulse {
+      position: relative;
+      box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.25);
+    }
+
+    .cst-status-dot.live-pulse.green {
+      background: #10b981;
+      box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.25);
+    }
+
+    /* ── Card Container Common (Identical to Customer Overview) ── */
+    .cst-card {
+      background: #ffffff;
+      border: 1px solid var(--cst-border-subtle);
+      border-radius: 14px;
+      padding: 10px 14px;
+      box-shadow: var(--cst-shadow-xs);
+      transition: box-shadow 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      height: 100%;
+    }
+
+    .cst-card:hover {
+      box-shadow: var(--cst-shadow-sm);
+    }
+
+    .cst-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      gap: 8px;
+    }
+
+    .cst-card-title-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .cst-card-icon {
+      flex-shrink: 0;
+    }
+
+    .cst-card-title {
+      font-family: var(--font-body), var(--font-sans);
+      font-size: 14px;
+      font-weight: 700;
+      color: #0d2137;
+      margin: 0;
+      letter-spacing: -0.015em;
+      white-space: nowrap;
+    }
+
+    .cst-view-all-link {
+      font-family: var(--font-body), var(--font-sans);
+      font-size: 12px;
+      font-weight: 600;
+      color: #1e3a5f;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      white-space: nowrap;
+    }
+
+    .cst-view-all-link:hover {
+      color: #091522;
+      text-decoration: underline;
+    }
+
+    /* Dropdown Pill (Identical to Customer Overview) */
+    .cst-time-dropdown-wrap {
+      position: relative;
+    }
+
+    .cst-dropdown-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #f8fafc;
+      border: 1px solid var(--cst-border-subtle);
+      border-radius: 12px;
+      padding: 4px 10px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #475569;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+
+    .cst-dropdown-pill:hover,
+    .cst-dropdown-pill.open {
+      background: #f1f5f9;
+      border-color: #cbd5e1;
+      color: #0f172a;
+    }
+
+    .cst-time-menu {
+      display: none;
+      position: absolute;
+      top: calc(100% + 4px);
+      right: 0;
+      background: #ffffff;
+      border: 1px solid var(--cst-border-subtle);
+      border-radius: 10px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+      padding: 4px;
+      min-width: 124px;
+      z-index: 50;
+    }
+
+    .cst-time-menu.open {
+      display: block;
+    }
+
+    .cst-select-item {
+      display: block;
+      width: 100%;
+      text-align: left;
+      padding: 6px 10px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #334155;
+      border-radius: 6px;
+      cursor: pointer;
+      background: transparent;
+      border: none;
+    }
+
+    .cst-select-item:hover,
+    .cst-select-item.active {
+      background: #eef3f9;
+      color: #0d2137;
+    }
+
+    /* ── Upper Asymmetric Row: File Prioritaire (Left) | Triage ML + Tendance Globale (Right) ── */
+    .ao-upper-columns {
+      display: grid;
+      grid-template-columns: minmax(0, 2.2fr) minmax(345px, 1fr);
+      gap: var(--ao-space-grid-x);
+      align-items: stretch;
+      flex: 1.35 1 0%;
+      min-height: 0;
+    }
+
+    .ao-upper-right {
+      display: flex;
+      flex-direction: column;
+      gap: var(--ao-space-section-y);
+      min-width: 0;
+      min-height: 0;
+      height: 100%;
+    }
+
+    .ao-upper-right > .cst-card {
+      height: auto;
+    }
+
+    .ao-upper-right > .ao-triage-card {
+      flex: 0 0 auto;
+    }
+
+    .ao-upper-right > .ao-trend-card {
+      flex: 1 1 0%;
+      min-height: 0;
+    }
+
+    /* ── Lower Equal 50/50 Row: Santé SLA (Left) | Activité Récente (Right) ── */
+    .ao-lower-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--ao-space-grid-x);
+      align-items: stretch;
+      flex: 0.9 1 0%;
+      min-height: 0;
+    }
+
+    .ao-lower-row > .ao-activity-card {
+      overflow: hidden;
+    }
+
+    .ao-activity-card {
+      padding: 10px 14px;
+    }
+
+    .ao-activity-card .cst-recent-tx-list {
+      justify-content: flex-start;
+      gap: 5px;
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+    }
+
+    .ao-activity-card .cst-txn-item {
+      padding: 5px 10px;
+      background: #f8fafd;
+      border: 1px solid #e6edf6;
+      border-radius: 10px;
+      transition: all 0.15s ease;
+    }
+
+    .ao-activity-card .cst-txn-item:hover {
+      background: #eef3f9;
+      border-color: #cbd9ea;
+      transform: translateX(2px);
+    }
+
+    .ao-activity-card .ao-act-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+    }
+
+    .ao-activity-card .ao-tl-name {
+      font-size: 12px;
+      font-weight: 700;
+      color: #0d2137;
+    }
+
+    .ao-activity-card .ao-tl-action {
+      font-size: 10.5px;
+      color: #64748b;
+    }
+
+    /* ── ML Triage Split (Donut Chart) ── */
+    .ao-donut-stage {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      flex: 1;
+      min-height: 0;
+      padding: 2px 2px;
+    }
+
+    .ao-donut-wrap {
+      position: relative;
+      width: 100px;
+      height: 100px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .ao-donut-svg {
+      width: 100%;
+      height: 100%;
+      transform: rotate(-90deg);
+      overflow: visible;
+    }
+
+    .ao-donut-ring-bg {
+      fill: none;
+      stroke: #f1f5f9;
+      stroke-width: 14;
+    }
+
+    .ao-donut-seg {
+      fill: none;
+      stroke-width: 14;
+      stroke-linecap: butt;
+      transition: stroke-dasharray 0.5s cubic-bezier(0.16, 1, 0.3, 1), stroke-dashoffset 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .ao-donut-seg.approved { stroke: #1e3a5f; }
+    .ao-donut-seg.pending  { stroke: #f59e0b; }
+    .ao-donut-seg.rejected { stroke: #ef4444; }
+
+    .ao-donut-center {
+      position: absolute;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      pointer-events: none;
+      width: 88px;
+    }
+
+    .ao-donut-total {
+      font-family: var(--font-body), var(--font-sans);
+      font-size: 18px;
+      font-weight: 800;
+      color: #1e3a5f;
+      line-height: 1.05;
+      letter-spacing: -0.025em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ao-donut-sub {
+      font-family: var(--font-body), var(--font-sans);
+      font-size: 9.5px;
+      font-weight: 500;
+      color: #94a3b8;
+      margin-top: 1px;
+      white-space: nowrap;
+    }
+
+    .ao-donut-legend {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+      flex: 1;
+      max-width: 245px;
+    }
+
+    .ao-donut-stat {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 4.5px 8px;
+      background: #f4f7fb;
+      border: 1px solid #e6edf6;
+      border-radius: 8px;
+      font-family: var(--font-body), var(--font-sans);
+    }
+
+    .ao-donut-stat-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .ao-donut-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .ao-donut-dot.approved { background: #1e3a5f; }
+    .ao-donut-dot.pending  { background: #f59e0b; }
+    .ao-donut-dot.rejected { background: #ef4444; }
+
+    .ao-donut-label {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #1e3a5f;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .ao-donut-vals {
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+      flex-shrink: 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ao-donut-pct {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #0d2137;
+    }
+
+    .ao-donut-cnt {
+      font-size: 10.5px;
+      font-weight: 500;
+      color: #94a3b8;
+    }
+
+    /* ── SLA Health & Trigger Breakdown (Segmented & Progress Bars) ── */
+    .ao-health-card #aoSlaComplianceTag {
+      background: #eef3f9;
+      border: 1px solid #cbd9ea;
+      color: #1e3a5f;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 10.5px;
+    }
+
+    .ao-health-body {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .ao-health-block {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      background: #f4f7fb;
+      border: 1px solid #e6edf6;
+      border-radius: 10px;
+      padding: 10px 12px;
+      min-width: 0;
+    }
+
+    .ao-health-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-body), var(--font-sans);
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #1e3a5f;
+    }
+
+    .ao-health-subpill {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #1e3a5f;
+      background: #ffffff;
+      border: 1px solid #dce5f0;
+      border-radius: 999px;
+      padding: 1.5px 7px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .ao-health-meta {
+      font-size: 11px;
+      font-weight: 700;
+      color: #0d2137;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ao-stacked-track {
+      display: flex;
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: #e2e8f0;
+      gap: 2px;
+    }
+
+    .ao-stacked-seg {
+      height: 100%;
+      transition: width 0.4s ease;
+    }
+
+    .ao-stacked-seg.expired  { background: #ef4444; }
+    .ao-stacked-seg.critical { background: #f59e0b; }
+    .ao-stacked-seg.healthy  { background: #10b981; }
+
+    .ao-sla-tiles {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .ao-sla-tile {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 2px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: #ffffff;
+      border: 1px solid #dce5f0;
+      min-width: 0;
+    }
+
+    .ao-sla-tile.expired { background: #fef2f2; border-color: #fecaca; }
+    .ao-sla-tile.urgent  { background: #fffbeb; border-color: #fde68a; }
+    .ao-sla-tile.healthy { background: #ecfdf5; border-color: #a7f3d0; }
+
+    .ao-sla-tile-val {
+      font-family: var(--font-body), var(--font-sans);
+      font-size: 15px;
+      font-weight: 800;
+      line-height: 1.1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ao-sla-tile.expired .ao-sla-tile-val { color: #dc2626; }
+    .ao-sla-tile.urgent  .ao-sla-tile-val { color: #b45309; }
+    .ao-sla-tile.healthy .ao-sla-tile-val { color: #059669; }
+
+    .ao-sla-tile-lbl {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10px;
+      font-weight: 600;
+      color: #475569;
+      white-space: nowrap;
+    }
+
+    .ao-chip-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .ao-meter-list {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 7px;
+      background: #f4f7fb;
+      border: 1px solid #e6edf6;
+      border-radius: 10px;
+      padding: 10px 12px;
+      min-width: 0;
+    }
+
+    .ao-meter-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-family: var(--font-body), var(--font-sans);
+    }
+
+    .ao-meter-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .ao-meter-name {
+      font-size: 11px;
+      font-weight: 600;
+      color: #1e3a5f;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .ao-meter-track {
+      width: 100%;
+      height: 7px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      overflow: hidden;
+    }
+
+    .ao-meter-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.4s ease;
+    }
+
+    .ao-meter-fill.ambiguous { background: #f59e0b; }
+    .ao-meter-fill.highrisk  { background: #dc2626; }
+    .ao-meter-fill.transfer  { background: #1e3a5f; }
+    .ao-meter-fill.purchase  { background: #2563eb; }
+
+    .ao-meter-val {
+      font-size: 11px;
+      font-weight: 700;
+      color: #0d2137;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ao-mine-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 6px;
+      margin-left: 6px;
+      border-radius: 999px;
+      background: #eff6ff;
+      color: #2563eb;
+      border: 1px solid #bfdbfe;
+      font-family: var(--font-body), var(--font-sans);
+      font-size: 9.5px;
+      font-weight: 700;
+      vertical-align: middle;
+    }
+
+    .ao-header-controls {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .ao-trend-legend-row {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      margin-bottom: 2px;
+      flex-shrink: 0;
+    }
+
+    .ao-chart-legend {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--font-body), var(--font-sans);
+      font-size: 11px;
+      font-weight: 600;
+      color: #64748b;
+    }
+
+    .ao-legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .ao-dot-navy { width: 8px; height: 8px; border-radius: 50%; background: #1e3a5f; }
+    .ao-dot-copper { width: 8px; height: 8px; border-radius: 50%; background: #c25e2e; }
+
+    .ao-chart-body {
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      display: flex;
+    }
+
+    .ao-svg-trend,
+    .ao-svg-chart {
+      width: 100%;
+      height: 100%;
+      min-height: 110px;
+      display: block;
+      flex: 1;
+    }
+
+    /* ── Recent Activity List (Matches Customer Recent Transactions) ── */
+    .cst-recent-tx-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex: 1;
+      min-height: 0;
+      justify-content: space-between;
+      overflow-y: auto;
+    }
+
+    .cst-txn-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 9px;
+      border-radius: 10px;
+      transition: background-color 0.15s ease;
+      gap: 10px;
+    }
+
+    .cst-txn-item:hover {
+      background-color: #f8fafc;
+    }
+
+    .cst-txn-item-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .ao-act-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .ao-act-icon.blue   { background: #eff6ff; color: #1e3a5f; border: 1px solid #dbeafe; }
+    .ao-act-icon.green  { background: #ecfdf5; color: #059669; border: 1px solid #d1fae5; }
+    .ao-act-icon.red    { background: #fef2f2; color: #dc2626; border: 1px solid #fee2e2; }
+    .ao-act-icon.amber  { background: #fffbeb; color: #d97706; border: 1px solid #fef3c7; }
+
+    .ao-tl-details {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      gap: 2px;
+    }
+
+    .ao-tl-head {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .ao-act-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-family: var(--font-body), var(--font-sans);
+      font-size: 10px;
+      font-weight: 700;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .ao-act-badge.blue  { background: #eff6ff; color: #1e3a5f; border: 1px solid #dbeafe; }
+    .ao-act-badge.green { background: #ecfdf5; color: #059669; border: 1px solid #d1fae5; }
+    .ao-act-badge.red   { background: #fef2f2; color: #dc2626; border: 1px solid #fee2e2; }
+    .ao-act-badge.amber { background: #fffbeb; color: #b45309; border: 1px solid #fef3c7; }
+
+    .ao-tl-name {
+      font-family: var(--font-body), var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #0f172a;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .ao-tl-action {
+      font-family: var(--font-body), var(--font-sans);
+      font-size: 11px;
+      color: #64748b;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .ao-tl-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .ao-tl-ago {
+      font-family: var(--font-body), var(--font-sans);
+      font-size: 10.5px;
+      color: #475569;
+      background: #ffffff;
+      border: 1px solid #dce5f0;
+      border-radius: 999px;
+      padding: 1.5px 7px;
+      font-weight: 600;
+      white-space: nowrap;
+      flex-shrink: 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ao-tl-chevron {
+      color: #94a3b8;
+      transition: transform 0.15s ease, color 0.15s ease;
+      flex-shrink: 0;
+    }
+
+    .ao-activity-card .cst-txn-item:hover .ao-tl-chevron {
+      color: #1e3a5f;
+      transform: translateX(2px);
+    }
+
+    /* ── Priority Queue Table (Matches Customer Table Typography & Spacing) ── */
+    .ao-table-wrap {
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+    }
+
+    .ao-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .ao-table th {
+      font-family: var(--font-body), var(--font-sans);
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #1e3a5f;
+      background: #f4f7fb;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      padding: 5px 10px 6px;
+      white-space: nowrap;
+      border-bottom: 1.5px solid #dbe4f0;
+      text-align: left;
+    }
+
+    .ao-table td {
+      padding: 6px 10px;
+      white-space: nowrap;
+      font-family: var(--font-body), var(--font-sans);
+      font-size: 12px;
+      color: #0f172a;
+      border-bottom: 1px solid #f1f5f9;
+      vertical-align: middle;
+    }
+
+    .ao-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .ao-table tr:hover td {
+      background: #f8fafc;
+    }
+
+    .ao-case-code a {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: #0d2137;
+      text-decoration: none;
+    }
+
+    .ao-case-code a:hover {
+      color: #1e3a5f;
+      text-decoration: underline;
+    }
+
+    .ao-tag-domain {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2.5px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .ao-tag-purchase { background: #f5f3ff; color: #7c3aed; border: 1px solid #ede9fe; }
+    .ao-tag-transfer { background: #eff6ff; color: #2563eb; border: 1px solid #dbeafe; }
+
+    .ao-amount-val {
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: #0f172a;
+    }
+
+    .ao-score-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2.5px 7px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ao-score-pill-red    { background: #fef2f2; color: #dc2626; border: 1px solid #fee2e2; }
+    .ao-score-pill-orange { background: #fff7ed; color: #c25e2e; border: 1px solid #ffedd5; }
+    .ao-score-pill-yellow { background: #fffbeb; color: #b45309; border: 1px solid #fef3c7; }
+
+    .ao-alert-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2.5px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .ao-alert-ambiguous { background: #fffbeb; color: #b45309; border: 1px solid #fef3c7; }
+    .ao-alert-fraud     { background: #fef2f2; color: #dc2626; border: 1px solid #fee2e2; }
+    .ao-alert-legit     { background: #ecfdf5; color: #059669; border: 1px solid #d1fae5; }
+
+    .ao-sla-timer {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11.5px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ao-sla-red    { color: #dc2626; }
+    .ao-sla-orange { color: #d97706; }
+    .ao-sla-green  { color: #059669; }
+
+    .ao-btn-take {
+      background: #eef3f9;
+      border: 1px solid #cbd9ea;
+      color: #1e3a5f;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+
+    .ao-btn-take:hover {
+      background: linear-gradient(135deg, #091522 0%, #152a45 100%);
+      border-color: #091522;
+      color: #ffffff;
+    }
+
+    .ao-empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 22px 12px;
+      color: #64748b;
+      font-size: 12.5px;
+      gap: 6px;
+    }
+
+    @media (max-width: 1180px) {
+      .cst-metrics-row {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .ao-upper-columns,
+      .ao-lower-row {
+        grid-template-columns: 1fr;
+        flex: none;
+        height: auto;
+      }
+      .ao-upper-right {
+        height: auto;
+      }
+      .ao-upper-right > .ao-trend-card {
+        flex: none;
+        min-height: 220px;
+      }
+      .ao-lower-row > .ao-activity-card {
+        overflow: visible;
+      }
+      .ao-svg-trend {
+        min-height: 190px;
+      }
+    }
+
+    @media (max-width: 720px) {
+      .main-stage {
+        padding: 10px 10px 16px;
+        gap: 10px;
+      }
+      .cst-cockpit-header {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+      .cst-metrics-row,
+      .ao-health-body {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Full Application Shell -->
+  <div class="app-shell">
+
+    <!-- Reusable Analyst Sidebar Component -->
+    <analyst-sidebar active="overview" workspace="ANALYST WORKSPACE"></analyst-sidebar>
+
+    <!-- ── Main App Wrapper (Top Navbar + Stage) ────────────────── -->
+    <div class="app-main-wrapper">
+
+      <!-- Shared Analyst Top Navbar Component -->
+      <analyst-navbar search-placeholder="Search cases, transactions, or customers..."></analyst-navbar>
+
+      <!-- Main Stage -->
+      <main class="main-stage">
+
+        <!-- 1. Top Header & Direct Action Bar (Customer Overview Style) -->
+        <header class="cst-cockpit-header">
+          <div class="cst-header-left">
+            <h1 class="cst-page-title" id="aoGreetingTitle">Hello</h1>
+            <div class="ao-hero-eyebrow-row">
+              <span class="ao-hero-eyebrow">Analyst Workspace</span>
+              <span class="ao-status-pill" id="aoStatusPill">
+                <span class="cst-status-dot live-pulse green" id="aoStatusDot"></span>
+                <span id="aoUtcClock">Connecting API...</span>
+              </span>
+            </div>
+          </div>
+
+          <div class="cst-header-actions">
+            <a href="review-queue.html" class="cst-btn-cta primary ao-cta-review-queue">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4-1-4-1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
+              <span>Review Queue</span>
+            </a>
+            <a href="case-investigation.html" class="cst-btn-cta secondary">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+              <span>My Investigations</span>
+            </a>
+            <a href="decision-history.html" class="cst-btn-cta outline">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              <span>Decision History</span>
+            </a>
+          </div>
+        </header>
+
+        <!-- 2. Top KPI Strip: 5 Full-Width Cards -->
+        <section class="cst-metrics-row">
+
+            <!-- Card 1: Critical Cases -->
+            <div class="cst-metric-card">
+              <div class="cst-metric-top">
+                <span class="cst-metric-label">Critical Cases (≤ 30 min)</span>
+                <span class="cst-metric-icon-box red">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/>
+                    <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+                  </svg>
+                </span>
+              </div>
+              <div class="cst-metric-val-row">
+                <span class="cst-metric-val ao-kpi-number" id="aoKpiCriticalVal">—</span>
+              </div>
+              <div class="cst-metric-footer neutral" id="aoKpiCriticalFooter">
+                <span class="cst-status-dot neutral" id="aoKpiCriticalDot"></span>
+                <span id="aoKpiCriticalDesc">Loading...</span>
+              </div>
+            </div>
+
+            <!-- Card 2: My Active Cases -->
+            <div class="cst-metric-card">
+              <div class="cst-metric-top">
+                <span class="cst-metric-label">My Active Cases</span>
+                <span class="cst-metric-icon-box blue">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+                  </svg>
+                </span>
+              </div>
+              <div class="cst-metric-val-row">
+                <span class="cst-metric-val ao-kpi-number" id="aoKpiActiveVal">—</span>
+              </div>
+              <div class="cst-metric-footer neutral" id="aoKpiActiveFooter">
+                <span class="cst-status-dot neutral" id="aoKpiActiveDot"></span>
+                <span id="aoKpiActiveDesc">Loading...</span>
+              </div>
+            </div>
+
+            <!-- Card 3: Resolved Today -->
+            <div class="cst-metric-card">
+              <div class="cst-metric-top">
+                <span class="cst-metric-label">Resolved Today</span>
+                <span class="cst-metric-icon-box green">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                    <polyline points="9 12 11 14 15 10"/>
+                  </svg>
+                </span>
+              </div>
+              <div class="cst-metric-val-row">
+                <span class="cst-metric-val ao-kpi-number" id="aoKpiResolvedVal">—</span>
+              </div>
+              <div class="cst-metric-footer neutral" id="aoKpiResolvedFooter">
+                <span class="cst-status-dot neutral" id="aoKpiResolvedDot"></span>
+                <span id="aoKpiResolvedDesc">Loading...</span>
+              </div>
+            </div>
+
+            <!-- Card 4: Resolution Rate -->
+            <div class="cst-metric-card">
+              <div class="cst-metric-top">
+                <span class="cst-metric-label">Resolution Rate</span>
+                <span class="cst-metric-icon-box purple">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+                  </svg>
+                </span>
+              </div>
+              <div class="cst-metric-val-row">
+                <span class="cst-metric-val" id="aoResolutionVal">—</span>
+              </div>
+              <div class="cst-metric-footer neutral" id="aoKpiRateFooter">
+                <span class="cst-status-dot neutral" id="aoKpiRateDot"></span>
+                <span id="aoKpiRateDesc">Loading...</span>
+              </div>
+            </div>
+
+            <!-- Card 5: ML Evaluations -->
+            <div class="cst-metric-card">
+              <div class="cst-metric-top">
+                <span class="cst-metric-label">ML Evaluations</span>
+                <span class="cst-metric-icon-box amber">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <rect x="4" y="4" width="16" height="16" rx="2"/>
+                    <rect x="9" y="9" width="6" height="6"/>
+                    <line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/>
+                    <line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/>
+                    <line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/>
+                    <line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/>
+                  </svg>
+                </span>
+              </div>
+              <div class="cst-metric-val-row">
+                <span class="cst-metric-val ao-kpi-number" id="aoKpiEvaluatedVal">—</span>
+              </div>
+              <div class="cst-metric-footer neutral" id="aoKpiEvaluatedFooter">
+                <span class="cst-status-dot neutral" id="aoKpiEvaluatedDot"></span>
+                <span id="aoKpiEvaluatedDesc">Loading...</span>
+              </div>
+            </div>
+
+        </section>
+
+        <!-- 3. Upper Row: Priority Queue (Left) | ML Triage Split + Global Trend (Right) -->
+        <div class="ao-upper-columns">
+
+          <!-- Left: Priority Queue -->
+          <div class="cst-card ao-queue-card">
+            <div class="cst-card-header">
+              <div class="cst-card-title-group">
+                <svg class="cst-card-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1e3a5f" stroke-width="2.2">
+                  <line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/>
+                  <line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>
+                </svg>
+                <h3 class="cst-card-title">Priority Queue</h3>
+              </div>
+              <a href="review-queue.html" class="cst-view-all-link">View all cases →</a>
+            </div>
+
+            <div class="ao-table-wrap">
+              <table class="ao-table">
+                <thead>
+                  <tr>
+                    <th>Case ID</th>
+                    <th>Domain</th>
+                    <th>Amount</th>
+                    <th>AI Score</th>
+                    <th>Risk Alert</th>
+                    <th>SLA Remaining</th>
+                    <th style="text-align: right;">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="aoPriorityQueueBody">
+                  <tr>
+                    <td colspan="7" style="text-align: center; padding: 24px 12px; color: #64748b;">
+                      Loading priority cases...
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Right Stack: ML Triage Split + Global Trend -->
+          <div class="ao-upper-right">
+
+            <!-- R1: ML Triage Split (Donut Ring Chart) -->
+            <div class="cst-card ao-triage-card">
+              <div class="cst-card-header">
+                <div class="cst-card-title-group">
+                  <svg class="cst-card-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1e3a5f" stroke-width="2.2">
+                    <path d="M21.21 15.89A10 10 0 1 1 8 2.83"/>
+                    <path d="M22 12A10 10 0 0 0 12 2v10z"/>
+                  </svg>
+                  <h3 class="cst-card-title">ML Triage Split</h3>
+                </div>
+              </div>
+
+              <div class="ao-donut-stage">
+                <div class="ao-donut-wrap">
+                  <svg viewBox="0 0 140 140" class="ao-donut-svg">
+                    <circle cx="70" cy="70" r="52" class="ao-donut-ring-bg"></circle>
+                    <circle cx="70" cy="70" r="52" class="ao-donut-seg approved" id="aoDonutApprovedSeg" stroke-dasharray="0 326.73" stroke-dashoffset="0"></circle>
+                    <circle cx="70" cy="70" r="52" class="ao-donut-seg pending" id="aoDonutPendingSeg" stroke-dasharray="0 326.73" stroke-dashoffset="0"></circle>
+                    <circle cx="70" cy="70" r="52" class="ao-donut-seg rejected" id="aoDonutRejectedSeg" stroke-dasharray="0 326.73" stroke-dashoffset="0"></circle>
+                  </svg>
+                  <div class="ao-donut-center">
+                    <span class="ao-donut-total" id="aoDonutTotalVal">—</span>
+                    <span class="ao-donut-sub">evaluations</span>
+                  </div>
+                </div>
+
+                <div class="ao-donut-legend">
+                  <div class="ao-donut-stat">
+                    <div class="ao-donut-stat-left">
+                      <span class="ao-donut-dot approved"></span>
+                      <span class="ao-donut-label">Approved</span>
+                    </div>
+                    <div class="ao-donut-vals">
+                      <span class="ao-donut-pct" id="aoTriageApprovedPct">—</span>
+                      <span class="ao-donut-cnt" id="aoTriageApprovedCnt">(—)</span>
+                    </div>
+                  </div>
+                  <div class="ao-donut-stat">
+                    <div class="ao-donut-stat-left">
+                      <span class="ao-donut-dot pending"></span>
+                      <span class="ao-donut-label">Human Review</span>
+                    </div>
+                    <div class="ao-donut-vals">
+                      <span class="ao-donut-pct" id="aoTriagePendingPct">—</span>
+                      <span class="ao-donut-cnt" id="aoTriagePendingCnt">(—)</span>
+                    </div>
+                  </div>
+                  <div class="ao-donut-stat">
+                    <div class="ao-donut-stat-left">
+                      <span class="ao-donut-dot rejected"></span>
+                      <span class="ao-donut-label">ML Rejected</span>
+                    </div>
+                    <div class="ao-donut-vals">
+                      <span class="ao-donut-pct" id="aoTriageRejectedPct">—</span>
+                      <span class="ao-donut-cnt" id="aoTriageRejectedCnt">(—)</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- R2: Global Trend (Smooth Line / Area Chart) -->
+            <div class="cst-card ao-trend-card">
+              <div class="cst-card-header">
+                <div class="cst-card-title-group">
+                  <svg class="cst-card-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1e3a5f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+                    <line x1="16" y1="2" x2="16" y2="6"/>
+                    <line x1="8" y1="2" x2="8" y2="6"/>
+                    <line x1="3" y1="10" x2="21" y2="10"/>
+                  </svg>
+                  <h3 class="cst-card-title">Global Trend</h3>
+                </div>
+
+                <div class="cst-time-dropdown-wrap">
+                  <button class="cst-dropdown-pill" id="aoTimeRangeDropdown" type="button" aria-expanded="false">
+                    <span class="cst-dropdown-label" id="aoTimeBtn">Last 7 days</span>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="12" height="12"><polyline points="6 9 12 15 18 9"/></svg>
+                  </button>
+                  <div class="cst-time-menu" id="aoTimeMenu">
+                    <button class="cst-select-item active" data-range="7j" data-days="7" data-label="Last 7 days" type="button">Last 7 days</button>
+                    <button class="cst-select-item" data-range="30j" data-days="30" data-label="Last 30 days" type="button">Last 30 days</button>
+                    <button class="cst-select-item" data-range="90j" data-days="90" data-label="Last 90 days" type="button">Last 90 days</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="ao-trend-legend-row">
+                <div class="ao-chart-legend">
+                  <span class="ao-legend-item"><span class="ao-dot-navy"></span>Evaluations</span>
+                  <span class="ao-legend-item"><span class="ao-dot-copper"></span>Decisions</span>
+                </div>
+              </div>
+
+              <div class="ao-chart-body">
+                <svg class="ao-svg-trend" id="aoTrendSvg" viewBox="0 0 640 195" preserveAspectRatio="xMidYMid meet">
+                  <defs>
+                    <linearGradient id="trendNavyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                      <stop offset="0%" stop-color="#1e3a5f" stop-opacity="0.16" />
+                      <stop offset="100%" stop-color="#1e3a5f" stop-opacity="0.0" />
+                    </linearGradient>
+                    <linearGradient id="trendCopperGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                      <stop offset="0%" stop-color="#c25e2e" stop-opacity="0.18" />
+                      <stop offset="100%" stop-color="#c25e2e" stop-opacity="0.0" />
+                    </linearGradient>
+                  </defs>
+
+                  <g id="trendGridLines">
+                    <line x1="42" y1="18" x2="622" y2="18" stroke="#f1f5f9" stroke-width="1"></line>
+                    <line x1="42" y1="64" x2="622" y2="64" stroke="#f1f5f9" stroke-width="1"></line>
+                    <line x1="42" y1="110" x2="622" y2="110" stroke="#f1f5f9" stroke-width="1"></line>
+                    <line x1="42" y1="156" x2="622" y2="156" stroke="#e2e8f0" stroke-width="1"></line>
+                  </g>
+
+                  <g id="trendYAxis">
+                    <text id="aoTrendY3" x="34" y="22" text-anchor="end" font-size="11" fill="#94a3b8" font-weight="600" font-family="Inter, sans-serif">—</text>
+                    <text id="aoTrendY2" x="34" y="68" text-anchor="end" font-size="11" fill="#94a3b8" font-weight="600" font-family="Inter, sans-serif">—</text>
+                    <text id="aoTrendY1" x="34" y="114" text-anchor="end" font-size="11" fill="#94a3b8" font-weight="600" font-family="Inter, sans-serif">—</text>
+                    <text id="aoTrendY0" x="34" y="160" text-anchor="end" font-size="11" fill="#94a3b8" font-weight="600" font-family="Inter, sans-serif">0</text>
+                  </g>
+
+                  <path id="trendBlueArea" d="M 55 156 L 615 156 L 615 156 L 55 156 Z" fill="url(#trendNavyGrad)"></path>
+                  <path id="trendOrangeArea" d="M 55 156 L 615 156 L 615 156 L 55 156 Z" fill="url(#trendCopperGrad)"></path>
+
+                  <path id="trendBlueLine" d="M 55 156 L 615 156" fill="none" stroke="#1e3a5f" stroke-width="2.4" stroke-linecap="round"></path>
+                  <path id="trendOrangeLine" d="M 55 156 L 615 156" fill="none" stroke="#c25e2e" stroke-width="2.2" stroke-linecap="round"></path>
+
+                  <g id="trendBluePoints"></g>
+                  <g id="trendOrangePoints"></g>
+                  <g id="trendXAxis"></g>
+
+                  <text id="aoTrendEmptyLabel" x="335" y="92" text-anchor="middle" font-size="12" fill="#94a3b8" font-weight="500" font-family="Inter, sans-serif" style="display:none;">No evaluations in this period</text>
+                </svg>
+              </div>
+            </div>
+
+          </div>
+
+        </div>
+
+        <!-- 4. Lower Equal 50/50 Row: SLA Health & Triggers (Left) | Recent Activity (Right) -->
+        <div class="ao-lower-row">
+
+          <!-- Bottom Left (50%): SLA Health & Triggers -->
+          <div class="cst-card ao-health-card">
+            <div class="cst-card-header">
+              <div class="cst-card-title-group">
+                <svg class="cst-card-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1e3a5f" stroke-width="2.2">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                  <line x1="12" y1="8" x2="12" y2="12"/>
+                  <line x1="12" y1="16" x2="12.01" y2="16"/>
+                </svg>
+                <h3 class="cst-card-title">SLA Health &amp; Triggers</h3>
+              </div>
+              <span class="ao-health-meta" id="aoSlaComplianceTag">SLA —</span>
+            </div>
+
+            <div class="ao-health-body">
+              <div class="ao-health-block">
+                <div class="ao-health-label-row">
+                  <span>SLA Urgency</span>
+                  <span class="ao-health-subpill" id="aoActiveQueueTotalLabel">0 active</span>
+                </div>
+                <div class="ao-stacked-track" id="aoSlaStackedBar">
+                  <div class="ao-stacked-seg expired" id="aoSlaSegExpired" style="width: 0%;"></div>
+                  <div class="ao-stacked-seg critical" id="aoSlaSegCritical" style="width: 0%;"></div>
+                  <div class="ao-stacked-seg healthy" id="aoSlaSegHealthy" style="width: 0%;"></div>
+                </div>
+                <div class="ao-sla-tiles">
+                  <div class="ao-sla-tile expired">
+                    <span class="ao-sla-tile-val" id="aoSlaExpiredCnt">0</span>
+                    <span class="ao-sla-tile-lbl"><span class="ao-chip-dot" style="background:#ef4444;"></span>Expired</span>
+                  </div>
+                  <div class="ao-sla-tile urgent">
+                    <span class="ao-sla-tile-val" id="aoSlaUrgentCnt">0</span>
+                    <span class="ao-sla-tile-lbl"><span class="ao-chip-dot" style="background:#f59e0b;"></span>≤ 30 min</span>
+                  </div>
+                  <div class="ao-sla-tile healthy">
+                    <span class="ao-sla-tile-val" id="aoSlaHealthyCnt">0</span>
+                    <span class="ao-sla-tile-lbl"><span class="ao-chip-dot" style="background:#10b981;"></span>On track</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="ao-meter-list">
+                <div class="ao-health-label-row">
+                  <span>Priority Triggers</span>
+                  <span class="ao-health-subpill" id="aoTrigSampleTag">Top 10</span>
+                </div>
+                <div class="ao-meter-row">
+                  <div class="ao-meter-head">
+                    <span class="ao-meter-name">Model Ambiguity</span>
+                    <span class="ao-meter-val" id="aoTrigAmbiguousVal">0</span>
+                  </div>
+                  <div class="ao-meter-track"><div class="ao-meter-fill ambiguous" id="aoTrigAmbiguousBar" style="width: 0%;"></div></div>
+                </div>
+                <div class="ao-meter-row">
+                  <div class="ao-meter-head">
+                    <span class="ao-meter-name">High / Critical Risk</span>
+                    <span class="ao-meter-val" id="aoTrigHighRiskVal">0</span>
+                  </div>
+                  <div class="ao-meter-track"><div class="ao-meter-fill highrisk" id="aoTrigHighRiskBar" style="width: 0%;"></div></div>
+                </div>
+                <div class="ao-meter-row">
+                  <div class="ao-meter-head">
+                    <span class="ao-meter-name">Domain (Transfer / Purchase)</span>
+                    <span class="ao-meter-val" id="aoTrigDomainVal">0 / 0</span>
+                  </div>
+                  <div class="ao-meter-track" style="display:flex; gap:1px;">
+                    <div class="ao-meter-fill transfer" id="aoTrigTransferBar" style="width: 0%;"></div>
+                    <div class="ao-meter-fill purchase" id="aoTrigPurchaseBar" style="width: 0%;"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom Right (50%): Recent Activity -->
+          <div class="cst-card ao-activity-card">
+            <div class="cst-card-header">
+              <div class="cst-card-title-group">
+                <svg class="cst-card-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1e3a5f" stroke-width="2.2">
+                  <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+                </svg>
+                <h3 class="cst-card-title">Recent Activity</h3>
+              </div>
+              <a href="decision-history.html" class="cst-view-all-link">View all →</a>
+            </div>
+
+            <div class="cst-recent-tx-list" id="aoRecentActivityList">
+              <div class="ao-empty-state" style="padding: 12px 8px;">Loading recent activity...</div>
+            </div>
+          </div>
+
+        </div>
+
+      </main>
+
+    </div>
+
+  </div>
+
+  <!-- Interactive JavaScript Controller -->
+  <script type="module" src="js/analyst-overview.js"></script>
+</body>
+</html>

@@ -1,11 +1,14 @@
 package com.vigilia.risk.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
+import com.vigilia.risk.dto.ShapContribution;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -55,7 +58,7 @@ public class RiskEvaluationEntity {
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "shap_values", columnDefinition = "jsonb")
-    private String shapValues;
+    private List<ShapContribution> shapValues;
 
     @Column(name = "inference_ms")
     private Integer inferenceMs;
@@ -64,6 +67,7 @@ public class RiskEvaluationEntity {
     @Column(name = "ml_status", nullable = false, length = 20)
     private String mlStatus;
 
+    @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "policy_id")
     private DecisionPolicyEntity policy;
@@ -117,8 +121,8 @@ public class RiskEvaluationEntity {
     public BigDecimal getUncertainty() { return uncertainty; }
     public void setUncertainty(BigDecimal uncertainty) { this.uncertainty = uncertainty; }
 
-    public String getShapValues() { return shapValues; }
-    public void setShapValues(String shapValues) { this.shapValues = shapValues; }
+    public List<ShapContribution> getShapValues() { return shapValues; }
+    public void setShapValues(List<ShapContribution> shapValues) { this.shapValues = shapValues; }
 
     public Integer getInferenceMs() { return inferenceMs; }
     public void setInferenceMs(Integer inferenceMs) { this.inferenceMs = inferenceMs; }

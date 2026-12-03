@@ -152,7 +152,7 @@
   },
   "transfer": {
     "version": "transfer-v2",
-    "feature_count": 20,
+    "feature_count": 22,
     "features": [
       {
         "name": "amount",
@@ -253,6 +253,16 @@
         "name": "history_length",
         "type": "int",
         "cold_start": 0
+      },
+      {
+        "name": "balance_drain_pct",
+        "type": "float",
+        "cold_start": 0.0
+      },
+      {
+        "name": "cold_start_drain_interaction",
+        "type": "float",
+        "cold_start": 0.0
       }
     ]
   }

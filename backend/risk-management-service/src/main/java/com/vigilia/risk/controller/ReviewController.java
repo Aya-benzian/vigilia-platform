@@ -36,6 +36,7 @@ import java.util.UUID;
  */
 @RestController
 @RequestMapping("/api/v1/risk/reviews")
+@CrossOrigin(origins = {"http://localhost:8087", "http://127.0.0.1:8087", "http://localhost:5173", "http://localhost:3000", "*"})
 public class ReviewController {
 
     private static final Logger log = LoggerFactory.getLogger(ReviewController.class);
