@@ -1,5 +1,6 @@
 package com.vigilia.gateway.filter;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -16,6 +17,9 @@ import reactor.test.StepVerifier;
 import java.nio.charset.StandardCharsets;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class RateLimitResponseFilterTest {
 
@@ -79,5 +83,69 @@ class RateLimitResponseFilterTest {
 
         assertEquals(HttpStatus.OK, exchange.getResponse().getStatusCode());
         assertEquals("{\"ok\":true}", exchange.getResponse().getBodyAsString().block());
+    }
+
+    @Test
+    @DisplayName("setComplete sur 200 OK appelle super.setComplete() sans corps d'erreur")
+    void testSetCompleteOnOkResponsePassesThrough() {
+        MockServerHttpRequest request = MockServerHttpRequest.get("/api/v1/customers/me").build();
+        MockServerWebExchange exchange = MockServerWebExchange.from(request);
+
+        GatewayFilterChain chain = ex -> {
+            ex.getResponse().setStatusCode(HttpStatus.OK);
+            return ex.getResponse().setComplete();
+        };
+
+        StepVerifier.create(filter.filter(exchange, chain))
+                .verifyComplete();
+
+        assertEquals(HttpStatus.OK, exchange.getResponse().getStatusCode());
+        assertNull(exchange.getResponse().getHeaders().getContentType());
+    }
+
+    @Test
+    @DisplayName("Résolution correlationId depuis response header, request header, ou UUID généré + fallback JSON")
+    void testCorrelationIdFallbackBranchesAndSerializationFallback() throws Exception {
+        // 1. Response header fallback
+        MockServerWebExchange respHeaderExchange = MockServerWebExchange.from(
+                MockServerHttpRequest.post("/api/v1/auth/login").build());
+        respHeaderExchange.getResponse().getHeaders().set("X-Correlation-Id", "corr-from-resp");
+        StepVerifier.create(filter.filter(respHeaderExchange, ex -> {
+            ex.getResponse().setStatusCode(HttpStatus.TOO_MANY_REQUESTS);
+            return ex.getResponse().setComplete();
+        })).verifyComplete();
+        assertEquals("corr-from-resp", respHeaderExchange.getResponse().getHeaders().getFirst("X-Correlation-Id"));
+
+        // 2. Request header fallback (blank attribute ignored)
+        MockServerWebExchange reqHeaderExchange = MockServerWebExchange.from(
+                MockServerHttpRequest.post("/api/v1/auth/login")
+                        .header("X-Correlation-Id", "corr-from-req")
+                        .build());
+        reqHeaderExchange.getAttributes().put("X-Correlation-Id", "   ");
+        StepVerifier.create(filter.filter(reqHeaderExchange, ex -> {
+            ex.getResponse().setStatusCode(HttpStatus.TOO_MANY_REQUESTS);
+            return ex.getResponse().setComplete();
+        })).verifyComplete();
+        assertEquals("corr-from-req", reqHeaderExchange.getResponse().getHeaders().getFirst("X-Correlation-Id"));
+
+        // 3. Generated UUID + ObjectMapper JsonProcessingException fallback
+        ObjectMapper failingMapper = mock(ObjectMapper.class);
+        when(failingMapper.writeValueAsBytes(any())).thenThrow(new JsonProcessingException("mock failure") {});
+        RateLimitResponseFilter fallbackFilter = new RateLimitResponseFilter(failingMapper);
+
+        MockServerWebExchange uuidExchange = MockServerWebExchange.from(
+                MockServerHttpRequest.post("/api/v1/auth/login").build());
+        StepVerifier.create(fallbackFilter.filter(uuidExchange, ex -> {
+            ex.getResponse().setStatusCode(HttpStatus.TOO_MANY_REQUESTS);
+            return ex.getResponse().setComplete();
+        })).verifyComplete();
+
+        String generatedId = uuidExchange.getResponse().getHeaders().getFirst("X-Correlation-Id");
+        assertNotNull(generatedId);
+        assertFalse(generatedId.isBlank());
+        String body = uuidExchange.getResponse().getBodyAsString().block();
+        assertNotNull(body);
+        assertTrue(body.contains("\"code\":\"RATE_LIMIT_EXCEEDED\""));
+        assertTrue(body.contains("\"status\":429"));
     }
 }

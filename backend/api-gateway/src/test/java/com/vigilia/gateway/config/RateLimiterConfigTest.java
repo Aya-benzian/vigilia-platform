@@ -18,7 +18,9 @@ import org.springframework.mock.web.server.MockServerWebExchange;
 import reactor.core.publisher.Flux;
 import reactor.test.StepVerifier;
 
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 
@@ -214,5 +216,107 @@ class RateLimiterConfigTest {
                 .tag("route", "risk-service-route").tag("policy", "fail-open").counter().count());
         assertEquals(1.0, meterRegistry.get(ResilientRedisRateLimiter.REDIS_ERROR_METRIC)
                 .tag("route", "notification-service-route").tag("policy", "fail-open").counter().count());
+    }
+
+    @Test
+    @DisplayName("TrustedProxyIpResolver : IPv6, CIDR partiel (/25), entrées invalides et cas limites")
+    void trustedProxyIpResolverCidrAndEdgeCases() throws Exception {
+        // Null list and blank entry skipped
+        TrustedProxyIpResolver nullListResolver = new TrustedProxyIpResolver(null);
+        assertEquals(0, nullListResolver.getTrustedProxyCount());
+        assertEquals("unknown", nullListResolver.resolveClientIp(null));
+        assertFalse(nullListResolver.isTrustedProxy(null));
+
+        // Partial-byte CIDR (/25) + IPv6 CIDR (fd00::/8) + blank entry
+        TrustedProxyIpResolver resolver = new TrustedProxyIpResolver(
+                Arrays.asList("  ", "192.168.1.0/25", "fd00::/8", "10.244.0.0/16"));
+        assertEquals(3, resolver.getTrustedProxyCount());
+        assertTrue(resolver.isTrustedProxy(InetAddress.getByName("192.168.1.10")));
+        assertFalse(resolver.isTrustedProxy(InetAddress.getByName("192.168.1.200")));
+        assertTrue(resolver.isTrustedProxy(InetAddress.getByName("fd00::1")));
+        assertFalse(resolver.isTrustedProxy(InetAddress.getByName("2001:db8::1")));
+
+        // Bracketed IPv6 in X-Real-IP from trusted IPv6 proxy, plus empty XFF segments and trusted-only XFF
+        MockServerHttpRequest bracketedIpv6 = MockServerHttpRequest.get("/api/v1/customers/me")
+                .header("X-Real-IP", "[2001:db8::1]")
+                .remoteAddress(new InetSocketAddress("fd00::1", 443))
+                .build();
+        assertEquals("2001:db8:0:0:0:0:0:1", resolver.resolveClientIp(bracketedIpv6));
+
+        // X-Real-IP is itself a trusted proxy -> falls back to XFF with empty comma segment
+        MockServerHttpRequest trustedRealIpAndXff = MockServerHttpRequest.get("/api/v1/customers/me")
+                .header("X-Real-IP", "10.244.0.5")
+                .header("X-Forwarded-For", "198.51.100.88, , 10.244.0.9")
+                .remoteAddress(new InetSocketAddress("192.168.1.10", 443))
+                .build();
+        assertEquals("198.51.100.88", resolver.resolveClientIp(trustedRealIpAndXff));
+
+        // All XFF hops are trusted -> falls back to tcpIp
+        MockServerHttpRequest allTrustedXff = MockServerHttpRequest.get("/api/v1/customers/me")
+                .header("X-Forwarded-For", "10.244.0.5, 192.168.1.20")
+                .remoteAddress(new InetSocketAddress("192.168.1.10", 443))
+                .build();
+        assertEquals("192.168.1.10", resolver.resolveClientIp(allTrustedXff));
+
+        // Unresolved remoteSocket uses getHostString()
+        MockServerHttpRequest unresolvedSocket = MockServerHttpRequest.get("/api/v1/auth/login")
+                .remoteAddress(InetSocketAddress.createUnresolved("untrusted-client.local", 8080))
+                .build();
+        assertEquals("untrusted-client.local", resolver.resolveClientIp(unresolvedSocket));
+
+        // Bracketed empty "[]" and blank X-Real-IP from trusted proxy fall back safely to tcpIp
+        MockServerHttpRequest emptyBracketRealIp = MockServerHttpRequest.get("/api/v1/customers/me")
+                .header("X-Real-IP", "[]")
+                .remoteAddress(new InetSocketAddress("192.168.1.10", 443))
+                .build();
+        assertEquals("192.168.1.10", resolver.resolveClientIp(emptyBracketRealIp));
+
+        MockServerHttpRequest blankRealIp = MockServerHttpRequest.get("/api/v1/customers/me")
+                .header("X-Real-IP", "  ")
+                .remoteAddress(new InetSocketAddress("192.168.1.10", 443))
+                .build();
+        assertEquals("192.168.1.10", resolver.resolveClientIp(blankRealIp));
+
+        // Invalid CIDR / IP syntax throws IllegalArgumentException
+        assertThrows(IllegalArgumentException.class, () -> new TrustedProxyIpResolver(List.of("invalid-ip/24")));
+        assertThrows(IllegalArgumentException.class, () -> new TrustedProxyIpResolver(List.of("10.0.0.0/abc")));
+        assertThrows(IllegalArgumentException.class, () -> new TrustedProxyIpResolver(List.of("10.0.0.0/33")));
+        assertThrows(IllegalArgumentException.class, () -> new TrustedProxyIpResolver(List.of("10.0.0.0/-1")));
+        assertThrows(IllegalArgumentException.class, () -> new TrustedProxyIpResolver(List.of("foo:bar")));
+    }
+
+    @Test
+    @DisplayName("ResilientRedisRateLimiter : erreur synchrone, paramètres null et retour normal")
+    @SuppressWarnings("unchecked")
+    void resilientRateLimiterSyncErrorNullArgsAndSuccess() {
+        ReactiveStringRedisTemplate redisTemplate = mock(ReactiveStringRedisTemplate.class);
+        RedisScript<List<Long>> script = mock(RedisScript.class);
+        ConfigurationService configurationService = mock(ConfigurationService.class);
+
+        // Constructor with null failClosedRouteIds and null MeterRegistry
+        ResilientRedisRateLimiter nullSafeLimiter = new ResilientRedisRateLimiter(
+                redisTemplate, script, configurationService, null, null);
+        assertTrue(nullSafeLimiter.getFailClosedRouteIds().isEmpty());
+        nullSafeLimiter.getConfig().put("customer-service-route",
+                new RedisRateLimiter.Config().setReplenishRate(20).setBurstCapacity(40).setRequestedTokens(1));
+
+        // Synchronous exception thrown from redisTemplate.execute -> handled by onErrorResume
+        when(redisTemplate.execute(any(RedisScript.class), anyList(), anyList()))
+                .thenThrow(new RedisConnectionFailureException("Sync failure"));
+        StepVerifier.create(nullSafeLimiter.isAllowed("customer-service-route", "user:u-1"))
+                .assertNext(response -> assertTrue(response.isAllowed()))
+                .verifyComplete();
+        assertFalse(nullSafeLimiter.isRedisAvailable());
+
+        // Successful Redis execution resets redisAvailable to true
+        when(redisTemplate.execute(any(RedisScript.class), anyList(), anyList()))
+                .thenReturn(Flux.just(List.of(1L, 39L)));
+        StepVerifier.create(nullSafeLimiter.isAllowed("customer-service-route", "user:u-1"))
+                .assertNext(response -> {
+                    assertTrue(response.isAllowed());
+                    assertEquals("39", response.getHeaders().get("X-RateLimit-Remaining"));
+                })
+                .verifyComplete();
+        assertTrue(nullSafeLimiter.isRedisAvailable());
     }
 }
