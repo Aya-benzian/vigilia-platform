@@ -104,7 +104,7 @@ class RiskEvaluationServiceTest {
         ml.setFraudProbability(probability);
         ml.setUncertainty(uncertainty);
         ml.setLabel(probability >= 0.5 ? "FRAUD" : "LEGITIMATE");
-        ml.setInferenceMs(150);
+        ml.setInferenceMs(150.0);
         return ml;
     }
 
@@ -637,14 +637,14 @@ class RiskEvaluationServiceTest {
     }
 
     @Test
-    @DisplayName("E5: Validates and persists inference_ms as Integer; ignores negative values")
+    @DisplayName("E5: Validates decimal inference_ms (Double), rounds to Integer for persistence, ignores negative/NaN")
     void evaluate_e5_inferenceMsValidatedAndPersistedAsInteger() {
         RiskEvaluationRequest req = buildRequest(new BigDecimal("70.00"));
         DecisionPolicyEntity policy = buildPolicy();
 
-        // Valid positive inference_ms
+        // Valid decimal inference_ms (e.g. 84.6 ms -> rounds to 85 Integer)
         MlPredictionResponse mlValid = buildMlResponse(0.05, 0.05);
-        mlValid.setInference_ms(85);
+        mlValid.setInference_ms(84.6);
 
         when(evaluationRepository.existsByTransactionId(any())).thenReturn(false);
         when(policyRepository.findByTransactionTypeAndIsActiveTrue("PURCHASE"))
@@ -669,7 +669,7 @@ class RiskEvaluationServiceTest {
         // Invalid negative inference_ms
         RiskEvaluationRequest reqNegative = buildRequest(new BigDecimal("75.00"));
         MlPredictionResponse mlNegative = buildMlResponse(0.05, 0.05);
-        mlNegative.setInference_ms(-10);
+        mlNegative.setInference_ms(-10.0);
 
         when(mlClient.predict(any())).thenReturn(mlNegative);
 
@@ -765,6 +765,88 @@ class RiskEvaluationServiceTest {
         nullBalance.setSenderBalance(null);
         assertThat(service.evaluate(nullBalance).getDecision()).isEqualTo(RiskStatus.APPROVED);
 
+        verify(reviewCaseRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Conformal: AMBIGUOUS or EMPTY conformal prediction routes low-probability tx to PENDING_REVIEW / CONFORMAL_AMBIGUOUS")
+    void evaluate_conformalAmbiguousOrEmpty_lowProbRoutesToPendingReview() {
+        DecisionPolicyEntity policy = buildPolicy();
+        when(evaluationRepository.existsByTransactionId(any())).thenReturn(false);
+        when(policyRepository.findByTransactionTypeAndIsActiveTrue("PURCHASE")).thenReturn(Optional.of(policy));
+        when(customerActivityService.countTransactionsInLastHour(any())).thenReturn(0L);
+        when(evaluationRepository.save(any())).thenAnswer(inv -> {
+            RiskEvaluationEntity e = inv.getArgument(0);
+            e.setId(UUID.randomUUID());
+            e.setCreatedAt(Instant.now());
+            return e;
+        });
+        when(reviewCaseRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        // 1. Conformal AMBIGUOUS: ["LEGITIMATE", "FRAUD"] with probability <= approveThreshold
+        MlPredictionResponse mlAmbiguous = buildMlResponse(0.10, 0.0);
+        mlAmbiguous.setUncertainty(null);
+        mlAmbiguous.setPredictionSet(java.util.List.of("LEGITIMATE", "FRAUD"));
+        mlAmbiguous.setConformalStatus("AMBIGUOUS");
+        mlAmbiguous.setIsAmbiguous(true);
+        when(mlClient.predict(any())).thenReturn(mlAmbiguous);
+
+        RiskEvaluationResponse res1 = service.evaluate(buildRequest(new BigDecimal("80.00")));
+        assertThat(res1.getDecision()).isEqualTo(RiskStatus.PENDING_REVIEW);
+        assertThat(res1.getDecisionReason()).isEqualTo("CONFORMAL_AMBIGUOUS");
+
+        // 2. Conformal EMPTY: [] with probability <= approveThreshold
+        MlPredictionResponse mlEmpty = buildMlResponse(0.05, 0.0);
+        mlEmpty.setUncertainty(null);
+        mlEmpty.setPredictionSet(java.util.List.of());
+        mlEmpty.setConformalStatus("EMPTY");
+        mlEmpty.setIsAmbiguous(true);
+        when(mlClient.predict(any())).thenReturn(mlEmpty);
+
+        RiskEvaluationResponse res2 = service.evaluate(buildRequest(new BigDecimal("90.00")));
+        assertThat(res2.getDecision()).isEqualTo(RiskStatus.PENDING_REVIEW);
+        assertThat(res2.getDecisionReason()).isEqualTo("CONFORMAL_AMBIGUOUS");
+
+        verify(reviewCaseRepository, times(2)).save(any());
+    }
+
+    @Test
+    @DisplayName("Conformal: EMPTY/ambiguous does not override REJECTED when probability >= rejectThreshold; SINGLETON approves")
+    void evaluate_conformalRespectsRejectThresholdAndApprovesSingleton() {
+        DecisionPolicyEntity policy = buildPolicy();
+        when(evaluationRepository.existsByTransactionId(any())).thenReturn(false);
+        when(policyRepository.findByTransactionTypeAndIsActiveTrue("PURCHASE")).thenReturn(Optional.of(policy));
+        when(customerActivityService.countTransactionsInLastHour(any())).thenReturn(0L);
+        when(evaluationRepository.save(any())).thenAnswer(inv -> {
+            RiskEvaluationEntity e = inv.getArgument(0);
+            e.setId(UUID.randomUUID());
+            e.setCreatedAt(Instant.now());
+            return e;
+        });
+
+        // High probability >= rejectThreshold (0.85 >= 0.70) still REJECTED even if conformal_status=EMPTY
+        MlPredictionResponse mlHighProbEmpty = buildMlResponse(0.85, 0.0);
+        mlHighProbEmpty.setUncertainty(null);
+        mlHighProbEmpty.setPredictionSet(java.util.List.of());
+        mlHighProbEmpty.setConformalStatus("EMPTY");
+        mlHighProbEmpty.setIsAmbiguous(true);
+        when(mlClient.predict(any())).thenReturn(mlHighProbEmpty);
+
+        RiskEvaluationResponse rejected = service.evaluate(buildRequest(new BigDecimal("200.00")));
+        assertThat(rejected.getDecision()).isEqualTo(RiskStatus.REJECTED);
+        assertThat(rejected.getDecisionReason()).isEqualTo("POLICY_REJECT");
+
+        // Low probability with SINGLETON -> APPROVED
+        MlPredictionResponse mlSingleton = buildMlResponse(0.002, 0.0);
+        mlSingleton.setUncertainty(null);
+        mlSingleton.setPredictionSet(java.util.List.of("LEGITIMATE"));
+        mlSingleton.setConformalStatus("SINGLETON");
+        mlSingleton.setIsAmbiguous(false);
+        when(mlClient.predict(any())).thenReturn(mlSingleton);
+
+        RiskEvaluationResponse approved = service.evaluate(buildRequest(new BigDecimal("40.00")));
+        assertThat(approved.getDecision()).isEqualTo(RiskStatus.APPROVED);
+        assertThat(approved.getDecisionReason()).isEqualTo("POLICY_APPROVE");
         verify(reviewCaseRepository, never()).save(any());
     }
 }
