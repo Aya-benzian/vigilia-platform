@@ -3,9 +3,21 @@ import { VigiliaAuth } from '../../js/auth.js';
 import '../../js/components/customer/sidebar.js';
 import '../../js/components/customer/top-navbar.js';
 
-const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
-  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-}[char]));
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const createSvg = (viewBox, paths, strokeWidth = '1.8', extraAttrs = {}) => {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', viewBox);
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', strokeWidth);
+  Object.entries(extraAttrs).forEach(([k, v]) => svg.setAttribute(k, v));
+  paths.forEach(([tag, attrs]) => {
+    const el = document.createElementNS(SVG_NS, tag);
+    Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v));
+    svg.appendChild(el);
+  });
+  return svg;
+};
 
 const unwrapList = (response) => {
   if (Array.isArray(response)) return response;
@@ -34,7 +46,6 @@ const elements = {
   submit: document.getElementById('submitReportBtn'),
 };
 
-let transactionsLoaded = false;
 let lastFocusedElement = null;
 let availableTransactions = [];
 
@@ -60,6 +71,13 @@ function transactionStatus(tx) {
   return 'approved';
 }
 
+function setTransactionPlaceholder(label) {
+  const opt = document.createElement('option');
+  opt.value = '';
+  opt.textContent = label;
+  elements.transaction.replaceChildren(opt);
+}
+
 function renderTransactionOptions() {
   const query = elements.transactionSearch.value.trim().toLowerCase();
   const statusFilter = elements.transactionStatus.value;
@@ -68,9 +86,18 @@ function renderTransactionOptions() {
     return matchesQuery && (statusFilter === 'all' || transactionStatus(tx) === statusFilter);
   });
   const selected = elements.transaction.value;
-  elements.transaction.innerHTML = '<option value="">Choose a transaction</option>'
-    + filtered.map((tx) => `<option value="${esc(tx.id)}">${esc(labelForTransaction(tx))} · ${esc(transactionStatus(tx) === 'approved' ? 'Completed' : transactionStatus(tx) === 'review' ? 'Under review' : 'Declined / failed')}</option>`).join('')
-    + (filtered.length ? '' : '<option value="" disabled>No matching transactions</option>');
+  const opts = [new Option('Choose a transaction', '')];
+  filtered.forEach((tx) => {
+    const st = transactionStatus(tx);
+    const stLabel = st === 'approved' ? 'Completed' : st === 'review' ? 'Under review' : 'Declined / failed';
+    opts.push(new Option(`${labelForTransaction(tx)} · ${stLabel}`, String(tx.id ?? '')));
+  });
+  if (!filtered.length) {
+    const noMatch = new Option('No matching transactions', '');
+    noMatch.disabled = true;
+    opts.push(noMatch);
+  }
+  elements.transaction.replaceChildren(...opts);
   if (filtered.some((tx) => String(tx.id) === selected)) elements.transaction.value = selected;
   elements.transactionHint.textContent = `${filtered.length} ${filtered.length === 1 ? 'transaction' : 'transactions'} shown. Search by merchant or ID, or filter by status.`;
 }
@@ -86,7 +113,7 @@ async function fetchTransactions() {
   return transactions;
 }
 
-function renderItem(item) {
+function buildItemCard(item) {
   const isConfirmation = item.interactionType === 'CONFIRMATION';
   const awaiting = isConfirmation && item.status === 'AWAITING_CUSTOMER';
   const resolved = item.status === 'RESOLVED';
@@ -98,49 +125,188 @@ function renderItem(item) {
     : item.status === 'ANSWERED' ? 'answered'
       : item.status === 'RESOLVED' ? 'resolved' : '';
   const message = item.analystMessage || item.customerMessage || 'No message was provided.';
-  const reference = item.transactionId || item.id || '—';
+  const reference = String(item.transactionId || item.id || '—');
   const dateValue = item.createdAt || item.requestedAt || item.respondedAt;
   const dateText = dateValue && !Number.isNaN(new Date(dateValue).getTime())
     ? new Date(dateValue).toLocaleString('en', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' })
     : 'Date unavailable';
   const detailId = `review-details-${String(item.id || '').replace(/[^a-zA-Z0-9_-]/g, '')}`;
 
-  return `<article class="review-card ${isConfirmation ? 'review-card-confirmation' : 'review-card-report'} ${awaiting ? 'is-pending' : ''}">
-    <div class="review-card-main">
-      <span class="review-card-icon ${isConfirmation ? 'confirmation' : 'report'}" aria-hidden="true">
-        ${isConfirmation
-          ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="M8 12h8m-3-3 3 3-3 3"/></svg>'
-          : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="6" width="16" height="12" rx="2"/><path d="M4 10h16m-12 4h4"/></svg>'}
-      </span>
-      <div class="review-card-content">
-        <h3 class="review-card-title">${typeLabel}</h3>
-        <p class="review-card-message">${esc(message)}</p>
-        <div class="review-ref-row">
-          <span class="review-created"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5"/><path d="M5 2v3m6-3v3M3 6.5h10"/></svg>${esc(dateText)}</span>
-          <span class="review-meta-divider" aria-hidden="true"></span>
-          <span class="review-reference-label">Ref:</span>
-          <span class="review-ref" title="${esc(reference)}">${esc(reference)}</span>
-        </div>
-      </div>
-      <div class="review-card-actions">
-        <span class="review-status ${statusClass}">${esc(status)}</span>
-        <button type="button" class="review-details-btn" data-detail-toggle="${esc(detailId)}" aria-expanded="false" aria-controls="${esc(detailId)}">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/></svg>
-          View details
-        </button>
-      </div>
-    </div>
-    ${awaiting ? '<div class="review-inline-notice pending"><span class="notice-symbol" aria-hidden="true">i</span><span>Your response is required to proceed with this request.</span></div>' : ''}
-    ${answered ? '<div class="review-inline-notice completed"><span class="notice-symbol" aria-hidden="true">✓</span><span>Your confirmation has been recorded.</span></div>' : ''}
-    <div class="review-card-details" id="${esc(detailId)}" hidden>
-      <div class="review-details-copy"><strong>${isConfirmation ? 'Confirmation request' : 'Report details'}</strong><p>${esc(message)}</p>
-        ${item.resolutionMessage ? `<div class="review-resolution"><strong>Team response</strong>${esc(item.resolutionMessage)}</div>` : ''}
-        ${item.customerResponse ? `<div class="review-customer-response"><strong>Your response</strong>${esc(String(item.customerResponse).replaceAll('_', ' ').toLowerCase())}</div>` : ''}
-      </div>
-      ${awaiting ? '<div class="review-response-note">Do you recognize this transfer?<div class="review-response-actions"><button type="button" class="btn btn-outline" data-id="' + esc(item.id) + '" data-answer="CONFIRMED">I made this transfer</button><button type="button" class="btn btn-danger" data-id="' + esc(item.id) + '" data-answer="DISPUTED">I don’t recognize it</button></div></div>' : ''}
-      <p class="review-feedback" data-feedback="${esc(item.id)}" role="status" aria-live="polite"></p>
-    </div>
-  </article>`;
+  const article = document.createElement('article');
+  article.className = `review-card ${isConfirmation ? 'review-card-confirmation' : 'review-card-report'} ${awaiting ? 'is-pending' : ''}`.trim();
+
+  const main = document.createElement('div');
+  main.className = 'review-card-main';
+
+  const cardIcon = document.createElement('span');
+  cardIcon.className = `review-card-icon ${isConfirmation ? 'confirmation' : 'report'}`;
+  cardIcon.setAttribute('aria-hidden', 'true');
+  cardIcon.appendChild(createSvg(
+    '0 0 24 24',
+    isConfirmation
+      ? [['path', { d: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z' }], ['path', { d: 'M8 12h8m-3-3 3 3-3 3' }]]
+      : [['rect', { x: '4', y: '6', width: '16', height: '12', rx: '2' }], ['path', { d: 'M4 10h16m-12 4h4' }]]
+  ));
+
+  const content = document.createElement('div');
+  content.className = 'review-card-content';
+
+  const title = document.createElement('h3');
+  title.className = 'review-card-title';
+  title.textContent = typeLabel;
+
+  const msgEl = document.createElement('p');
+  msgEl.className = 'review-card-message';
+  msgEl.textContent = message;
+
+  const refRow = document.createElement('div');
+  refRow.className = 'review-ref-row';
+
+  const createdSpan = document.createElement('span');
+  createdSpan.className = 'review-created';
+  createdSpan.append(
+    createSvg(
+      '0 0 16 16',
+      [['rect', { x: '2.5', y: '3.5', width: '11', height: '10', rx: '1.5' }], ['path', { d: 'M5 2v3m6-3v3M3 6.5h10' }]],
+      '1.5',
+      { 'aria-hidden': 'true' }
+    ),
+    document.createTextNode(dateText)
+  );
+
+  const divider = document.createElement('span');
+  divider.className = 'review-meta-divider';
+  divider.setAttribute('aria-hidden', 'true');
+
+  const refLabel = document.createElement('span');
+  refLabel.className = 'review-reference-label';
+  refLabel.textContent = 'Ref:';
+
+  const refValue = document.createElement('span');
+  refValue.className = 'review-ref';
+  refValue.title = reference;
+  refValue.textContent = reference;
+
+  refRow.append(createdSpan, divider, refLabel, refValue);
+  content.append(title, msgEl, refRow);
+
+  const actions = document.createElement('div');
+  actions.className = 'review-card-actions';
+
+  const statusSpan = document.createElement('span');
+  statusSpan.className = `review-status ${statusClass}`.trim();
+  statusSpan.textContent = status;
+
+  const detailsBtn = document.createElement('button');
+  detailsBtn.type = 'button';
+  detailsBtn.className = 'review-details-btn';
+  detailsBtn.dataset.detailToggle = detailId;
+  detailsBtn.setAttribute('aria-expanded', 'false');
+  detailsBtn.setAttribute('aria-controls', detailId);
+  detailsBtn.append(
+    createSvg(
+      '0 0 24 24',
+      [['path', { d: 'M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z' }], ['circle', { cx: '12', cy: '12', r: '2.5' }]],
+      '1.8',
+      { 'aria-hidden': 'true' }
+    ),
+    document.createTextNode(' View details')
+  );
+
+  actions.append(statusSpan, detailsBtn);
+  main.append(cardIcon, content, actions);
+  article.appendChild(main);
+
+  if (awaiting || answered) {
+    const notice = document.createElement('div');
+    notice.className = `review-inline-notice ${awaiting ? 'pending' : 'completed'}`;
+    const symbol = document.createElement('span');
+    symbol.className = 'notice-symbol';
+    symbol.setAttribute('aria-hidden', 'true');
+    symbol.textContent = awaiting ? 'i' : '✓';
+    const text = document.createElement('span');
+    text.textContent = awaiting ? 'Your response is required to proceed with this request.' : 'Your confirmation has been recorded.';
+    notice.append(symbol, text);
+    article.appendChild(notice);
+  }
+
+  const details = document.createElement('div');
+  details.className = 'review-card-details';
+  details.id = detailId;
+  details.hidden = true;
+
+  const detailsCopy = document.createElement('div');
+  detailsCopy.className = 'review-details-copy';
+  const detailsHeading = document.createElement('strong');
+  detailsHeading.textContent = isConfirmation ? 'Confirmation request' : 'Report details';
+  const detailsMsg = document.createElement('p');
+  detailsMsg.textContent = message;
+  detailsCopy.append(detailsHeading, detailsMsg);
+
+  if (item.resolutionMessage) {
+    const resDiv = document.createElement('div');
+    resDiv.className = 'review-resolution';
+    const resTitle = document.createElement('strong');
+    resTitle.textContent = 'Team response';
+    resDiv.append(resTitle, document.createTextNode(item.resolutionMessage));
+    detailsCopy.appendChild(resDiv);
+  }
+
+  if (item.customerResponse) {
+    const respDiv = document.createElement('div');
+    respDiv.className = 'review-customer-response';
+    const respTitle = document.createElement('strong');
+    respTitle.textContent = 'Your response';
+    respDiv.append(respTitle, document.createTextNode(String(item.customerResponse).replaceAll('_', ' ').toLowerCase()));
+    detailsCopy.appendChild(respDiv);
+  }
+
+  details.appendChild(detailsCopy);
+
+  if (awaiting) {
+    const note = document.createElement('div');
+    note.className = 'review-response-note';
+    note.appendChild(document.createTextNode('Do you recognize this transfer?'));
+
+    const responseActions = document.createElement('div');
+    responseActions.className = 'review-response-actions';
+
+    const makeAnswerBtn = (answer, btnClass, label) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `btn ${btnClass}`;
+      btn.dataset.id = String(item.id ?? '');
+      btn.dataset.answer = answer;
+      btn.textContent = label;
+      return btn;
+    };
+
+    responseActions.append(
+      makeAnswerBtn('CONFIRMED', 'btn-outline', 'I made this transfer'),
+      makeAnswerBtn('DISPUTED', 'btn-danger', 'I don’t recognize it')
+    );
+    note.appendChild(responseActions);
+    details.appendChild(note);
+  }
+
+  const feedback = document.createElement('p');
+  feedback.className = 'review-feedback';
+  feedback.dataset.feedback = String(item.id ?? '');
+  feedback.setAttribute('role', 'status');
+  feedback.setAttribute('aria-live', 'polite');
+  details.appendChild(feedback);
+
+  article.appendChild(details);
+  return article;
+}
+
+function buildErrorCard(text) {
+  const card = document.createElement('div');
+  card.className = 'pg-card';
+  const p = document.createElement('p');
+  p.textContent = text;
+  card.appendChild(p);
+  return card;
 }
 
 async function loadRequests() {
@@ -152,8 +318,8 @@ async function loadRequests() {
     const items = unwrapList(await apiClient.get('/api/v1/risk/customer-interactions/mine'));
     const reports = items.filter((item) => item.interactionType !== 'CONFIRMATION');
     const confirmations = items.filter((item) => item.interactionType === 'CONFIRMATION');
-    elements.reportsHost.innerHTML = reports.map(renderItem).join('');
-    elements.confirmationsHost.innerHTML = confirmations.map(renderItem).join('');
+    elements.reportsHost.replaceChildren(...reports.map(buildItemCard));
+    elements.confirmationsHost.replaceChildren(...confirmations.map(buildItemCard));
     setupViewAll(elements.reportsHost, document.getElementById('viewAllReports'));
     setupViewAll(elements.confirmationsHost, document.getElementById('viewAllConfirmations'));
     elements.reportsCount.querySelector('[data-count-label]').textContent = `${reports.length} ${reports.length === 1 ? 'report' : 'reports'}`;
@@ -172,11 +338,11 @@ async function loadRequests() {
     }));
     bindResponseButtons();
   } catch (error) {
-    const message = `<div class="pg-card"><p>${esc(error.message || 'Could not load your requests. Please try again later.')}</p></div>`;
+    const errorMsg = error.message || 'Could not load your requests. Please try again later.';
     elements.reportsCount.querySelector('[data-count-label]').textContent = 'Unavailable';
     elements.confirmationsCount.querySelector('[data-count-label]').textContent = 'Unavailable';
-    elements.reportsHost.innerHTML = message;
-    elements.confirmationsHost.innerHTML = message;
+    elements.reportsHost.replaceChildren(buildErrorCard(errorMsg));
+    elements.confirmationsHost.replaceChildren(buildErrorCard(errorMsg));
   }
 }
 
@@ -216,19 +382,18 @@ function setupViewAll(host, button) {
 }
 
 async function loadTransactions() {
-  elements.transaction.innerHTML = '<option value="">Loading your transactions…</option>';
+  setTransactionPlaceholder('Loading your transactions…');
   try {
     availableTransactions = (await fetchTransactions()).filter((tx) => tx.id);
-    transactionsLoaded = true;
     if (!availableTransactions.length) {
-      elements.transaction.innerHTML = '<option value="">No transactions available</option>';
+      setTransactionPlaceholder('No transactions available');
       elements.feedback.textContent = 'We couldn’t find any transactions to attach to a report.';
       elements.transactionHint.textContent = 'No transactions were found. You can still paste a transaction ID below.';
     } else {
       renderTransactionOptions();
     }
   } catch (error) {
-    elements.transaction.innerHTML = '<option value="">Could not load transactions</option>';
+    setTransactionPlaceholder('Could not load transactions');
     elements.feedback.textContent = error.message || 'Could not load your transactions. Close this form and try again.';
   }
 }
@@ -240,11 +405,10 @@ async function openReportForm() {
   elements.feedback.textContent = '';
   elements.feedback.classList.remove('success');
   elements.form.reset();
-  elements.transaction.innerHTML = '<option value="">Choose a transaction</option>';
+  setTransactionPlaceholder('Choose a transaction');
   elements.transactionSearch.value = '';
   elements.transactionStatus.value = 'all';
   elements.manualTransactionId.value = '';
-  transactionsLoaded = false;
   document.getElementById('reportTransaction').focus();
   await loadTransactions();
 }
@@ -256,7 +420,7 @@ function closeReportForm() {
 }
 
 if (VigiliaAuth.requireAuth(['CUSTOMER'])) {
-  loadRequests();
+  void loadRequests();
 
   document.getElementById('openReportBtn').addEventListener('click', openReportForm);
   document.getElementById('emptyReportBtn').addEventListener('click', openReportForm);

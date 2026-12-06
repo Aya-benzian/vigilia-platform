@@ -11,9 +11,22 @@ if (VigiliaAuth.requireAuth(['ANALYST', 'ADMIN'])) {
   const statusFilter = document.getElementById('report-status-filter');
   let reports = [];
 
-  const escape = value => String(value ?? '').replace(/[&<>"']/g, character => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-  })[character]);
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const createSvg = (paths, strokeWidth = '1.8', extraAttrs = {}) => {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', strokeWidth);
+    Object.entries(extraAttrs).forEach(([k, v]) => svg.setAttribute(k, v));
+    paths.forEach(([tag, attrs]) => {
+      const el = document.createElementNS(SVG_NS, tag);
+      Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v));
+      svg.appendChild(el);
+    });
+    return svg;
+  };
+
   const isResolved = report => String(report.status || '').toUpperCase() === 'RESOLVED';
   const formatDate = value => {
     if (!value) return 'Date unavailable';
@@ -22,53 +35,158 @@ if (VigiliaAuth.requireAuth(['ANALYST', 'ADMIN'])) {
     return date.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true });
   };
 
-  const emptyState = message => `
-    <div class="cr-state-card is-empty">
-      <span class="cr-empty-icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 10h8M8 14h5"/><path d="M5 3h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-8l-5 3v-3H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/></svg>
-      </span>
-      <span class="cr-empty-title">No reports in this view</span>
-      <span>${escape(message)}</span>
-    </div>`;
+  const buildEmptyState = message => {
+    const card = document.createElement('div');
+    card.className = 'cr-state-card is-empty';
 
-  const reportCard = item => {
+    const icon = document.createElement('span');
+    icon.className = 'cr-empty-icon';
+    icon.setAttribute('aria-hidden', 'true');
+    icon.appendChild(createSvg([
+      ['path', { d: 'M8 10h8M8 14h5' }],
+      ['path', { d: 'M5 3h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-8l-5 3v-3H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z' }],
+    ]));
+
+    const title = document.createElement('span');
+    title.className = 'cr-empty-title';
+    title.textContent = 'No reports in this view';
+
+    const copy = document.createElement('span');
+    copy.textContent = message;
+
+    card.append(icon, title, copy);
+    return card;
+  };
+
+  const buildReportCard = item => {
     const resolved = isResolved(item);
     const status = resolved ? 'Resolved' : String(item.status || 'OPEN').replaceAll('_', ' ').toLowerCase().replace(/^./, letter => letter.toUpperCase());
-    const resolution = item.resolutionMessage
-      ? `<p class="cr-resolution-note"><strong>Resolution:</strong>${escape(item.resolutionMessage)}</p>`
-      : '';
-    const action = resolved
-      ? resolution
-      : `<form class="cr-response-form" data-report-form>
-          <label class="sr-only" for="response-${escape(item.id)}">Response to customer</label>
-          <div class="cr-input-wrap">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
-            <input class="cr-response-input" id="response-${escape(item.id)}" name="response" aria-label="Response to customer" placeholder="Write a response to the customer" autocomplete="off" required minlength="5" />
-          </div>
-          <button class="cr-resolve-button" type="submit">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m22 2-7 20-4-9-9-4 20-7Z"/><path d="M22 2 11 13"/></svg>
-            Resolve report
-          </button>
-        </form>`;
 
-    return `
-      <article class="cr-report-card" data-customer-id="${escape(item.customerId)}">
-        <div class="cr-report-entry">
-          <span class="cr-report-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-5l-3 3-3-3H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/><path d="M7 10h10M7 14h6"/></svg></span>
-          <div class="cr-report-copy">
-            <strong class="cr-report-kind">Transaction report</strong>
-            <p class="cr-report-message">${escape(item.customerMessage || 'No message provided.')}</p>
-            <div class="cr-report-meta">
-              <span class="cr-meta-date"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M8 14h.01M12 14h.01M16 14h.01"/></svg>${escape(formatDate(item.createdAt))}</span>
-              <span class="cr-meta-reference">Transaction reference: <strong>${escape(item.transactionId)}</strong></span>
-            </div>
-          </div>
-          <span class="cr-open-badge${resolved ? ' is-resolved' : ''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${resolved ? '<path d="m5 12 4 4L19 6"/>' : '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'}</svg>${escape(status)}</span>
-        </div>
-        ${action}
-        <p class="cr-report-error" role="alert" hidden></p>
-        <span class="sr-only" data-report-id="${escape(item.id)}"></span>
-      </article>`;
+    const article = document.createElement('article');
+    article.className = 'cr-report-card';
+    article.dataset.customerId = String(item.customerId ?? '');
+
+    const entry = document.createElement('div');
+    entry.className = 'cr-report-entry';
+
+    const icon = document.createElement('span');
+    icon.className = 'cr-report-icon';
+    icon.setAttribute('aria-hidden', 'true');
+    icon.appendChild(createSvg([
+      ['path', { d: 'M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-5l-3 3-3-3H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z' }],
+      ['path', { d: 'M7 10h10M7 14h6' }],
+    ]));
+
+    const copy = document.createElement('div');
+    copy.className = 'cr-report-copy';
+
+    const kind = document.createElement('strong');
+    kind.className = 'cr-report-kind';
+    kind.textContent = 'Transaction report';
+
+    const messageEl = document.createElement('p');
+    messageEl.className = 'cr-report-message';
+    messageEl.textContent = item.customerMessage || 'No message provided.';
+
+    const meta = document.createElement('div');
+    meta.className = 'cr-report-meta';
+
+    const dateSpan = document.createElement('span');
+    dateSpan.className = 'cr-meta-date';
+    dateSpan.append(
+      createSvg([
+        ['rect', { x: '3', y: '5', width: '18', height: '16', rx: '2' }],
+        ['path', { d: 'M16 3v4M8 3v4M3 10h18M8 14h.01M12 14h.01M16 14h.01' }],
+      ]),
+      document.createTextNode(formatDate(item.createdAt))
+    );
+
+    const refSpan = document.createElement('span');
+    refSpan.className = 'cr-meta-reference';
+    const refStrong = document.createElement('strong');
+    refStrong.textContent = String(item.transactionId ?? '');
+    refSpan.append(document.createTextNode('Transaction reference: '), refStrong);
+
+    meta.append(dateSpan, refSpan);
+    copy.append(kind, messageEl, meta);
+
+    const badge = document.createElement('span');
+    badge.className = `cr-open-badge${resolved ? ' is-resolved' : ''}`;
+    badge.append(
+      createSvg(
+        resolved
+          ? [['path', { d: 'm5 12 4 4L19 6' }]]
+          : [['circle', { cx: '12', cy: '12', r: '9' }], ['path', { d: 'M12 7v5l3 2' }]],
+        '2'
+      ),
+      document.createTextNode(status)
+    );
+
+    entry.append(icon, copy, badge);
+    article.appendChild(entry);
+
+    if (resolved) {
+      if (item.resolutionMessage) {
+        const resNote = document.createElement('p');
+        resNote.className = 'cr-resolution-note';
+        const resLabel = document.createElement('strong');
+        resLabel.textContent = 'Resolution:';
+        resNote.append(resLabel, document.createTextNode(item.resolutionMessage));
+        article.appendChild(resNote);
+      }
+    } else {
+      const form = document.createElement('form');
+      form.className = 'cr-response-form';
+      form.dataset.reportForm = '';
+
+      const inputId = `response-${String(item.id ?? '')}`;
+      const label = document.createElement('label');
+      label.className = 'sr-only';
+      label.setAttribute('for', inputId);
+      label.textContent = 'Response to customer';
+
+      const inputWrap = document.createElement('div');
+      inputWrap.className = 'cr-input-wrap';
+      inputWrap.appendChild(createSvg(
+        [['circle', { cx: '11', cy: '11', r: '7' }], ['path', { d: 'm20 20-4-4' }]],
+        '1.8',
+        { 'aria-hidden': 'true' }
+      ));
+
+      const input = document.createElement('input');
+      input.className = 'cr-response-input';
+      input.id = inputId;
+      input.name = 'response';
+      input.setAttribute('aria-label', 'Response to customer');
+      input.placeholder = 'Write a response to the customer';
+      input.autocomplete = 'off';
+      input.required = true;
+      input.minLength = 5;
+      inputWrap.appendChild(input);
+
+      const submitBtn = document.createElement('button');
+      submitBtn.className = 'cr-resolve-button';
+      submitBtn.type = 'submit';
+      submitBtn.append(
+        createSvg([['path', { d: 'm22 2-7 20-4-9-9-4 20-7Z' }], ['path', { d: 'M22 2 11 13' }]]),
+        document.createTextNode(' Resolve report')
+      );
+
+      form.append(label, inputWrap, submitBtn);
+      article.appendChild(form);
+    }
+
+    const errorEl = document.createElement('p');
+    errorEl.className = 'cr-report-error';
+    errorEl.setAttribute('role', 'alert');
+    errorEl.hidden = true;
+
+    const idHolder = document.createElement('span');
+    idHolder.className = 'sr-only';
+    idHolder.dataset.reportId = String(item.id ?? '');
+
+    article.append(errorEl, idHolder);
+    return article;
   };
 
   const updateMetrics = () => {
@@ -82,7 +200,11 @@ if (VigiliaAuth.requireAuth(['ANALYST', 'ADMIN'])) {
     const filter = statusFilter.value;
     const visibleReports = reports.filter(report => filter === 'all' || (filter === 'resolved' ? isResolved(report) : !isResolved(report)));
     const message = filter === 'resolved' ? 'There are no resolved reports yet.' : filter === 'open' ? 'There are no open reports right now.' : 'There are no customer reports right now.';
-    root.innerHTML = visibleReports.length ? visibleReports.map(reportCard).join('') : emptyState(message);
+    if (visibleReports.length) {
+      root.replaceChildren(...visibleReports.map(buildReportCard));
+    } else {
+      root.replaceChildren(buildEmptyState(message));
+    }
   };
 
   statusFilter.addEventListener('change', renderReports);
@@ -135,6 +257,9 @@ if (VigiliaAuth.requireAuth(['ANALYST', 'ADMIN'])) {
     count.textContent = '—';
     customerCount.textContent = '—';
     newestReport.textContent = 'Unavailable';
-    root.innerHTML = `<div class="cr-state-card is-error">${escape(error.message || 'Unable to load customer reports. Please try again.')}</div>`;
+    const errorCard = document.createElement('div');
+    errorCard.className = 'cr-state-card is-error';
+    errorCard.textContent = error.message || 'Unable to load customer reports. Please try again.';
+    root.replaceChildren(errorCard);
   }
 }

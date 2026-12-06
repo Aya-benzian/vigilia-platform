@@ -372,8 +372,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     setEl('countReportedRejections', String(reportedRejections.length));
   }
 
+  function setReportedState(text, isError = false) {
+    if (!reportedRejectionsList) return;
+    const state = document.createElement('div');
+    state.className = isError ? 'rq-reported-state is-error' : 'rq-reported-state';
+    state.textContent = text;
+    reportedRejectionsList.replaceChildren(state);
+  }
+
   async function loadReportedRejections() {
-    if (reportedRejectionsList) reportedRejectionsList.innerHTML = '<div class="rq-reported-state">Loading open customer reports…</div>';
+    setReportedState('Loading open customer reports…');
     try {
       const response = await apiClient.get('/api/v1/risk/customer-interactions/reports/open');
       const body = response?.data || response;
@@ -396,35 +404,78 @@ document.addEventListener('DOMContentLoaded', async () => {
     } catch (error) {
       reportedRejections = [];
       updateKpisAndTabCounts();
-      if (reportedRejectionsList) {
-        reportedRejectionsList.innerHTML = `<div class="rq-reported-state is-error">${escapeHtml(error.message || 'Unable to load reported rejections.')}</div>`;
-      }
+      setReportedState(error.message || 'Unable to load reported rejections.', true);
     }
   }
 
   function renderReportedRejections() {
     if (!reportedRejectionsList) return;
     if (!reportedRejections.length) {
-      reportedRejectionsList.innerHTML = '<div class="rq-reported-state">No open customer reports are linked to rejected transactions.</div>';
+      setReportedState('No open customer reports are linked to rejected transactions.');
       return;
     }
-    reportedRejectionsList.innerHTML = reportedRejections.map((item) => {
+    reportedRejectionsList.replaceChildren(...reportedRejections.map((item) => {
       const tx = item.transaction || {};
       const amount = formatAmount(tx.amount, tx.currency);
       const date = formatDate(item.createdAt);
-      return `<article class="rq-reported-item" data-report-id="${escapeHtml(item.id)}">
-        <div class="rq-reported-main">
-          <span class="rq-reported-icon" aria-hidden="true">!</span>
-          <div class="rq-reported-copy">
-            <div class="rq-reported-title-row"><strong>Rejected transaction</strong><span class="rq-reported-status">Customer report open</span></div>
-            <p>${escapeHtml(item.customerMessage || 'No message provided.')}</p>
-            <div class="rq-reported-meta"><span>Transaction ID: <code>${escapeHtml(item.transactionId)}</code></span><span>${escapeHtml(amount)}</span><span>Reported ${escapeHtml(date.main)} ${escapeHtml(date.sub)}</span></div>
-          </div>
-          <button type="button" class="rq-reopen-button" data-reopen-report="${escapeHtml(item.id)}">Reopen for review</button>
-        </div>
-        <p class="rq-reported-error" role="alert" hidden></p>
-      </article>`;
-    }).join('');
+
+      const article = document.createElement('article');
+      article.className = 'rq-reported-item';
+      article.dataset.reportId = String(item.id ?? '');
+
+      const main = document.createElement('div');
+      main.className = 'rq-reported-main';
+
+      const icon = document.createElement('span');
+      icon.className = 'rq-reported-icon';
+      icon.setAttribute('aria-hidden', 'true');
+      icon.textContent = '!';
+
+      const copy = document.createElement('div');
+      copy.className = 'rq-reported-copy';
+
+      const titleRow = document.createElement('div');
+      titleRow.className = 'rq-reported-title-row';
+      const title = document.createElement('strong');
+      title.textContent = 'Rejected transaction';
+      const status = document.createElement('span');
+      status.className = 'rq-reported-status';
+      status.textContent = 'Customer report open';
+      titleRow.append(title, status);
+
+      const message = document.createElement('p');
+      message.textContent = item.customerMessage || 'No message provided.';
+
+      const meta = document.createElement('div');
+      meta.className = 'rq-reported-meta';
+      const txSpan = document.createElement('span');
+      const txCode = document.createElement('code');
+      txCode.textContent = String(item.transactionId ?? '');
+      txSpan.append(document.createTextNode('Transaction ID: '), txCode);
+      const amountSpan = document.createElement('span');
+      amountSpan.textContent = amount;
+      const dateSpan = document.createElement('span');
+      dateSpan.textContent = `Reported ${date.main} ${date.sub}`;
+      meta.append(txSpan, amountSpan, dateSpan);
+
+      copy.append(titleRow, message, meta);
+
+      const reopenBtn = document.createElement('button');
+      reopenBtn.type = 'button';
+      reopenBtn.className = 'rq-reopen-button';
+      reopenBtn.dataset.reopenReport = String(item.id ?? '');
+      reopenBtn.textContent = 'Reopen for review';
+
+      main.append(icon, copy, reopenBtn);
+
+      const errorEl = document.createElement('p');
+      errorEl.className = 'rq-reported-error';
+      errorEl.setAttribute('role', 'alert');
+      errorEl.hidden = true;
+
+      article.append(main, errorEl);
+      return article;
+    }));
   }
 
   function setActiveView(nextTab) {
