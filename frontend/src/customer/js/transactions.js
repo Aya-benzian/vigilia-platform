@@ -77,7 +77,14 @@ function normalizeStatus(tx) {
 function isCreditTx(tx) {
   const typeKey = normalizeType(tx);
   const rawType = (tx.type || '').toUpperCase();
-  return typeKey === 'deposit' || (Number(tx.amount || 0) < 0 && rawType === 'REFUND');
+  return typeKey === 'deposit' || isIncomingTransfer(tx) || (Number(tx.amount || 0) < 0 && rawType === 'REFUND');
+}
+
+function isIncomingTransfer(tx) {
+  const customerId = user?.userId || user?.id;
+  return normalizeType(tx) === 'transfer'
+    && Boolean(customerId && tx.recipientCustomerId)
+    && String(tx.recipientCustomerId) === String(customerId);
 }
 
 function getTitle(tx) {
@@ -86,6 +93,10 @@ function getTitle(tx) {
     return tx.merchantName || tx.senderName || 'Wallet Deposit';
   }
   if (typeKey === 'transfer') {
+    if (isIncomingTransfer(tx)) {
+      const sender = state.beneficiariesById.get(tx.customerId);
+      return tx.senderName || sender?.nickname || sender?.recipientName || 'Transfer received';
+    }
     if (tx.recipientCustomerId && state.beneficiariesById.has(tx.recipientCustomerId)) {
       const b = state.beneficiariesById.get(tx.recipientCustomerId);
       return b.nickname || b.recipientName || tx.recipientName || 'Transfer';
@@ -604,6 +615,9 @@ function render() {
     const category = getCategoryLabel(tx);
     const method = getMethodLabel(tx);
     const isExpanded = state.expandedTxKey === fullRef;
+    const rowContext = typeKey === 'transfer' && tx.memo
+      ? `${category} · ${tx.memo} · ${shortRef}`
+      : `${category} · ${shortRef}`;
 
     const rawTs = tx.timestamp || tx.createdAt;
     const dt = rawTs ? new Date(rawTs) : null;
@@ -618,10 +632,14 @@ function render() {
       ? 'Manual Review Pending'
       : (statusKey === 'declined' ? 'Blocked by Risk Engine' : 'Verified · Low Risk');
 
-    const actionHref = typeKey === 'deposit'
+    const actionHref = isIncomingTransfer(tx)
+      ? 'wallet.html'
+      : typeKey === 'deposit'
       ? 'wallet.html'
       : (typeKey === 'transfer' ? 'send-money.html' : 'merchant-pay.html');
-    const actionLabel = typeKey === 'deposit'
+    const actionLabel = isIncomingTransfer(tx)
+      ? 'View Wallet'
+      : typeKey === 'deposit'
       ? 'Go to Wallet'
       : (typeKey === 'transfer' ? 'Repeat Transfer' : 'Pay Again');
     const noteText = tx.memo || tx.description || tx.productName || 'Processed via Vigilia Real-Time Ledger';
@@ -634,7 +652,7 @@ function render() {
             ${getIconHtml(tx)}
             <div class="tx-info">
               <span class="tx-name">${escapeHtml(title)}</span>
-              <span class="tx-meta-sub">${escapeHtml(category)} · ${escapeHtml(shortRef)}</span>
+              <span class="tx-meta-sub">${escapeHtml(rowContext)}</span>
             </div>
           </div>
         </td>
@@ -692,6 +710,7 @@ function render() {
               <div class="tx-detail-actions">
                 <button type="button" class="btn btn-outline tx-copy-ref-btn" data-ref="${escapeHtml(fullRef)}">Copy Reference</button>
                 <button type="button" class="btn btn-outline tx-receipt-btn" data-ref="${escapeHtml(fullRef)}">Download Receipt</button>
+                <button type="button" class="btn btn-outline tx-report-btn" data-tx-id="${escapeHtml(tx.id || '')}">Report a problem</button>
                 <a href="${actionHref}" class="btn btn-primary tx-cta-btn">${actionLabel}</a>
               </div>
             </div>
@@ -723,6 +742,21 @@ function render() {
       }
     });
   });
+
+  tbody.querySelectorAll('.tx-report-btn').forEach(btn => btn.addEventListener('click', async (event) => {
+    event.stopPropagation();
+    const transactionId = btn.dataset.txId;
+    const message = window.prompt('Tell us what is wrong with this transaction:');
+    if (!message || message.trim().length < 5) return;
+    btn.disabled = true;
+    try {
+      await apiClient.post('/api/v1/risk/customer-interactions/reports', { transactionId, message: message.trim() });
+      showToast('Report submitted. You can follow its status in Review requests & reports.');
+    } catch (error) {
+      showToast(error.message || 'Could not submit your report.');
+      btn.disabled = false;
+    }
+  }));
 
   tbody.querySelectorAll('.tx-receipt-btn').forEach(btn => {
     btn.addEventListener('click', (e) => {

@@ -25,6 +25,15 @@ let rawTransactions = [];
 let customerBeneficiaries = [];
 let selectedBeneficiary = null;
 let activeTimeRangeDays = 30;
+let ledgerRefreshInFlight = null;
+
+function isIncomingTransfer(tx) {
+  const currentUser = VigiliaAuth.getUser() || {};
+  const customerId = currentUser.userId || currentUser.id || currentCustomer?.id || currentCustomer?.userId;
+  return String(tx?.type || '').toUpperCase() === 'TRANSFER'
+    && Boolean(customerId && tx?.recipientCustomerId)
+    && String(tx.recipientCustomerId) === String(customerId);
+}
 
 // ── Linked Cards State (PayPal Sandbox style) ──────────────────────────────
 function getLinkedCardsStorageKey() {
@@ -233,7 +242,7 @@ function updateAccountDisplay(accNum) {
 }
 
 // ── 2. REAL Customer Wallet API ─────────────────────────────────────────────
-async function loadCustomerWallet() {
+async function loadCustomerWallet(preserveOnError = false) {
   try {
     const res = await apiClient.get('/api/v1/transactions/wallet');
     const wallet = res?.data || res;
@@ -255,6 +264,7 @@ async function loadCustomerWallet() {
     }
   } catch (err) {
     console.error('[CustomerOverview] Real wallet fetch error:', err.message);
+    if (preserveOnError) return currentWallet;
   }
 
   // Realistic $0.00 initial state for new accounts (no fake hardcoded balances)
@@ -335,10 +345,10 @@ function renderWalletBalances() {
 }
 
 // ── 3. REAL Transactions API & Outflow Analytics ─────────────────────────────
-async function loadRecentTransactions() {
+async function loadRecentTransactions(showLoading = true, preserveOnError = false) {
   const container = document.getElementById('cstRecentTxList');
   const countTag = document.getElementById('cstTxCountTag');
-  if (container) {
+  if (container && showLoading) {
     container.innerHTML = `<div style="padding: 24px; text-align: center; color: #94a3b8; font-size: 13px;">Loading real-time transactions from ledger...</div>`;
   }
 
@@ -356,9 +366,22 @@ async function loadRecentTransactions() {
     }
   } catch (err) {
     console.error('[CustomerOverview] Real transactions fetch error:', err.message);
+    if (preserveOnError) return rawTransactions;
   }
 
   renderTransactionsTable([]);
+}
+
+async function refreshCustomerLedger() {
+  if (document.visibilityState === 'hidden' || ledgerRefreshInFlight) return ledgerRefreshInFlight;
+
+  ledgerRefreshInFlight = Promise.all([
+    loadCustomerWallet(true),
+    loadRecentTransactions(false, true)
+  ]).finally(() => {
+    ledgerRefreshInFlight = null;
+  });
+  return ledgerRefreshInFlight;
 }
 
 function renderTransactionsTable(transactions) {
@@ -380,7 +403,8 @@ function renderTransactionsTable(transactions) {
     const type = (tx.type || 'PAYMENT').toUpperCase();
     const rawCat = (tx.category || '').toUpperCase();
     const isDeposit = type === 'DEPOSIT' || rawCat === 'DEPOSIT' || (tx.merchantName || '').toLowerCase().includes('deposit');
-    const isCredit = isDeposit || (Number(tx.amount || 0) < 0 && type === 'REFUND');
+    const isIncoming = isIncomingTransfer(tx);
+    const isCredit = isDeposit || isIncoming || (Number(tx.amount || 0) < 0 && type === 'REFUND');
     const amountVal = Math.abs(Number(tx.amount || 0));
     const sym = getCurrencySymbol(tx.currency || 'EUR');
     const sign = isCredit ? '+' : '-';
@@ -410,13 +434,15 @@ function renderTransactionsTable(transactions) {
       subText = `${dateStr} · Deposit`;
       brandKey = 'deposit';
     } else if (type === 'TRANSFER' || rawCat === 'TRANSFER') {
-      // Find beneficiary from loaded list or known dictionary
+      // Incoming transfers name the sender when they are in the customer's
+      // beneficiary list; outgoing transfers name their recipient.
       let recName = '';
-      if (tx.recipientCustomerId) {
-        const ben = (customerBeneficiaries || []).find(b => (b.recipientCustomerId === tx.recipientCustomerId || b.customerId === tx.recipientCustomerId));
-        recName = ben ? (ben.nickname || ben.recipientName) : knownBeneficiaries[tx.recipientCustomerId];
+      const otherCustomerId = isIncoming ? tx.customerId : tx.recipientCustomerId;
+      if (otherCustomerId) {
+        const ben = (customerBeneficiaries || []).find(b => (b.recipientCustomerId === otherCustomerId || b.customerId === otherCustomerId));
+        recName = ben ? (ben.nickname || ben.recipientName) : knownBeneficiaries[otherCustomerId];
       }
-      title = recName || 'Karim Coloc';
+      title = (isIncoming ? tx.senderName : null) || recName || (isIncoming ? 'Transfer received' : 'Transfer sent');
       subText = `${dateStr} · ${tx.memo || tx.productName || 'Transfer'}`;
       brandKey = 'transfer';
     } else {
@@ -524,7 +550,7 @@ function computeMonthlySpending(transactions) {
     const d = new Date(tx.timestamp || tx.createdAt || 0);
     if (d.getMonth() === currentMonth && d.getFullYear() === currentYear) {
       const type = (tx.type || '').toUpperCase();
-      if (type !== 'DEPOSIT') {
+      if (type !== 'DEPOSIT' && !isIncomingTransfer(tx)) {
         monthlyTotal += Math.abs(Number(tx.amount || 0));
         monthlyDebitCount += 1;
       }
@@ -698,7 +724,8 @@ function computeTransactionAnalytics(transactions, days = 30) {
     windowTx = transactions;
   }
 
-  // 1. Payment vs. Transfer breakdown
+  // Compare customer payments and transfers only. Deposits are wallet funding,
+  // not purchases, so they do not belong in either donut segment.
   let paymentCount = 0;
   let transferCount = 0;
 
@@ -706,7 +733,7 @@ function computeTransactionAnalytics(transactions, days = 30) {
     const type = (tx.type || '').toUpperCase();
     if (type === 'TRANSFER') {
       transferCount++;
-    } else {
+    } else if (type === 'PURCHASE' || type === 'PAYMENT') {
       paymentCount++;
     }
   });
@@ -880,6 +907,7 @@ function computeCategoryAnalytics(transactions, days = 30) {
     const status = (tx.status || '').toUpperCase();
     const type = (tx.type || '').toUpperCase();
     const cat = (tx.category || '').toUpperCase();
+    if (isIncomingTransfer(tx)) return false;
     if (type === 'DEPOSIT' || cat === 'DEPOSIT' || (tx.merchantName || '').toLowerCase().includes('deposit')) return false;
     if (status === 'REJECTED' || status === 'BLOCKED' || status === 'DECLINED') return false;
     return t >= cutoffMs && t <= now.getTime();
@@ -891,6 +919,7 @@ function computeCategoryAnalytics(transactions, days = 30) {
       const type = (tx.type || '').toUpperCase();
       const cat = (tx.category || '').toUpperCase();
       if (type === 'DEPOSIT' || cat === 'DEPOSIT' || (tx.merchantName || '').toLowerCase().includes('deposit')) return false;
+      if (isIncomingTransfer(tx)) return false;
       return status !== 'REJECTED' && status !== 'BLOCKED' && status !== 'DECLINED';
     });
   }
@@ -1412,6 +1441,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       loadCustomerBeneficiaries(),
       loadUserLinkedCards()
     ]);
+    window.setInterval(refreshCustomerLedger, 30000);
+    window.addEventListener('focus', refreshCustomerLedger);
+    document.addEventListener('visibilitychange', refreshCustomerLedger);
   } catch (err) {
     console.warn('[CustomerOverview] Real backend synchronization notices:', err);
   }

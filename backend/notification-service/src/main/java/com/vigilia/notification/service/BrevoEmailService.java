@@ -33,6 +33,8 @@ public class BrevoEmailService {
     private final String senderName;
     private final RestClient brevoRestClient;
     private final RestClient customerRestClient;
+    private final RestClient authRestClient;
+    private final String internalServiceToken;
 
     @Autowired
     public BrevoEmailService(
@@ -42,12 +44,15 @@ public class BrevoEmailService {
             @Value("${brevo.api.key:}") String apiKey,
             @Value("${brevo.sender.email:}") String senderEmail,
             @Value("${brevo.sender.name:Vigilia Security}") String senderName,
-            @Value("${customer.service.url:http://localhost:8082}") String customerServiceUrl) {
+            @Value("${customer.service.url:http://localhost:8082}") String customerServiceUrl,
+            @Value("${auth.service.url:http://localhost:8081}") String authServiceUrl,
+            @Value("${vigilia.internal.service-token:}") String internalServiceToken) {
         this.enabled = enabled;
         this.apiUrl = apiUrl;
         this.apiKey = apiKey != null ? apiKey.trim() : "";
         this.senderEmail = senderEmail != null ? senderEmail.trim() : "";
         this.senderName = senderName != null ? senderName.trim() : "Vigilia Security";
+        this.internalServiceToken = internalServiceToken == null ? "" : internalServiceToken;
 
         RestClient.Builder builder = restClientBuilder != null ? restClientBuilder : RestClient.builder();
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
@@ -58,6 +63,9 @@ public class BrevoEmailService {
         this.customerRestClient = (!customerServiceUrl.isBlank())
                 ? builder.clone().baseUrl(customerServiceUrl.trim()).requestFactory(factory).build()
                 : null;
+        this.authRestClient = (!authServiceUrl.isBlank())
+                ? builder.clone().baseUrl(authServiceUrl.trim()).requestFactory(factory).build()
+                : null;
     }
 
     public void sendNotificationEmailAsync(NotificationEntity notification, Map<String, Object> metadata) {
@@ -65,6 +73,27 @@ public class BrevoEmailService {
             return;
         }
         CompletableFuture.runAsync(() -> sendInternal(notification, metadata));
+    }
+
+    public boolean sendReviewVerificationCode(UUID userId, UUID transactionId, String code) {
+        if (!enabled || apiKey.isBlank() || senderEmail.isBlank()) return false;
+        try {
+            String recipient = resolveRecipientEmail(userId, null);
+            if (recipient == null || recipient.isBlank() || isSyntheticTestDomain(recipient)) return false;
+            String html = "<div style=\"font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:28px;color:#172b4d\">"
+                    + "<h2>Confirm your transfer</h2><p>Enter this one-time code in your signed-in Vigilia app. It expires in 10 minutes.</p>"
+                    + "<div style=\"font-size:30px;font-weight:bold;letter-spacing:8px;padding:18px;background:#f1f5f9;text-align:center\">"
+                    + escapeHtml(code) + "</div><p>Transaction reference: " + escapeHtml(transactionId.toString())
+                    + "</p><p>If you did not request this, do not share the code and contact Vigilia support.</p></div>";
+            brevoRestClient.post().uri(apiUrl).contentType(MediaType.APPLICATION_JSON).header("api-key", apiKey)
+                    .body(Map.of("sender", Map.of("name", senderName, "email", senderEmail),
+                            "to", List.of(Map.of("email", recipient)), "subject", "[Vigilia] Transfer confirmation code", "htmlContent", html))
+                    .retrieve().toBodilessEntity();
+            return true;
+        } catch (Exception ex) {
+            log.warn("Review verification email could not be sent [userId={}, transactionId={}]: {}", userId, transactionId, ex.getMessage());
+            return false;
+        }
     }
 
     private void sendInternal(NotificationEntity notification, Map<String, Object> metadata) {
@@ -106,9 +135,20 @@ public class BrevoEmailService {
         if (metadata != null && metadata.get("email") instanceof String e && !e.isBlank()) {
             return e.trim();
         }
-        if (customerRestClient == null || userId == null) {
+        if (userId == null) {
             return null;
         }
+        if (authRestClient != null && !internalServiceToken.isBlank()) {
+            try {
+                JsonNode res = authRestClient.get().uri("/api/v1/auth/internal/users/{userId}/contact", userId.toString())
+                        .header("X-Internal-Service-Token", internalServiceToken).retrieve().body(JsonNode.class);
+                String email = res == null ? "" : res.path("data").path("email").asText("");
+                if (!email.isBlank()) return email.trim();
+            } catch (Exception ex) {
+                log.debug("Could not resolve account email from auth-service [userId={}]: {}", userId, ex.getMessage());
+            }
+        }
+        if (customerRestClient == null) return null;
         try {
             JsonNode res = customerRestClient.get()
                     .uri("/internal/customers/{userId}", userId.toString())

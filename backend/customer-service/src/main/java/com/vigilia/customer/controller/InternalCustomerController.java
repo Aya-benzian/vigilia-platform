@@ -14,6 +14,11 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/internal")
@@ -21,6 +26,7 @@ import java.util.UUID;
 public class InternalCustomerController {
 
     private final CustomerService customerService;
+    @Value("${vigilia.internal.service-token:}") private String internalServiceToken;
 
     public InternalCustomerController(CustomerService customerService) {
         this.customerService = customerService;
@@ -31,6 +37,18 @@ public class InternalCustomerController {
     public ResponseEntity<ApiResponse<CustomerResponse>> getCustomerByUserId(@PathVariable UUID userId) {
         CustomerResponse response = customerService.getProfileByUserId(userId);
         return ResponseEntity.ok(ApiResponse.of(response));
+    }
+
+    @GetMapping("/customers/account/{accountNumber}/resolve")
+    @Operation(summary = "Resolve a public account number to its wallet owner")
+    public ResponseEntity<ApiResponse<com.vigilia.customer.dto.CustomerAccountResolutionResponse>> resolveAccountNumber(
+            @PathVariable String accountNumber,
+            @RequestHeader(name = "X-Internal-Service-Token", required = false) String suppliedToken) {
+        if (internalServiceToken == null || internalServiceToken.isBlank() || suppliedToken == null
+                || !MessageDigest.isEqual(internalServiceToken.getBytes(StandardCharsets.UTF_8), suppliedToken.getBytes(StandardCharsets.UTF_8))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Internal service authentication failed");
+        }
+        return ResponseEntity.ok(ApiResponse.of(customerService.resolveAccountNumber(accountNumber)));
     }
 
     /**

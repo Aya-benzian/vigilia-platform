@@ -36,7 +36,7 @@ import static org.mockito.Mockito.when;
  * Validates that:
  * 1. The canonical 29 Purchase features produced by PurchaseFeatureCalculator match
  *    the schema and mathematical calculations of ml/training/artifacts/golden_rows_purchase.json.
- * 2. The canonical 20 Transfer features produced by TransferFeatureCalculator match
+ * 2. The canonical 22 Transfer features produced by TransferFeatureCalculator match
  *    the schema and mathematical calculations of ml/training/artifacts/golden_rows_transfer.json.
  * 3. Feature calculations (log1p, ratios, z-scores, velocity, flags) are mathematically consistent
  *    between Java and Python to avoid training-serving skew.

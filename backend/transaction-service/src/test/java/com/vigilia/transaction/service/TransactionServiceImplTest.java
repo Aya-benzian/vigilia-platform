@@ -575,7 +575,6 @@ class TransactionServiceImplTest {
         );
         request.setRecipientIban("FR7600000000000000000000000");
 
-        when(walletService.getWalletEntityByCustomerId(customerId)).thenReturn(customerWallet);
         when(walletRepository.findByAccountNumber("FR7600000000000000000000000")).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> transactionService.createTransaction(request, null, "127.0.0.1"))

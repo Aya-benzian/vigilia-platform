@@ -18,6 +18,7 @@ import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * Manages the RSA 2048-bit cryptographic key pair for RS256 JWT signing and JWKS exposition.
@@ -37,7 +38,7 @@ public class RsaKeyProvider {
             @Value("${JWT_PUBLIC_KEY:}") String publicKeyPem,
             @Value("${jwt.kid:vigilia-key-1}") String kid) {
 
-        this.keyId = (kid != null && !kid.isBlank()) ? kid : DEFAULT_KID;
+        String configuredKid = (kid != null && !kid.isBlank()) ? kid : DEFAULT_KID;
 
         RSAPrivateKey priv = null;
         RSAPublicKey pub = null;
@@ -46,17 +47,20 @@ public class RsaKeyProvider {
             try {
                 priv = parsePrivateKey(privateKeyPem);
                 pub = parsePublicKey(publicKeyPem);
-                log.info("Clés RSA chargées avec succès depuis l'environnement [kid={}]", this.keyId);
+                log.info("Clés RSA chargées avec succès depuis l'environnement [kid={}]", configuredKid);
             } catch (Exception e) {
                 log.error("Échec du chargement des clés RSA fournies, génération d'une paire dynamique : {}", e.getMessage());
             }
         }
 
         if (priv == null || pub == null) {
+            this.keyId = configuredKid + "-" + UUID.randomUUID();
             log.info("Aucune clé RSA externe valide configurée. Génération dynamique d'une paire RSA 2048-bit [kid={}]", this.keyId);
             KeyPair kp = generateKeyPair();
             priv = (RSAPrivateKey) kp.getPrivate();
             pub = (RSAPublicKey) kp.getPublic();
+        } else {
+            this.keyId = configuredKid;
         }
 
         this.privateKey = priv;

@@ -40,7 +40,7 @@ class BrevoEmailServiceTest {
                     " test-api-key ",
                     " alerts@vigilia.test ",
                     "Vigilia Security",
-                    "");
+                    "", "", "");
             for (String severity : new String[] {"CRITICAL", "WARNING", "SUCCESS", "INFO"}) {
                 NotificationEntity notification = new NotificationEntity();
                 notification.setId(UUID.randomUUID());
@@ -81,11 +81,11 @@ class BrevoEmailServiceTest {
         NotificationEntity notification = new NotificationEntity();
         notification.setUserId(UUID.randomUUID());
 
-        new BrevoEmailService(null, false, "http://127.0.0.1", "key", "sender@test", "Vigilia", "")
+        new BrevoEmailService(null, false, "http://127.0.0.1", "key", "sender@test", "Vigilia", "", "", "")
                 .sendNotificationEmailAsync(notification, null);
-        new BrevoEmailService(null, true, "http://127.0.0.1", " ", "sender@test", "Vigilia", "")
+        new BrevoEmailService(null, true, "http://127.0.0.1", " ", "sender@test", "Vigilia", "", "", "")
                 .sendNotificationEmailAsync(notification, null);
-        new BrevoEmailService(null, true, "http://127.0.0.1", "key", " ", "Vigilia", "")
+        new BrevoEmailService(null, true, "http://127.0.0.1", "key", " ", "Vigilia", "", "", "")
                 .sendNotificationEmailAsync(notification, null);
     }
 }

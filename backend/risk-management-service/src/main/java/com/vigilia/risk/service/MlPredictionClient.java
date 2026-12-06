@@ -20,9 +20,9 @@ import java.util.UUID;
  *
  * Supported domains:
  *   - Purchase Prediction:  POST /predict/purchase — feature_spec version: purchase-v2 (29 features)
- *   - Transfer Prediction:  POST /predict/transfer — feature_spec version: transfer-v2 (20 features)
+ *   - Transfer Prediction:  POST /predict/transfer — feature_spec version: transfer-v2 (22 features)
  *   - Purchase Explanation: POST /explain/purchase — feature_spec version: purchase-v2 (29 features)
- *   - Transfer Explanation: POST /explain/transfer — feature_spec version: transfer-v2 (20 features)
+ *   - Transfer Explanation: POST /explain/transfer — feature_spec version: transfer-v2 (22 features)
  *
  * Timeouts are configurable via application.properties:
  *   risk.ml.url           → base URL (default: http://ml-serving:8000)
@@ -196,7 +196,7 @@ public class MlPredictionClient {
     }
 
     /**
-     * Calls POST /explain/transfer with specification transfer-v2 (20 features).
+     * Calls POST /explain/transfer with specification transfer-v2 (22 features).
      */
     public MlExplanationResponse explainTransfer(String requestId, Map<String, Object> features) {
         return executeExplainCall("/explain/transfer", "transfer-v2", requestId, features);

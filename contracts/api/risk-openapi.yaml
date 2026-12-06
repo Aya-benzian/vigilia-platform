@@ -112,6 +112,124 @@ paths:
               schema:
                 $ref: './common-schemas.yaml#/components/schemas/ProblemDetail'
 
+  /api/v1/risk/customer-interactions/cases/{caseId}/confirmation:
+    post:
+      summary: Ask a customer to confirm a held transfer
+      description: Sends a short-lived verification code to the customer's account email and keeps the case open for an analyst decision.
+      operationId: requestCustomerTransferConfirmation
+      tags: [Analyst Review]
+      parameters:
+        - name: caseId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message]
+              properties:
+                message: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200': { description: Confirmation request created and email code delivered. }
+        '503': { description: Email delivery is unavailable; case remains unchanged. }
+
+  /api/v1/risk/customer-interactions/cases/{caseId}:
+    get:
+      summary: List confirmation requests and customer responses for a case
+      operationId: listCaseCustomerInteractions
+      tags: [Analyst Review]
+      parameters:
+        - name: caseId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Interaction history. OTP hashes are never returned. }
+
+  /api/v1/risk/customer-interactions/mine:
+    get:
+      summary: List confirmation requests and customer reports for the signed-in customer
+      operationId: listMyReviewInteractions
+      tags: [Customer Review]
+      responses:
+        '200': { description: Customer-owned review interactions. }
+
+  /api/v1/risk/customer-interactions/{id}/response:
+    post:
+      summary: Confirm or dispute a transfer using the emailed code
+      operationId: respondToTransferConfirmation
+      tags: [Customer Review]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [answer, code]
+              properties:
+                answer: { type: string, enum: [CONFIRMED, DISPUTED] }
+                code: { type: string, pattern: '^[0-9]{6}$' }
+                message: { type: string, maxLength: 1000 }
+      responses:
+        '200': { description: Response accepted, invalid code, locked, or expired state. }
+        '403': { description: Interaction does not belong to the signed-in customer. }
+
+  /api/v1/risk/customer-interactions/reports:
+    post:
+      summary: Report a transaction problem
+      operationId: reportTransactionProblem
+      tags: [Customer Review]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [transactionId, message]
+              properties:
+                transactionId: { type: string, format: uuid }
+                message: { type: string, minLength: 5, maxLength: 2000 }
+      responses:
+        '201': { description: Customer report opened. }
+
+  /api/v1/risk/customer-interactions/reports/open:
+    get:
+      summary: List open customer transaction reports
+      operationId: listOpenCustomerReports
+      tags: [Analyst Review]
+      responses:
+        '200': { description: Reports available for analyst review. }
+
+  /api/v1/risk/customer-interactions/reports/{id}/resolve:
+    post:
+      summary: Resolve a customer transaction report
+      operationId: resolveCustomerReport
+      tags: [Analyst Review]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message]
+              properties:
+                message: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200': { description: Report resolved and customer notified in-app and by email when configured. }
+
   /api/v1/risk/policies/active:
     get:
       summary: Get active decision policies
@@ -287,6 +405,10 @@ components:
           minLength: 5
           maxLength: 500
           example: "Verified customer identity and transaction context by phone."
+        reasonCode:
+          type: string
+          maxLength: 50
+          example: "LEGITIMATE_PATTERN"
 
     PendingReviewItem:
       type: object

@@ -151,7 +151,7 @@ class AuthControllerIntegrationTest {
                 .andExpect(jsonPath("$.keys[0].kty").value("RSA"))
                 .andExpect(jsonPath("$.keys[0].alg").value("RS256"))
                 .andExpect(jsonPath("$.keys[0].use").value("sig"))
-                .andExpect(jsonPath("$.keys[0].kid").value("vigilia-key-1"))
+                .andExpect(jsonPath("$.keys[0].kid").value(org.hamcrest.Matchers.startsWith("vigilia-key-1-")))
                 .andExpect(jsonPath("$.keys[0].n").isNotEmpty())
                 .andExpect(jsonPath("$.keys[0].e").isNotEmpty());
     }
@@ -162,6 +162,6 @@ class AuthControllerIntegrationTest {
         mockMvc.perform(get("/api/v1/auth/.well-known/jwks.json")
                         .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.keys[0].kid").value("vigilia-key-1"));
+                .andExpect(jsonPath("$.keys[0].kid").value(org.hamcrest.Matchers.startsWith("vigilia-key-1-")));
     }
 }

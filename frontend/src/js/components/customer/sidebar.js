@@ -44,6 +44,15 @@ class CustomerSidebar extends HTMLElement {
           </svg>`
       },
       {
+        id: 'review-center',
+        title: 'Review requests & reports',
+        href: 'review-center.html',
+        icon: `
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3 4 6v6c0 5 3.5 8 8 10 4.5-2 8-5 8-10V6l-8-3Z"/><path d="m8.5 12 2.3 2.3 4.8-5"/>
+          </svg>`
+      },
+      {
         id: 'send-money',
         title: 'Send Money',
         href: 'send-money.html',
