@@ -1,6 +1,7 @@
 package com.vigilia.auth.service;
 
 import com.vigilia.auth.dto.AuthResponse;
+import com.vigilia.auth.dto.EmailUpdateRequest;
 import com.vigilia.auth.dto.LoginRequest;
 import com.vigilia.auth.dto.RefreshTokenRequest;
 import com.vigilia.auth.dto.RegisterRequest;
@@ -397,6 +398,31 @@ public class AuthServiceImpl implements AuthService {
                 user.getRole(),
                 user.getIsActive(),
                 user.getCreatedAt()
+        );
+    }
+
+    @Override
+    @Transactional
+    public AuthResponse updateCurrentUserEmail(UUID userId, EmailUpdateRequest request) {
+        String email = request.getEmail().trim().toLowerCase();
+        UserEntity user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Utilisateur introuvable"));
+
+        if (!email.equalsIgnoreCase(user.getEmail()) && userRepository.existsByEmailIgnoreCase(email)) {
+            throw new UserAlreadyExistsException("An account is already registered with this email address");
+        }
+
+        user.setEmail(email);
+        user.setUpdatedAt(Instant.now());
+        userRepository.save(user);
+        String accessToken = jwtTokenProvider.generateAccessToken(user.getId(), user.getEmail(), user.getRole());
+        return new AuthResponse(
+                accessToken,
+                null,
+                jwtTokenProvider.getExpirationSeconds(),
+                user.getId(),
+                user.getEmail(),
+                user.getRole()
         );
     }
 

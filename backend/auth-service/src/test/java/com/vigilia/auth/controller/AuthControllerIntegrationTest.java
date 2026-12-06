@@ -24,6 +24,7 @@ import java.util.UUID;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -163,5 +164,37 @@ class AuthControllerIntegrationTest {
                         .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.keys[0].kid").value(org.hamcrest.Matchers.startsWith("vigilia-key-1-")));
+    }
+
+    @Test
+    @DisplayName("PATCH /api/v1/auth/me/email - Update authenticated user's login email")
+    void testUpdateMyEmail() throws Exception {
+        UUID userId = UUID.randomUUID();
+        AuthResponse response = new AuthResponse(
+                "updated-access-token", null, 900L, userId, "new@example.com", "CUSTOMER");
+        when(authService.updateCurrentUserEmail(any(), any())).thenReturn(response);
+        String token = jwtTokenProvider.generateAccessToken(userId, "old@example.com", "CUSTOMER");
+
+        mockMvc.perform(patch("/api/v1/auth/me/email")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"new@example.com\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.email").value("new@example.com"))
+                .andExpect(jsonPath("$.data.accessToken").value("updated-access-token"));
+    }
+
+    @Test
+    @DisplayName("PATCH /api/v1/auth/me/email - Reject invalid email")
+    void testUpdateMyEmailRejectsInvalidEmail() throws Exception {
+        UUID userId = UUID.randomUUID();
+        String token = jwtTokenProvider.generateAccessToken(userId, "old@example.com", "CUSTOMER");
+
+        mockMvc.perform(patch("/api/v1/auth/me/email")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"invalid-email\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
     }
 }

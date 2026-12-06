@@ -1,6 +1,7 @@
 package com.vigilia.auth.service;
 
 import com.vigilia.auth.dto.AuthResponse;
+import com.vigilia.auth.dto.EmailUpdateRequest;
 import com.vigilia.auth.dto.LoginRequest;
 import com.vigilia.auth.dto.RefreshTokenRequest;
 import com.vigilia.auth.dto.RegisterRequest;
@@ -19,4 +20,6 @@ public interface AuthService {
     void logout(String rawRefreshToken, String traceId);
 
     UserSummaryDto getCurrentUser(UUID userId);
+
+    AuthResponse updateCurrentUserEmail(UUID userId, EmailUpdateRequest request);
 }

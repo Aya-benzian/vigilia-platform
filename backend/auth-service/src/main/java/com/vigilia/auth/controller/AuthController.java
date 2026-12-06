@@ -2,6 +2,7 @@ package com.vigilia.auth.controller;
 
 import com.vigilia.auth.dto.ApiResponse;
 import com.vigilia.auth.dto.AuthResponse;
+import com.vigilia.auth.dto.EmailUpdateRequest;
 import com.vigilia.auth.dto.LoginRequest;
 import com.vigilia.auth.dto.RefreshTokenRequest;
 import com.vigilia.auth.dto.RegisterRequest;
@@ -17,6 +18,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -107,6 +109,16 @@ public class AuthController {
         UserSummaryDto userSummary = authService.getCurrentUser(userId);
 
         return ResponseEntity.ok(ApiResponse.success(userSummary, "Profil récupéré avec succès"));
+    }
+
+    @PatchMapping("/me/email")
+    @Operation(summary = "Update the authenticated user's login email")
+    public ResponseEntity<ApiResponse<AuthResponse>> updateMyEmail(
+            @AuthenticationPrincipal String userIdString,
+            @Valid @RequestBody EmailUpdateRequest request) {
+        UUID userId = UUID.fromString(userIdString);
+        AuthResponse response = authService.updateCurrentUserEmail(userId, request);
+        return ResponseEntity.ok(ApiResponse.success(response, "Email updated successfully"));
     }
 
     @GetMapping("/internal/users/{userId}/contact")

@@ -1,6 +1,7 @@
 package com.vigilia.auth.service;
 
 import com.vigilia.auth.dto.AuthResponse;
+import com.vigilia.auth.dto.EmailUpdateRequest;
 import com.vigilia.auth.dto.LoginRequest;
 import com.vigilia.auth.dto.RefreshTokenRequest;
 import com.vigilia.auth.dto.RegisterRequest;
@@ -74,6 +75,40 @@ class AuthServiceTest {
 
         sampleUser = new UserEntity("sara@example.com", encodedPassword, "CUSTOMER");
         sampleUser.setId(UUID.randomUUID());
+    }
+
+    @Test
+    @DisplayName("Email update normalizes the address and returns a token for the new identity")
+    void testUpdateCurrentUserEmail() {
+        EmailUpdateRequest request = new EmailUpdateRequest();
+        request.setEmail(" New.Address@Example.COM ");
+        when(userRepository.findById(sampleUser.getId())).thenReturn(Optional.of(sampleUser));
+        when(userRepository.existsByEmailIgnoreCase("new.address@example.com")).thenReturn(false);
+        when(userRepository.save(sampleUser)).thenReturn(sampleUser);
+        when(jwtTokenProvider.generateAccessToken(sampleUser.getId(), "new.address@example.com", "CUSTOMER"))
+                .thenReturn("updated-jwt");
+        when(jwtTokenProvider.getExpirationSeconds()).thenReturn(900L);
+
+        AuthResponse response = authService.updateCurrentUserEmail(sampleUser.getId(), request);
+
+        assertEquals("new.address@example.com", sampleUser.getEmail());
+        assertEquals("new.address@example.com", response.getEmail());
+        assertEquals("updated-jwt", response.getAccessToken());
+        assertNull(response.getRefreshToken());
+        verify(userRepository).save(sampleUser);
+    }
+
+    @Test
+    @DisplayName("Email update rejects an address already used by another account")
+    void testUpdateCurrentUserEmailRejectsDuplicate() {
+        EmailUpdateRequest request = new EmailUpdateRequest();
+        request.setEmail("OTHER@example.com");
+        when(userRepository.findById(sampleUser.getId())).thenReturn(Optional.of(sampleUser));
+        when(userRepository.existsByEmailIgnoreCase("other@example.com")).thenReturn(true);
+
+        assertThrows(UserAlreadyExistsException.class,
+                () -> authService.updateCurrentUserEmail(sampleUser.getId(), request));
+        verify(userRepository, never()).save(any(UserEntity.class));
     }
 
     @Test
