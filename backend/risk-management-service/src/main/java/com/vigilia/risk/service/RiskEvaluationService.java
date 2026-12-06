@@ -227,6 +227,25 @@ public class RiskEvaluationService {
         return toResponse(entity);
     }
 
+    @Transactional(readOnly = true)
+    public RiskEvaluationResponse findByTransactionId(UUID transactionId, UUID requestingCustomerId, boolean privileged) {
+        RiskEvaluationEntity entity = evaluationRepository.findByTransactionId(transactionId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "No risk evaluation found for transactionId: " + transactionId));
+        if (!privileged && (requestingCustomerId == null || !requestingCustomerId.equals(entity.getCustomerId()))) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.FORBIDDEN, "Risk explanation is not available for this transaction");
+        }
+        RiskEvaluationResponse response = toResponse(entity);
+        if (!privileged && response.getShapValues() != null) {
+            // Customer-facing explanations need attribution direction, not raw model inputs.
+            response.setShapValues(response.getShapValues().stream()
+                    .map(item -> new ShapContribution(item.getFeature(), null, item.getShap()))
+                    .toList());
+        }
+        return response;
+    }
+
     // -------------------------------------------------------------------------
     // Private helpers
     // -------------------------------------------------------------------------
@@ -451,7 +470,7 @@ public class RiskEvaluationService {
     }
 
     private RiskEvaluationResponse toResponse(RiskEvaluationEntity entity) {
-        return new RiskEvaluationResponse(
+        RiskEvaluationResponse response = new RiskEvaluationResponse(
                 entity.getId(),
                 entity.getTransactionId(),
                 RiskStatus.valueOf(entity.getDecision()),
@@ -461,6 +480,8 @@ public class RiskEvaluationService {
                 entity.getDecisionReason(),
                 entity.getCreatedAt()
         );
+        response.setShapValues(entity.getShapValues());
+        return response;
     }
 
     private BigDecimal toBigDecimal(Double value) {
