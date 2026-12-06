@@ -77,9 +77,8 @@ public class PurchaseFeatureCalculator {
 
         Map<String, Object> f = new HashMap<>();
 
-        String rawCategory        = req.getMerchantCategory();
-        String trimmedCategory    = (rawCategory == null || rawCategory.isBlank()) ? null : rawCategory.trim();
-        String normalizedCategory = trimmedCategory != null ? trimmedCategory : "unknown";
+        String trimmedCategory    = trimmedCategoryOrNull(req.getMerchantCategory());
+        String normalizedCategory = normalizeMerchantCategory(req.getMerchantCategory());
 
         // 1. Basics (10)
         f.put("amount",                     amount);
@@ -146,6 +145,22 @@ public class PurchaseFeatureCalculator {
         log.debug("[FEAT-PURCHASE] customerId={} historyLen={} txn24h={} timeSinceLast={}s",
                 customerId, historyLength, txn24h, timeSinceLast);
         return f;
+    }
+
+    /**
+     * Normalizes merchantCategory for ML Serving payloads: null, empty, or whitespace-only
+     * values become {@code "unknown"}, while non-blank categories are trimmed.
+     */
+    public static String normalizeMerchantCategory(String rawCategory) {
+        String trimmed = trimmedCategoryOrNull(rawCategory);
+        return trimmed != null ? trimmed : "unknown";
+    }
+
+    /**
+     * Returns a trimmed category string, or {@code null} if null or blank.
+     */
+    public static String trimmedCategoryOrNull(String rawCategory) {
+        return (rawCategory == null || rawCategory.isBlank()) ? null : rawCategory.trim();
     }
 
     // -------------------------------------------------------------------------
