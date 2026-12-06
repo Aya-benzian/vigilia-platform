@@ -1,16 +1,23 @@
 package com.vigilia.notification;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.vigilia.notification.controller.NotificationController;
+import com.vigilia.notification.security.SecurityContextHelper;
+import com.vigilia.notification.service.NotificationService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.util.UUID;
 
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -24,6 +31,9 @@ class NotificationControllerTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private NotificationController notificationController;
 
     @Test
     void fullNotificationLifecycleWorks() throws Exception {
@@ -91,6 +101,39 @@ class NotificationControllerTest {
     void requiresAuthenticatedUserHeader() throws Exception {
         mockMvc.perform(get("/api/v1/notifications"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void internalSecurityCodeEndpoint_enforcesTokenAndReturns202Or503() throws Exception {
+        UUID userId = UUID.randomUUID();
+        UUID txId = UUID.randomUUID();
+        String payload = "{\"customerId\":\"" + userId + "\",\"transactionId\":\"" + txId + "\",\"code\":\"123456\"}";
+
+        ReflectionTestUtils.setField(notificationController, "internalServiceToken", "secret-token");
+
+        mockMvc.perform(post("/api/v1/notifications/internal/security-code")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payload))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/v1/notifications/internal/security-code")
+                        .header("X-Internal-Service-Token", "secret-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payload))
+                .andExpect(status().isServiceUnavailable());
+
+        NotificationService mockedService = mock(NotificationService.class);
+        when(mockedService.sendReviewVerificationCode(userId, txId, "123456")).thenReturn(true);
+        NotificationController standaloneController = new NotificationController(mockedService, new SecurityContextHelper());
+        ReflectionTestUtils.setField(standaloneController, "internalServiceToken", "secret-token");
+        MockMvc standaloneMvc = MockMvcBuilders.standaloneSetup(standaloneController).build();
+
+        standaloneMvc.perform(post("/api/v1/notifications/internal/security-code")
+                        .header("X-Internal-Service-Token", "secret-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payload))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.data.sent").value(true));
     }
 }
 

@@ -14,11 +14,15 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -175,5 +179,46 @@ class RiskOutboxRelayServiceTest {
         assertThat(event.getStatus()).isEqualTo("PENDING");
         assertThat(event.getNextAttemptAt()).isAfter(Instant.now());
         verify(outboxEventRepository).save(event);
+    }
+
+    @Test
+    @DisplayName("relayPendingEvents: requeues valid failed decisions, ignores malformed ones, and completes case")
+    void relayPendingEvents_requeuesFailedAndCompletesCase() {
+        ReviewService reviewService = mock(ReviewService.class);
+        RiskOutboxRelayService relayWithReview = new RiskOutboxRelayService(
+                outboxEventRepository, objectMapper, transactionRestClient, true, 3, "internal-token", reviewService);
+
+        UUID txId = UUID.randomUUID();
+        UUID caseId = UUID.randomUUID();
+
+        OutboxEventEntity validFailed = new OutboxEventEntity(
+                "REVIEW_DECISION", txId.toString(), "REVIEW_DECISION_COMPLETED",
+                "{\"transactionId\":\"" + txId + "\",\"caseId\":\"" + caseId + "\",\"decision\":\"APPROVED\"}", "trace-6");
+        validFailed.setId(UUID.randomUUID());
+        validFailed.setStatus("FAILED");
+
+        OutboxEventEntity malformedFailed = new OutboxEventEntity(
+                "REVIEW_DECISION", txId.toString(), "REVIEW_DECISION_COMPLETED",
+                "{invalid-json", "trace-7");
+        malformedFailed.setId(UUID.randomUUID());
+        malformedFailed.setStatus("FAILED");
+
+        when(outboxEventRepository.findByEventTypeAndStatus("REVIEW_DECISION_COMPLETED", "FAILED"))
+                .thenReturn(List.of(validFailed, malformedFailed));
+        when(outboxEventRepository.findPendingReady(any(Instant.class)))
+                .thenReturn(List.of(validFailed));
+        setupMockSuccess();
+
+        relayWithReview.relayPendingEvents();
+
+        assertThat(validFailed.getStatus()).isEqualTo("PUBLISHED");
+        assertThat(malformedFailed.getStatus()).isEqualTo("FAILED");
+        verify(reviewService).markDecisionCompleted(caseId);
+
+        RiskOutboxRelayService disabledRelay = new RiskOutboxRelayService(
+                outboxEventRepository, objectMapper, transactionRestClient, false, 3, "", reviewService);
+        clearInvocations(outboxEventRepository);
+        disabledRelay.relayPendingEvents();
+        verify(outboxEventRepository, never()).findByEventTypeAndStatus(anyString(), anyString());
     }
 }

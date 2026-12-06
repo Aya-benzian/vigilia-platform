@@ -109,5 +109,5 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   // ── Init ─────────────────────────────────────────────────────────
-  loadProfile();
+  void loadProfile();
 });

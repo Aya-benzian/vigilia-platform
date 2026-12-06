@@ -22,9 +22,12 @@ import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.client.RestClient;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -36,6 +39,11 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -341,5 +349,55 @@ class TransactionControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.availableBalance").value(100.00))
                 .andExpect(jsonPath("$.totalBalance").value(100.00));
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/transactions/{id} & list - Recipient sees incoming transfer with enriched sender name")
+    void incomingTransfers_allowRecipientAndEnrichSenderName() throws Exception {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        TransactionController controllerWithCustomerClient = new TransactionController(
+                transactionService, walletService, securityContextHelper,
+                builder, "http://customer.test", "internal-token");
+        MockMvc mvc = MockMvcBuilders.standaloneSetup(controllerWithCustomerClient)
+                .setControllerAdvice(new GlobalExceptionHandler())
+                .build();
+
+        TransactionResponse incoming = new TransactionResponse();
+        incoming.setId(transactionId);
+        incoming.setCustomerId(otherCustomerId);
+        incoming.setRecipientCustomerId(customerId);
+        incoming.setStatus(RiskStatus.APPROVED);
+
+        when(transactionService.getTransactionById(transactionId)).thenReturn(incoming);
+        server.expect(requestTo("http://customer.test/api/v1/customers/internal/display-names"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(header("X-Internal-Service-Token", "internal-token"))
+                .andRespond(withSuccess("{\"" + otherCustomerId + "\":\"Sara Kerbah\"}", MediaType.APPLICATION_JSON));
+
+        mvc.perform(get("/api/v1/transactions/" + transactionId)
+                        .header("X-User-Id", customerId.toString())
+                        .header("X-User-Role", "CUSTOMER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.senderName").value("Sara Kerbah"));
+        server.verify();
+
+        server.reset();
+        TransactionResponse listItem = new TransactionResponse();
+        listItem.setId(transactionId);
+        listItem.setCustomerId(otherCustomerId);
+        listItem.setRecipientCustomerId(customerId);
+        when(transactionService.listTransactions(eq(customerId), any(), any(), any(Pageable.class)))
+                .thenReturn(new TransactionPageResponse(List.of(listItem), new PaginationMeta(0, 20, 1, 1)));
+        server.expect(requestTo("http://customer.test/api/v1/customers/internal/display-names"))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withServerError());
+
+        mvc.perform(get("/api/v1/transactions")
+                        .header("X-User-Id", customerId.toString())
+                        .header("X-User-Role", "CUSTOMER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(transactionId.toString()));
+        server.verify();
     }
 }

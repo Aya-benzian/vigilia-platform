@@ -12,10 +12,12 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.client.RestClient;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -169,5 +171,129 @@ class ReviewCustomerInteractionServiceTest {
         assertThat(reviewCase.getAssignedAnalystId()).isEqualTo(analystId);
         assertThat(reviewCase.getClaimedAt()).isNotNull();
         server.verify();
+    }
+
+    @Test
+    void queryAndReportLifecycle_coversCreationListingResolutionAndValidation() {
+        UUID customerId = UUID.randomUUID();
+        UUID analystId = UUID.randomUUID();
+        UUID txId = UUID.randomUUID();
+        UUID caseId = UUID.randomUUID();
+        UUID reportId = UUID.randomUUID();
+
+        ReviewCustomerInteractionRepository interactions = mock(ReviewCustomerInteractionRepository.class);
+        ReviewCaseRepository cases = mock(ReviewCaseRepository.class);
+        RiskEvaluationRepository evaluations = mock(RiskEvaluationRepository.class);
+
+        RiskEvaluationEntity eval = new RiskEvaluationEntity();
+        eval.setCustomerId(customerId);
+        when(evaluations.findByTransactionId(txId)).thenReturn(Optional.of(eval));
+        when(interactions.save(any())).thenAnswer(inv -> {
+            ReviewCustomerInteractionEntity e = inv.getArgument(0);
+            if (ReflectionTestUtils.getField(e, "id") == null) ReflectionTestUtils.setField(e, "id", reportId);
+            return e;
+        });
+
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(requestTo("http://notification.test/api/v1/notifications"))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withServiceUnavailable());
+
+        ReviewCustomerInteractionService service = new ReviewCustomerInteractionService(
+                interactions, cases, evaluations, builder, "http://notification.test");
+
+        ReviewCustomerInteractionEntity created = service.createReport(customerId, txId, "  Unauthorized transfer  ");
+        assertThat(created.getInteractionType()).isEqualTo("CUSTOMER_REPORT");
+        assertThat(created.getStatus()).isEqualTo("OPEN");
+        assertThat(created.getCustomerMessage()).isEqualTo("Unauthorized transfer");
+
+        assertThatThrownBy(() -> service.createReport(UUID.randomUUID(), txId, "Not mine"))
+                .isInstanceOf(SecurityException.class);
+        when(evaluations.findByTransactionId(any())).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.createReport(customerId, UUID.randomUUID(), "Missing tx"))
+                .isInstanceOf(com.vigilia.risk.exception.ResourceNotFoundException.class);
+
+        when(interactions.findByCustomerIdOrderByCreatedAtDesc(customerId)).thenReturn(List.of(created));
+        assertThat(service.customerItems(customerId)).hasSize(1);
+
+        when(cases.existsById(caseId)).thenReturn(true);
+        when(interactions.findByCaseIdOrderByCreatedAtDesc(caseId)).thenReturn(List.of(created));
+        assertThat(service.caseItems(caseId)).hasSize(1);
+        when(cases.existsById(caseId)).thenReturn(false);
+        assertThatThrownBy(() -> service.caseItems(caseId))
+                .isInstanceOf(com.vigilia.risk.exception.ResourceNotFoundException.class);
+
+        when(interactions.findByInteractionTypeAndStatusOrderByCreatedAtDesc("CUSTOMER_REPORT", "OPEN"))
+                .thenReturn(List.of(created));
+        assertThat(service.analystItems()).hasSize(1);
+
+        when(interactions.findById(reportId)).thenReturn(Optional.of(created));
+        ReviewCustomerInteractionEntity resolved = service.resolveReport(reportId, analystId, "  Refund processed  ");
+        assertThat(resolved.getStatus()).isEqualTo("RESOLVED");
+        assertThat(resolved.getResolutionMessage()).isEqualTo("Refund processed");
+        server.verify();
+
+        assertThatThrownBy(() -> service.resolveReport(reportId, analystId, "Again"))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void respondAndRequestConfirmation_validateOwnershipStateAndFallbackOpenCase() {
+        UUID interactionId = UUID.randomUUID();
+        UUID customerId = UUID.randomUUID();
+        UUID caseId = UUID.randomUUID();
+
+        ReviewCustomerInteractionRepository interactions = mock(ReviewCustomerInteractionRepository.class);
+        ReviewCaseRepository cases = mock(ReviewCaseRepository.class);
+        RiskEvaluationRepository evaluations = mock(RiskEvaluationRepository.class);
+        ReviewCustomerInteractionService service = new ReviewCustomerInteractionService(
+                interactions, cases, evaluations, RestClient.builder(), "http://notification.test");
+
+        ReviewCustomerInteractionEntity interaction = new ReviewCustomerInteractionEntity();
+        interaction.setCustomerId(customerId);
+        interaction.setCaseId(caseId);
+        interaction.setStatus("AWAITING_CUSTOMER");
+        interaction.setVerificationMethod("IN_APP_AUTH");
+
+        ReviewCaseEntity reviewCase = new ReviewCaseEntity();
+        reviewCase.setId(caseId);
+        reviewCase.setStatus("WAITING_FOR_CUSTOMER");
+
+        when(interactions.findByIdForUpdate(interactionId)).thenReturn(Optional.of(interaction));
+        when(cases.findByIdForUpdate(caseId)).thenReturn(Optional.of(reviewCase));
+        when(interactions.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        assertThatThrownBy(() -> service.respond(interactionId, UUID.randomUUID(), "CONFIRMED", ""))
+                .isInstanceOf(SecurityException.class);
+        assertThatThrownBy(() -> service.respond(interactionId, customerId, "MAYBE", ""))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        ReviewCustomerInteractionEntity answered = service.respond(interactionId, customerId, "DISPUTED", "No");
+        assertThat(answered.getStatus()).isEqualTo("ANSWERED");
+        assertThat(reviewCase.getStatus()).isEqualTo("OPEN");
+
+        assertThatThrownBy(() -> service.respond(interactionId, customerId, "CONFIRMED", ""))
+                .isInstanceOf(IllegalStateException.class);
+
+        interaction.setStatus("AWAITING_CUSTOMER");
+        interaction.setVerificationMethod("EMAIL_OTP");
+        assertThatThrownBy(() -> service.respond(interactionId, customerId, "CONFIRMED", ""))
+                .isInstanceOf(IllegalStateException.class);
+
+        ReviewCaseEntity decided = new ReviewCaseEntity();
+        decided.setId(caseId);
+        decided.setStatus("RESOLVED");
+        when(cases.findByIdForUpdate(caseId)).thenReturn(Optional.of(decided));
+        assertThatThrownBy(() -> service.requestConfirmation(caseId, UUID.randomUUID(), "Confirm"))
+                .isInstanceOf(IllegalStateException.class);
+
+        ReviewCaseEntity noCustomer = new ReviewCaseEntity();
+        noCustomer.setId(caseId);
+        noCustomer.setStatus("OPEN");
+        noCustomer.setRiskEvaluation(new RiskEvaluationEntity());
+        when(cases.findByIdForUpdate(caseId)).thenReturn(Optional.of(noCustomer));
+        assertThatThrownBy(() -> service.requestConfirmation(caseId, UUID.randomUUID(), "Confirm"))
+                .isInstanceOf(IllegalStateException.class);
     }
 }

@@ -278,4 +278,50 @@ class ReviewServiceTest {
         assertThat(result.getContent().get(0).getDecision()).isEqualTo("APPROVED");
         verify(decisionRepository).findAll(pageable);
     }
+
+    @Test
+    @DisplayName("submitDecision: extracts legacy bracketed reason code when reasonCode is blank")
+    void submitDecision_extractsLegacyReasonCode() {
+        UUID caseId = UUID.randomUUID();
+        ReviewCaseEntity rc = openCase(caseId);
+        AnalystDecisionRequest req = new AnalystDecisionRequest(
+                UUID.randomUUID().toString(), RiskStatus.REJECTED, "[VELOCITY_RISK] Repeated rapid transfers");
+
+        when(caseRepository.findByIdForUpdate(caseId)).thenReturn(Optional.of(rc));
+        when(caseRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(decisionRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        ReviewDecisionEntity saved = service.submitDecision(caseId, req);
+
+        assertThat(saved.getReasonCode()).isEqualTo("VELOCITY_RISK");
+        assertThat(saved.getNotes()).isEqualTo("Repeated rapid transfers");
+        assertThat(rc.getStatus()).isEqualTo("DECISION_PENDING");
+    }
+
+    @Test
+    @DisplayName("markDecisionCompleted: marks DECISION_PENDING cases RESOLVED and ignores other statuses")
+    void markDecisionCompleted_updatesOnlyPendingCases() {
+        UUID pendingCaseId = UUID.randomUUID();
+        ReviewCaseEntity pendingCase = openCase(pendingCaseId);
+        pendingCase.setStatus("DECISION_PENDING");
+
+        when(caseRepository.findByIdForUpdate(pendingCaseId)).thenReturn(Optional.of(pendingCase));
+
+        service.markDecisionCompleted(pendingCaseId);
+
+        assertThat(pendingCase.getStatus()).isEqualTo("RESOLVED");
+        assertThat(pendingCase.getResolvedAt()).isNotNull();
+        verify(caseRepository).save(pendingCase);
+
+        UUID openCaseId = UUID.randomUUID();
+        ReviewCaseEntity openCase = openCase(openCaseId);
+        when(caseRepository.findByIdForUpdate(openCaseId)).thenReturn(Optional.of(openCase));
+        service.markDecisionCompleted(openCaseId);
+        verify(caseRepository, never()).save(openCase);
+
+        UUID missingId = UUID.randomUUID();
+        when(caseRepository.findByIdForUpdate(missingId)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.markDecisionCompleted(missingId))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
 }
