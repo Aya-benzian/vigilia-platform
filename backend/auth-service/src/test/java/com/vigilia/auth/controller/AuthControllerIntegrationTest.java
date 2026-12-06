@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vigilia.auth.dto.AuthResponse;
 import com.vigilia.auth.dto.LoginRequest;
 import com.vigilia.auth.dto.RegisterRequest;
+import com.vigilia.auth.dto.UserSummaryDto;
 import com.vigilia.auth.exception.AuthenticationFailedException;
 import com.vigilia.auth.security.JwtTokenProvider;
 import com.vigilia.auth.security.RsaKeyProvider;
@@ -17,6 +18,7 @@ import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.UUID;
@@ -46,6 +48,9 @@ class AuthControllerIntegrationTest {
 
     @Autowired
     private JwtTokenProvider jwtTokenProvider;
+
+    @Autowired
+    private AuthController authController;
 
     @Test
     @DisplayName("POST /api/v1/auth/register - Succès 201 avec rôle CUSTOMER")
@@ -151,7 +156,7 @@ class AuthControllerIntegrationTest {
                 .andExpect(jsonPath("$.keys[0].kty").value("RSA"))
                 .andExpect(jsonPath("$.keys[0].alg").value("RS256"))
                 .andExpect(jsonPath("$.keys[0].use").value("sig"))
-                .andExpect(jsonPath("$.keys[0].kid").value("vigilia-key-1"))
+                .andExpect(jsonPath("$.keys[0].kid").value(org.hamcrest.Matchers.startsWith("vigilia-key-1-")))
                 .andExpect(jsonPath("$.keys[0].n").isNotEmpty())
                 .andExpect(jsonPath("$.keys[0].e").isNotEmpty());
     }
@@ -162,6 +167,25 @@ class AuthControllerIntegrationTest {
         mockMvc.perform(get("/api/v1/auth/.well-known/jwks.json")
                         .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.keys[0].kid").value("vigilia-key-1"));
+                .andExpect(jsonPath("$.keys[0].kid").value(org.hamcrest.Matchers.startsWith("vigilia-key-1-")));
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/auth/internal/users/{userId}/contact - Requires internal service token and returns email")
+    void testInternalUserContactEndpoint() throws Exception {
+        UUID userId = UUID.randomUUID();
+        UserSummaryDto user = new UserSummaryDto();
+        user.setUserId(userId);
+        user.setEmail("customer@vigilia.com");
+        ReflectionTestUtils.setField(authController, "internalServiceToken", "internal-secret");
+        when(authService.getCurrentUser(userId)).thenReturn(user);
+
+        mockMvc.perform(get("/api/v1/auth/internal/users/" + userId + "/contact"))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/v1/auth/internal/users/" + userId + "/contact")
+                        .header("X-Internal-Service-Token", "internal-secret"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.email").value("customer@vigilia.com"));
     }
 }

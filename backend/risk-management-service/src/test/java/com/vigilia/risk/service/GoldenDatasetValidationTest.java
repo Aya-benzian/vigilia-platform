@@ -36,7 +36,7 @@ import static org.mockito.Mockito.when;
  * Validates that:
  * 1. The canonical 29 Purchase features produced by PurchaseFeatureCalculator match
  *    the schema and mathematical calculations of ml/training/artifacts/golden_rows_purchase.json.
- * 2. The canonical 20 Transfer features produced by TransferFeatureCalculator match
+ * 2. The canonical 22 Transfer features produced by TransferFeatureCalculator match
  *    the schema and mathematical calculations of ml/training/artifacts/golden_rows_transfer.json.
  * 3. Feature calculations (log1p, ratios, z-scores, velocity, flags) are mathematically consistent
  *    between Java and Python to avoid training-serving skew.
@@ -136,8 +136,8 @@ class GoldenDatasetValidationTest {
     }
 
     @Test
-    @DisplayName("Task 8: Golden rows for Transfer contain exactly the 20 canonical transfer-v2 features")
-    void goldenDataset_transfer_containsAll20Features() throws Exception {
+    @DisplayName("Task 8: Golden rows for Transfer contain exactly the 22 canonical transfer-v2 features")
+    void goldenDataset_transfer_containsAll22Features() throws Exception {
         File goldenFile = findArtifactFile("golden_rows_transfer.json");
         assertThat(goldenFile)
                 .as("golden_rows_transfer.json must exist in ml artifacts")

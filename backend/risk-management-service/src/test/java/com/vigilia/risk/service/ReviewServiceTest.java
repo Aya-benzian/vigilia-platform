@@ -108,11 +108,11 @@ class ReviewServiceTest {
 
         assertThatThrownBy(() -> service.claimCase(caseId, UUID.randomUUID()))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("already resolved");
+                .hasMessageContaining("no longer available");
     }
 
     @Test
-    @DisplayName("submitDecision: APPROVED decision resolves case and publishes outbox event")
+    @DisplayName("submitDecision: APPROVED decision waits for ledger settlement and publishes outbox event")
     void submitDecision_approved_resolvesCase() {
         UUID caseId = UUID.randomUUID();
         ReviewCaseEntity rc = openCase(caseId);
@@ -127,8 +127,8 @@ class ReviewServiceTest {
         ReviewDecisionEntity result = service.submitDecision(caseId, decisionReq);
 
         assertThat(result.getDecision()).isEqualTo("APPROVED");
-        assertThat(rc.getStatus()).isEqualTo("RESOLVED");
-        assertThat(rc.getResolvedAt()).isNotNull();
+        assertThat(rc.getStatus()).isEqualTo("DECISION_PENDING");
+        assertThat(rc.getResolvedAt()).isNull();
         verify(outboxRepository).save(any());
     }
 
@@ -149,7 +149,7 @@ class ReviewServiceTest {
     }
 
     @Test
-    @DisplayName("submitDecision: REJECTED decision resolves case")
+    @DisplayName("submitDecision: REJECTED decision waits for ledger settlement")
     void submitDecision_rejected_resolvesCase() {
         UUID caseId = UUID.randomUUID();
         ReviewCaseEntity rc = openCase(caseId);
@@ -164,7 +164,7 @@ class ReviewServiceTest {
         ReviewDecisionEntity result = service.submitDecision(caseId, decisionReq);
 
         assertThat(result.getDecision()).isEqualTo("REJECTED");
-        assertThat(rc.getStatus()).isEqualTo("RESOLVED");
+        assertThat(rc.getStatus()).isEqualTo("DECISION_PENDING");
     }
 
     @Test
@@ -195,27 +195,43 @@ class ReviewServiceTest {
 
         assertThatThrownBy(() -> service.addNote(caseId, UUID.randomUUID(), "some note"))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("resolved");
+                .hasMessageContaining("after a decision");
     }
 
     @Test
-    @DisplayName("listOpenCases: strictly queries repository with status 'OPEN'")
-    void listOpenCases_onlyQueriesOpenStatusCases() {
+    @DisplayName("listOpenCases: includes open, customer-waiting, and assigned active cases")
+    void listOpenCases_includesAllActiveStatuses() {
         UUID caseId = UUID.randomUUID();
         ReviewCaseEntity open = openCase(caseId);
         Page<ReviewCaseEntity> page = new PageImpl<>(List.of(open));
 
         Pageable pageable = PageRequest.of(0, 20);
-        when(caseRepository.findByStatus("OPEN", pageable)).thenReturn(page);
+        List<String> activeStatuses = List.of("OPEN", "WAITING_FOR_CUSTOMER", "CLAIMED");
+        when(caseRepository.findByStatusIn(activeStatuses, pageable)).thenReturn(page);
 
         Page<ReviewCaseEntity> result = service.listOpenCases(pageable);
 
         assertThat(result.getContent()).hasSize(1);
         assertThat(result.getContent().get(0).getStatus()).isEqualTo("OPEN");
-        // Verify filtering strictly targets "OPEN" status cases
-        verify(caseRepository).findByStatus("OPEN", pageable);
-        verify(caseRepository, never()).findByStatus(eq("CLAIMED"), any());
-        verify(caseRepository, never()).findByStatus(eq("RESOLVED"), any());
+        verify(caseRepository).findByStatusIn(activeStatuses, pageable);
+    }
+
+    @Test
+    @DisplayName("submitDecision: blocks decisions while waiting for customer confirmation")
+    void submitDecision_waitingForCustomer_throws() {
+        UUID caseId = UUID.randomUUID();
+        ReviewCaseEntity rc = openCase(caseId);
+        rc.setStatus("WAITING_FOR_CUSTOMER");
+        AnalystDecisionRequest decisionReq = new AnalystDecisionRequest(
+                UUID.randomUUID().toString(), RiskStatus.APPROVED, "Customer confirmation is still pending");
+        when(caseRepository.findByIdForUpdate(caseId)).thenReturn(Optional.of(rc));
+
+        assertThatThrownBy(() -> service.submitDecision(caseId, decisionReq))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("waiting for the customer");
+
+        verify(decisionRepository, never()).save(any());
+        verify(outboxRepository, never()).save(any());
     }
 
     @Test
@@ -261,5 +277,51 @@ class ReviewServiceTest {
         assertThat(result.getContent()).hasSize(1);
         assertThat(result.getContent().get(0).getDecision()).isEqualTo("APPROVED");
         verify(decisionRepository).findAll(pageable);
+    }
+
+    @Test
+    @DisplayName("submitDecision: extracts legacy bracketed reason code when reasonCode is blank")
+    void submitDecision_extractsLegacyReasonCode() {
+        UUID caseId = UUID.randomUUID();
+        ReviewCaseEntity rc = openCase(caseId);
+        AnalystDecisionRequest req = new AnalystDecisionRequest(
+                UUID.randomUUID().toString(), RiskStatus.REJECTED, "[VELOCITY_RISK] Repeated rapid transfers");
+
+        when(caseRepository.findByIdForUpdate(caseId)).thenReturn(Optional.of(rc));
+        when(caseRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(decisionRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        ReviewDecisionEntity saved = service.submitDecision(caseId, req);
+
+        assertThat(saved.getReasonCode()).isEqualTo("VELOCITY_RISK");
+        assertThat(saved.getNotes()).isEqualTo("Repeated rapid transfers");
+        assertThat(rc.getStatus()).isEqualTo("DECISION_PENDING");
+    }
+
+    @Test
+    @DisplayName("markDecisionCompleted: marks DECISION_PENDING cases RESOLVED and ignores other statuses")
+    void markDecisionCompleted_updatesOnlyPendingCases() {
+        UUID pendingCaseId = UUID.randomUUID();
+        ReviewCaseEntity pendingCase = openCase(pendingCaseId);
+        pendingCase.setStatus("DECISION_PENDING");
+
+        when(caseRepository.findByIdForUpdate(pendingCaseId)).thenReturn(Optional.of(pendingCase));
+
+        service.markDecisionCompleted(pendingCaseId);
+
+        assertThat(pendingCase.getStatus()).isEqualTo("RESOLVED");
+        assertThat(pendingCase.getResolvedAt()).isNotNull();
+        verify(caseRepository).save(pendingCase);
+
+        UUID openCaseId = UUID.randomUUID();
+        ReviewCaseEntity openCase = openCase(openCaseId);
+        when(caseRepository.findByIdForUpdate(openCaseId)).thenReturn(Optional.of(openCase));
+        service.markDecisionCompleted(openCaseId);
+        verify(caseRepository, never()).save(openCase);
+
+        UUID missingId = UUID.randomUUID();
+        when(caseRepository.findByIdForUpdate(missingId)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.markDecisionCompleted(missingId))
+                .isInstanceOf(ResourceNotFoundException.class);
     }
 }

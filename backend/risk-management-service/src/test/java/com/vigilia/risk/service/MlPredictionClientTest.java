@@ -77,9 +77,12 @@ class MlPredictionClientTest {
         r.setFraudProbability(0.05);
         r.setUncertainty(0.02);
         r.setModelName("purchase-fraud-model");
-        r.setModelVersion("2.0.0");
+        r.setModelVersion("3");
         r.setFeatureSpecVersion("purchase-v2");
-        r.setInferenceMs(42);
+        r.setInferenceMs(12.45);
+        r.setPredictionSet(java.util.List.of("LEGITIMATE"));
+        r.setConformalStatus("SINGLETON");
+        r.setIsAmbiguous(false);
         return r;
     }
 
@@ -151,8 +154,12 @@ class MlPredictionClientTest {
         assertThat(response.getRequestId()).isEqualTo(req.getTransactionId().toString());
         assertThat(response.getLabel()).isEqualTo("LEGITIMATE");           // M2 field
         assertThat(response.getFeatureSpecVersion()).isEqualTo("purchase-v2"); // M2 field
-        assertThat(response.getInferenceMs()).isEqualTo(42);
-        assertThat(response.getInferenceMs()).isInstanceOf(Integer.class);
+        assertThat(response.getModelVersion()).isEqualTo("3");
+        assertThat(response.getInferenceMs()).isEqualTo(12.45);
+        assertThat(response.getInferenceMs()).isInstanceOf(Double.class);
+        assertThat(response.getPredictionSet()).containsExactly("LEGITIMATE");
+        assertThat(response.getConformalStatus()).isEqualTo("SINGLETON");
+        assertThat(response.getIsAmbiguous()).isFalse();
     }
 
     @Test

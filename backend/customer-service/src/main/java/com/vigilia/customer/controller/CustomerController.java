@@ -16,6 +16,8 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 
 @RestController
 @RequestMapping("/api/v1/customers")
@@ -25,10 +27,26 @@ public class CustomerController {
 
     private final CustomerService customerService;
     private final SecurityContextHelper securityContextHelper;
+    @org.springframework.beans.factory.annotation.Value("${vigilia.internal.service-token:}")
+    private String internalServiceToken;
 
     public CustomerController(CustomerService customerService, SecurityContextHelper securityContextHelper) {
         this.customerService = customerService;
         this.securityContextHelper = securityContextHelper;
+    }
+
+    /** Internal, minimal name lookup used to label transfer counterparties. */
+    @PostMapping("/internal/display-names")
+    public ResponseEntity<Map<UUID, String>> getDisplayNamesForTransferParticipants(
+            @RequestHeader(value = "X-Internal-Service-Token", required = false) String suppliedToken,
+            @Valid @RequestBody CustomerDisplayNamesRequest request) {
+        if (internalServiceToken == null || internalServiceToken.isBlank()
+                || suppliedToken == null
+                || !MessageDigest.isEqual(internalServiceToken.getBytes(StandardCharsets.UTF_8),
+                                          suppliedToken.getBytes(StandardCharsets.UTF_8))) {
+            throw new com.vigilia.customer.exception.ForbiddenException("Internal service authentication failed");
+        }
+        return ResponseEntity.ok(customerService.getDisplayNamesByUserIds(request.getUserIds()));
     }
 
     // =========================================================================

@@ -23,8 +23,10 @@ import java.util.UUID;
 
 /**
  * Asynchronous Outbox Event Relay service for Risk Management Service.
- * Guarantees at-least-once delivery of REVIEW_DECISION_COMPLETED events
- * to Transaction Service (/internal/transactions/events) with exponential retry backoff.
+ * Delivers REVIEW_DECISION_COMPLETED events to Transaction Service
+ * (/internal/transactions/events) with exponential retry backoff. Transient
+ * delivery failures remain pending so a resolved risk case cannot leave wallet
+ * funds held permanently.
  */
 @Service
 public class RiskOutboxRelayService {
@@ -37,6 +39,7 @@ public class RiskOutboxRelayService {
     private final boolean relayEnabled;
     private final int maxAttempts;
     private final String internalServiceToken;
+    private final ReviewService reviewService;
 
     public RiskOutboxRelayService(
             OutboxEventRepository outboxEventRepository,
@@ -44,7 +47,17 @@ public class RiskOutboxRelayService {
             RestClient transactionRestClient,
             boolean relayEnabled,
             int maxAttempts) {
-        this(outboxEventRepository, objectMapper, transactionRestClient, relayEnabled, maxAttempts, "");
+        this(outboxEventRepository, objectMapper, transactionRestClient, relayEnabled, maxAttempts, "", null);
+    }
+
+    public RiskOutboxRelayService(
+            OutboxEventRepository outboxEventRepository,
+            ObjectMapper objectMapper,
+            RestClient transactionRestClient,
+            boolean relayEnabled,
+            int maxAttempts,
+            String internalServiceToken) {
+        this(outboxEventRepository, objectMapper, transactionRestClient, relayEnabled, maxAttempts, internalServiceToken, null);
     }
 
     @Autowired
@@ -54,19 +67,38 @@ public class RiskOutboxRelayService {
             @Qualifier("transactionRestClient") RestClient transactionRestClient,
             @Value("${risk.outbox.relay.enabled:true}") boolean relayEnabled,
             @Value("${risk.outbox.relay.max-attempts:5}") int maxAttempts,
-            @Value("${vigilia.internal.service-token:}") String internalServiceToken) {
+            @Value("${vigilia.internal.service-token:}") String internalServiceToken,
+            ReviewService reviewService) {
         this.outboxEventRepository = outboxEventRepository;
         this.objectMapper = objectMapper;
         this.transactionRestClient = transactionRestClient;
         this.relayEnabled = relayEnabled;
         this.maxAttempts = maxAttempts;
         this.internalServiceToken = internalServiceToken != null ? internalServiceToken : "";
+        this.reviewService = reviewService;
     }
 
     @Scheduled(fixedDelayString = "${risk.outbox.relay.delay-ms:2000}")
     public void relayPendingEvents() {
         if (!relayEnabled) {
             return;
+        }
+
+        // Recover valid decisions that an older relay version exhausted and
+        // marked FAILED. Malformed payloads remain failed for investigation.
+        for (OutboxEventEntity event : outboxEventRepository.findByEventTypeAndStatus("REVIEW_DECISION_COMPLETED", "FAILED")) {
+            try {
+                JsonNode payload = objectMapper.readTree(event.getPayload());
+                if (payload.isObject() && payload.hasNonNull("transactionId") && payload.hasNonNull("decision")) {
+                    event.setStatus("PENDING");
+                    event.setNextAttemptAt(Instant.now());
+                    outboxEventRepository.save(event);
+                    log.warn("[RISK-OUTBOX] Requeued previously failed review decision [id={}]", event.getId());
+                }
+            } catch (Exception ex) {
+                log.error("[RISK-OUTBOX] Keeping malformed failed review event for manual repair [id={}]: {}",
+                        event.getId(), ex.getMessage());
+            }
         }
 
         List<OutboxEventEntity> pendingEvents = outboxEventRepository.findPendingReady(Instant.now());
@@ -146,6 +178,12 @@ public class RiskOutboxRelayService {
                     .retrieve()
                     .toBodilessEntity();
 
+            // The transaction service has committed the decision and wallet
+            // ledger effects. Only now publish the case as resolved to analysts.
+            if (reviewService != null && payloadNode.hasNonNull("caseId")) {
+                reviewService.markDecisionCompleted(UUID.fromString(payloadNode.get("caseId").asText()));
+            }
+
             event.setStatus("PUBLISHED");
             event.setPublishedAt(Instant.now());
             outboxEventRepository.save(event);
@@ -157,14 +195,16 @@ public class RiskOutboxRelayService {
             int attempts = (event.getAttempts() != null ? event.getAttempts() : 0) + 1;
             event.setAttempts(attempts);
 
+            // Keep retrying after maxAttempts. The risk case is already committed
+            // as RESOLVED, so permanently failing this event can leave the
+            // transaction and its wallet hold in PENDING_REVIEW forever.
+            long backoffSeconds = Math.min(300L, 5L * (1L << Math.min(attempts - 1, 6)));
+            event.setNextAttemptAt(Instant.now().plusSeconds(backoffSeconds));
             if (attempts >= maxAttempts) {
-                event.setStatus("FAILED");
-                log.error("[RISK-OUTBOX] Échec définitif de livraison de l'événement [id={}, tentatives={}/{}]: {}",
-                        event.getId(), attempts, maxAttempts, ex.getMessage());
+                log.error("[RISK-OUTBOX] Delivery still failing after {} attempts; keeping event pending [id={}, retryIn={}s]: {}",
+                        attempts, event.getId(), backoffSeconds, ex.getMessage());
             } else {
-                long backoffSeconds = 5L * (1L << Math.min(attempts - 1, 5));
-                event.setNextAttemptAt(Instant.now().plusSeconds(backoffSeconds));
-                log.warn("[RISK-OUTBOX] Échec temporaire de livraison vers Transaction Service [id={}, tentative={}/{}, retryIn={}s]: {}",
+                log.warn("[RISK-OUTBOX] Temporary delivery failure [id={}, attempt={}/{}, retryIn={}s]: {}",
                         event.getId(), attempts, maxAttempts, backoffSeconds, ex.getMessage());
             }
 

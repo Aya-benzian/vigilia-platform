@@ -23,6 +23,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.Period;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -67,6 +68,14 @@ public class CustomerServiceImpl implements CustomerService {
         CustomerEntity customer = customerRepository.findById(customerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Profil client introuvable avec l'identifiant " + customerId));
         return mapToCustomerResponse(customer);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<UUID, String> getDisplayNamesByUserIds(List<UUID> userIds) {
+        if (userIds == null || userIds.isEmpty()) return Map.of();
+        return customerRepository.findAllByUserIdIn(userIds).stream()
+                .collect(Collectors.toMap(CustomerEntity::getUserId, CustomerEntity::getFullName, (first, ignored) -> first));
     }
 
     @Override
@@ -216,6 +225,15 @@ public class CustomerServiceImpl implements CustomerService {
         String maskedDisplayName = maskFullName(customer.getFullName());
 
         return CustomerLookupResponse.found(customer.getAccountNumber(), maskedDisplayName);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public com.vigilia.customer.dto.CustomerAccountResolutionResponse resolveAccountNumber(String accountNumber) {
+        if (accountNumber == null || accountNumber.isBlank()) throw new ResourceNotFoundException("Compte destinataire introuvable");
+        CustomerEntity customer = customerRepository.findByAccountNumber(accountNumber.trim().replaceAll("\\s+", "").toUpperCase())
+                .orElseThrow(() -> new ResourceNotFoundException("Compte destinataire introuvable"));
+        return new com.vigilia.customer.dto.CustomerAccountResolutionResponse(customer.getUserId(), customer.getAccountNumber());
     }
 
     @Override

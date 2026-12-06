@@ -77,6 +77,10 @@ public class PurchaseFeatureCalculator {
 
         Map<String, Object> f = new HashMap<>();
 
+        String rawCategory        = req.getMerchantCategory();
+        String trimmedCategory    = (rawCategory == null || rawCategory.isBlank()) ? null : rawCategory.trim();
+        String normalizedCategory = trimmedCategory != null ? trimmedCategory : "unknown";
+
         // 1. Basics (10)
         f.put("amount",                     amount);
         f.put("log_amount",                 Math.log1p(amount));
@@ -87,7 +91,7 @@ public class PurchaseFeatureCalculator {
         f.put("customer_age",               req.getCustomerAge() != null ? req.getCustomerAge().doubleValue() : 0.0);
         f.put("distance_home_merchant_km",  computeDistanceKm(req));
         f.put("city_pop_log",               Math.log1p(req.getCityPopulation() != null ? req.getCityPopulation() : 0));
-        f.put("merchant_category",          req.getMerchantCategory() != null ? req.getMerchantCategory() : "unknown");
+        f.put("merchant_category",          normalizedCategory);
 
         // 2. Spending stats (5)
         double[] spendingStats = computeSpendingStats(history, amount);
@@ -100,7 +104,7 @@ public class PurchaseFeatureCalculator {
         // 3. Habits (5)
         double distKm = computeDistanceKm(req);
         double[] habitStats = computeHabitStats(history, amount, hourOfDay,
-                req.getMerchantCategory(), req.getMerchantId(), distKm, req);
+                trimmedCategory, req.getMerchantId(), distKm, req);
         f.put("hour_share",                 habitStats[0]);
         f.put("category_share",             habitStats[1]);
         f.put("merchant_visit_count",       (int) habitStats[2]);
@@ -126,10 +130,10 @@ public class PurchaseFeatureCalculator {
         f.put("time_since_last_txn_s",      timeSinceLast);
 
         // 5. Novelty & reliability (4)
-        String cat    = req.getMerchantCategory();
         int merchantVisitCount = (int) habitStats[2];
         boolean isNewMerchant  = (merchantVisitCount == 0);
-        boolean isNewCategory  = cat == null || history.stream().noneMatch(h -> cat.equals(h.getCategory()));
+        boolean isNewCategory  = trimmedCategory == null
+                || history.stream().noneMatch(h -> trimmedCategory.equals(h.getCategory()));
         int historyLength      = history.size();
         double daysSinceFirst  = history.isEmpty() ? 0.0
                 : (txTime.getEpochSecond() - history.get(0).getOccurredAt().getEpochSecond()) / 86400.0;

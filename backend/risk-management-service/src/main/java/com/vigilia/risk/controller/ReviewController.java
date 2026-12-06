@@ -1,6 +1,7 @@
 package com.vigilia.risk.controller;
 
 import com.vigilia.risk.dto.AnalystDecisionRequest;
+import com.vigilia.risk.dto.AnalystDecisionResponse;
 import com.vigilia.risk.dto.ApiResponse;
 import com.vigilia.risk.entity.ReviewCaseEntity;
 import com.vigilia.risk.entity.ReviewDecisionEntity;
@@ -9,6 +10,7 @@ import com.vigilia.risk.service.ReviewService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
@@ -25,7 +27,7 @@ import java.util.UUID;
  *
  * Routes aligned with contracts/api/risk-openapi.yaml:
  *
- * GET  /api/v1/risk/reviews/pending              → list cases in OPEN / PENDING_REVIEW status (contract: listPendingReviews)
+ * GET  /api/v1/risk/reviews/pending              → list all active cases awaiting final review
  * GET  /api/v1/risk/reviews/{caseId}             → get a specific case
  * POST /api/v1/risk/reviews/{caseId}/claim       → claim a case (assign to analyst)
  * POST /api/v1/risk/reviews/{caseId}/decision    → submit final APPROVED/REJECTED decision (contract: submitAnalystDecision)
@@ -48,7 +50,7 @@ public class ReviewController {
     }
 
     /**
-     * Lists cases pending human review (status = OPEN).
+     * Lists all active cases, including those awaiting customer confirmation and those assigned to an analyst.
      * Route aligned with the contract: GET /api/v1/risk/reviews/pending
      */
     @GetMapping("/pending")
@@ -83,11 +85,22 @@ public class ReviewController {
      * Only APPROVED and REJECTED are accepted; PENDING_REVIEW is rejected with 400.
      */
     @PostMapping("/{caseId}/decision")
-    public ResponseEntity<ApiResponse<ReviewDecisionEntity>> submitDecision(
+    public ResponseEntity<ApiResponse<AnalystDecisionResponse>> submitDecision(
             @PathVariable UUID caseId,
             @RequestBody @Valid AnalystDecisionRequest decisionRequest) {
         ReviewDecisionEntity decision = reviewService.submitDecision(caseId, decisionRequest);
-        return ResponseEntity.ok(ApiResponse.of(decision));
+        return ResponseEntity.ok(ApiResponse.of(toResponse(decision)));
+    }
+
+    private AnalystDecisionResponse toResponse(ReviewDecisionEntity decision) {
+        return new AnalystDecisionResponse(
+                decision.getId(),
+                decision.getReviewCase().getId(),
+                decision.getDecision(),
+                decision.getReasonCode(),
+                decision.getNotes(),
+                decision.getCreatedAt(),
+                decision.getReviewCase().getStatus());
     }
 
     /**
@@ -126,5 +139,24 @@ public class ReviewController {
         public void setAnalystId(UUID analystId) { this.analystId = analystId; }
         public String getNote() { return note; }
         public void setNote(String note) { this.note = note; }
+    }
+
+    public static class EscalationRequest {
+        @NotBlank(message = "analystId is required")
+        private String analystId;
+
+        @NotBlank(message = "reason is required")
+        @Size(min = 5, max = 500, message = "reason must be between 5 and 500 characters")
+        private String reason;
+
+        @Size(max = 50, message = "reasonCode must not exceed 50 characters")
+        private String reasonCode;
+
+        public String getAnalystId() { return analystId; }
+        public void setAnalystId(String analystId) { this.analystId = analystId; }
+        public String getReason() { return reason; }
+        public void setReason(String reason) { this.reason = reason; }
+        public String getReasonCode() { return reasonCode; }
+        public void setReasonCode(String reasonCode) { this.reasonCode = reasonCode; }
     }
 }

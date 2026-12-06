@@ -95,7 +95,7 @@ public interface CustomerActivityRepository extends JpaRepository<CustomerActivi
                                                               @Param("before") Instant before);
 
     // -------------------------------------------------------------------------
-    // Transfer OUT feature queries (20 features — transfer-v2, sender perspective)
+    // Transfer OUT feature queries (22 features — transfer-v2, sender perspective)
     // -------------------------------------------------------------------------
 
     /** All TRANSFER activity rows sent by a customer before a given timestamp. */

@@ -19,7 +19,10 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.UUID;
 
@@ -31,6 +34,7 @@ public class AuthController {
     private static final String CORRELATION_ID_HEADER = "X-Correlation-Id";
 
     private final AuthService authService;
+    @Value("${vigilia.internal.service-token:}") private String internalServiceToken;
 
     public AuthController(AuthService authService) {
         this.authService = authService;
@@ -103,6 +107,17 @@ public class AuthController {
         UserSummaryDto userSummary = authService.getCurrentUser(userId);
 
         return ResponseEntity.ok(ApiResponse.success(userSummary, "Profil récupéré avec succès"));
+    }
+
+    @GetMapping("/internal/users/{userId}/contact")
+    public ResponseEntity<ApiResponse<java.util.Map<String, String>>> getInternalContact(
+            @org.springframework.web.bind.annotation.PathVariable UUID userId,
+            @RequestHeader(name = "X-Internal-Service-Token", required = false) String suppliedToken) {
+        if (internalServiceToken.isBlank() || !internalServiceToken.equals(suppliedToken)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Internal service authentication failed");
+        }
+        UserSummaryDto user = authService.getCurrentUser(userId);
+        return ResponseEntity.ok(ApiResponse.success(java.util.Map.of("email", user.getEmail()), "Contact retrieved"));
     }
 
     private String resolveClientIp(HttpServletRequest request) {

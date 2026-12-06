@@ -42,6 +42,8 @@ import java.util.UUID;
  *  3. ML call → on failure → PENDING_REVIEW / FALLBACK_ML_FAILURE (never APPROVED)
  *  4. High uncertainty → PENDING_REVIEW / UNCERTAINTY
  *  5. probability >= reject_threshold → REJECTED / POLICY_REJECT
+ *  5b. Severe balance drain on transfer → PENDING_REVIEW / HIGH_RISK_BALANCE_DRAIN
+ *  5c. Conformal ambiguity (is_ambiguous or AMBIGUOUS/EMPTY status) → PENDING_REVIEW / CONFORMAL_AMBIGUOUS
  *  6. probability <= approve_threshold → APPROVED / POLICY_APPROVE
  *  7. Ambiguous zone (between thresholds) → PENDING_REVIEW / AMBIGUOUS_ZONE
  *
@@ -202,6 +204,14 @@ public class RiskEvaluationService {
             }
         }
 
+        // 5c. Conformal Prediction ambiguity guardrail (AMBIGUOUS or EMPTY conformal set -> never auto-approve)
+        if (isConformalAmbiguous(ml)) {
+            log.info("[RISK] Conformal ambiguity detected (status={}, set={}, isAmbiguous={}) for transactionId={}",
+                    ml.getConformalStatus(), ml.getPredictionSet(), ml.getIsAmbiguous(), transactionId);
+            return persistAndOpenReview(request, policy, mlStatus, ml, probability, shapValues,
+                    "CONFORMAL_AMBIGUOUS", "MEDIUM");
+        }
+
         // 6. Approve
         if (probability != null && probability.compareTo(approveThreshold) <= 0) {
             log.info("[RISK] APPROVED probability={} <= threshold={} for transactionId={}",
@@ -356,8 +366,8 @@ public class RiskEvaluationService {
             e.setPredictionLabel(ml.getLabel());  // M2: label replaces prediction
             e.setFraudProbability(probability);
             e.setUncertainty(toBigDecimal(ml.getUncertainty()));
-            if (ml.getInferenceMs() != null && ml.getInferenceMs() >= 0) {
-                e.setInferenceMs(ml.getInferenceMs());
+            if (ml.getInferenceMs() != null && Double.isFinite(ml.getInferenceMs()) && ml.getInferenceMs() >= 0.0) {
+                e.setInferenceMs((int) Math.round(ml.getInferenceMs()));
             }
         }
         return e;
@@ -461,6 +471,14 @@ public class RiskEvaluationService {
                 entity.getDecisionReason(),
                 entity.getCreatedAt()
         );
+    }
+
+    private boolean isConformalAmbiguous(MlPredictionResponse ml) {
+        if (Boolean.TRUE.equals(ml.getIsAmbiguous())) {
+            return true;
+        }
+        String status = ml.getConformalStatus();
+        return "AMBIGUOUS".equalsIgnoreCase(status) || "EMPTY".equalsIgnoreCase(status);
     }
 
     private BigDecimal toBigDecimal(Double value) {

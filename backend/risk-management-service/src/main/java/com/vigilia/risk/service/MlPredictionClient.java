@@ -12,6 +12,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -20,9 +21,15 @@ import java.util.UUID;
  *
  * Supported domains:
  *   - Purchase Prediction:  POST /predict/purchase — feature_spec version: purchase-v2 (29 features)
- *   - Transfer Prediction:  POST /predict/transfer — feature_spec version: transfer-v2 (20 features)
+ *   - Transfer Prediction:  POST /predict/transfer — feature_spec version: transfer-v2 (22 features)
  *   - Purchase Explanation: POST /explain/purchase — feature_spec version: purchase-v2 (29 features)
- *   - Transfer Explanation: POST /explain/transfer — feature_spec version: transfer-v2 (20 features)
+ *   - Transfer Explanation: POST /explain/transfer — feature_spec version: transfer-v2 (22 features)
+ *
+ * Contract versioning:
+ *   - {@code feature_spec_version} ("purchase-v2", "transfer-v2") identifies the canonical
+ *     feature schema contract validated by M2 FeatureSpecValidator (HTTP 409 on mismatch).
+ *     It is intentionally independent of the MLflow model artifact version (e.g., v3 models
+ *     returned in {@code model_version}).
  *
  * Timeouts are configurable via application.properties:
  *   risk.ml.url           → base URL (default: http://ml-serving:8000)
@@ -196,7 +203,7 @@ public class MlPredictionClient {
     }
 
     /**
-     * Calls POST /explain/transfer with specification transfer-v2 (20 features).
+     * Calls POST /explain/transfer with specification transfer-v2 (22 features).
      */
     public MlExplanationResponse explainTransfer(String requestId, Map<String, Object> features) {
         return executeExplainCall("/explain/transfer", "transfer-v2", requestId, features);
@@ -303,7 +310,16 @@ public class MlPredictionClient {
         private String featureSpecVersion;
 
         @JsonProperty("inference_ms")
-        private Integer inferenceMs;
+        private Double inferenceMs;
+
+        @JsonProperty("prediction_set")
+        private List<String> predictionSet;
+
+        @JsonProperty("conformal_status")
+        private String conformalStatus;
+
+        @JsonProperty("is_ambiguous")
+        private Boolean isAmbiguous;
 
         /** Features computed and used for this prediction (cached for SHAP explainability). */
         @JsonIgnore
@@ -333,8 +349,17 @@ public class MlPredictionClient {
         public String getFeatureSpecVersion() { return featureSpecVersion; }
         public void setFeatureSpecVersion(String featureSpecVersion) { this.featureSpecVersion = featureSpecVersion; }
 
-        public Integer getInferenceMs() { return inferenceMs; }
-        public void setInferenceMs(Integer inferenceMs) { this.inferenceMs = inferenceMs; }
+        public Double getInferenceMs() { return inferenceMs; }
+        public void setInferenceMs(Double inferenceMs) { this.inferenceMs = inferenceMs; }
+
+        public List<String> getPredictionSet() { return predictionSet; }
+        public void setPredictionSet(List<String> predictionSet) { this.predictionSet = predictionSet; }
+
+        public String getConformalStatus() { return conformalStatus; }
+        public void setConformalStatus(String conformalStatus) { this.conformalStatus = conformalStatus; }
+
+        public Boolean getIsAmbiguous() { return isAmbiguous; }
+        public void setIsAmbiguous(Boolean isAmbiguous) { this.isAmbiguous = isAmbiguous; }
 
         public Map<String, Object> getFeatures() { return features; }
         public void setFeatures(Map<String, Object> features) { this.features = features; }
@@ -358,7 +383,7 @@ public class MlPredictionClient {
         public Double getFraud_probability() { return getFraudProbability(); }
         public void setFraud_probability(Double fraudProbability) { setFraudProbability(fraudProbability); }
         @com.fasterxml.jackson.annotation.JsonIgnore
-        public Integer getInference_ms() { return getInferenceMs(); }
-        public void setInference_ms(Integer inferenceMs) { setInferenceMs(inferenceMs); }
+        public Double getInference_ms() { return getInferenceMs(); }
+        public void setInference_ms(Double inferenceMs) { setInferenceMs(inferenceMs); }
     }
 }

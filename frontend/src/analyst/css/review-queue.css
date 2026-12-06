@@ -628,6 +628,19 @@ svg {
   color: var(--rq-copper);
 }
 
+.rq-case-status {
+  width: fit-content;
+  border-radius: 9999px;
+  padding: 2px 7px;
+  font-size: 10px;
+  line-height: 1.35;
+  font-weight: 700;
+}
+
+.rq-case-status-open { color: var(--rq-blue); background: var(--rq-ice); }
+.rq-case-status-assigned { color: #6d28d9; background: #f3e8ff; }
+.rq-case-status-waiting { color: #b45309; background: #fff7ed; }
+
 .rq-tx-code {
   font-size: 11.5px;
   color: var(--rq-muted);

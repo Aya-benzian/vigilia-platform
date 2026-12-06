@@ -11,6 +11,8 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Map;
 import java.util.UUID;
@@ -22,6 +24,7 @@ public class NotificationController {
 
     private final NotificationService notificationService;
     private final SecurityContextHelper securityContextHelper;
+    @Value("${vigilia.internal.service-token:}") private String internalServiceToken;
 
     public NotificationController(
             NotificationService notificationService,
@@ -67,6 +70,21 @@ public class NotificationController {
         NotificationResponse created = notificationService.createFromOutboxEvent(payload);
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(ApiResponse.of(created));
     }
+
+    @PostMapping("/internal/security-code")
+    @Operation(summary = "Send a one-time transfer confirmation code through the configured email provider")
+    public ResponseEntity<ApiResponse<Map<String, Boolean>>> sendSecurityCode(
+            @RequestBody SecurityCodeRequest body,
+            @RequestHeader(name = "X-Internal-Service-Token", required = false) String suppliedToken) {
+        if (internalServiceToken.isBlank() || !internalServiceToken.equals(suppliedToken)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Internal service authentication failed");
+        }
+        boolean sent = notificationService.sendReviewVerificationCode(body.customerId(), body.transactionId(), body.code());
+        if (!sent) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Configured email delivery is unavailable");
+        return ResponseEntity.accepted().body(ApiResponse.of(Map.of("sent", true)));
+    }
+
+    public record SecurityCodeRequest(UUID customerId, UUID transactionId, String code) {}
 
     @PatchMapping("/{id}/read")
     @Operation(summary = "Mark a notification as read")

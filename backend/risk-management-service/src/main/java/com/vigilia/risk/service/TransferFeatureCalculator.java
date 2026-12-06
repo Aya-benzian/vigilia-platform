@@ -18,9 +18,10 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Computes the canonical 20 Transfer features required by ML Serving (transfer-v2).
+ * Computes the canonical 22 Transfer features required by ML Serving (transfer-v2).
  *
- * Feature definitions mirror cross_domain_features.py#TRANSFER_COLUMNS_20 exactly
+ * Feature definitions mirror cross_domain_features.py#TRANSFER_COLUMNS_22 and
+ * ml/training/artifacts/feature_spec.json (transfer-v2, 22 features)
  * to avoid training-serving skew. All rolling windows are strictly point-in-time.
  *
  * Cold-start defaults from feature_spec.json are applied when no history exists:
@@ -28,7 +29,7 @@ import java.util.UUID;
  *   - is_new_recipient: 1
  *   - all count/amount stats: 0
  *
- * Feature groups (20 total):
+ * Feature groups (22 total):
  *  1. Basics          (4): amount, log_amount, hour_of_day, day_of_week
  *  2. Sender habits   (5): sender_avg_amount, sender_std_amount, sender_max_amount,
  *                           amount_to_avg_ratio, sender_amount_zscore
@@ -36,7 +37,8 @@ import java.util.UUID;
  *                           days_since_last_pair_transfer, distinct_recipients_30d
  *  4. Mule pattern    (2): recipient_inbound_count_24h, recipient_unique_senders_24h
  *  5. Velocity        (2): sender_txn_count_1h, sender_txn_count_24h
- *  6. Balance         (2): amount_to_balance_ratio, history_length
+ *  6. Balance & reliability (4): amount_to_balance_ratio, history_length,
+ *                                balance_drain_pct, cold_start_drain_interaction
  */
 @Component
 public class TransferFeatureCalculator {
@@ -53,7 +55,7 @@ public class TransferFeatureCalculator {
     }
 
     /**
-     * Builds the full 20-feature map for a Transfer transaction.
+     * Builds the full 22-feature map for a Transfer transaction.
      * All history queries use {@code req.getTimestamp()} as the exclusive upper bound.
      *
      * @param req the current risk evaluation request (sender perspective)

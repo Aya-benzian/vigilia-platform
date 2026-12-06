@@ -1,1465 +1,242 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Vigilia — Case Investigation</title>
+  <title>Vigilia — My Investigations</title>
   <link rel="icon" type="image/png" href="../favicon.png" />
-
-  <!-- Google Fonts: Geist Sans & Geist Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700;800&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-
-  <!-- Base Vigilia Design System Stylesheets -->
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/variables.css" />
   <link rel="stylesheet" href="/css/layout.css" />
-  <link rel="stylesheet" href="/css/dashboard.css" />
-
-  <!-- Bulletproof Embedded CSS for Case Investigation Workspace -->
-  <style>
-    /* ── Reset & Body Lock ── */
-    html, body {
-      margin: 0;
-      padding: 0;
-      height: 100vh;
-      overflow: hidden;
-      font-family: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      background-color: #f0f4fa;
-      color: #0f172a;
-      -webkit-font-smoothing: antialiased;
-    }
-
-    *, *::before, *::after {
-      box-sizing: border-box;
-    }
-
-    .app-shell {
-      display: flex;
-      height: 100vh;
-      width: 100vw;
-      overflow: hidden;
-    }
-
-    /* ── Global SVG Guard ── */
-    svg {
-      display: inline-block;
-      vertical-align: middle;
-      max-width: 100%;
-    }
-
-    /* ── Top Navbar ── */
-    .app-main-wrapper {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      height: 100vh;
-      overflow: hidden;
-      min-width: 0;
-    }
-
-    /* ── Main Stage Scrollable ── */
-    .main-stage {
-      flex: 1;
-      height: calc(100vh - 58px);
-      overflow-y: auto;
-      overflow-x: hidden;
-      padding: 18px 24px 35px;
-      background-color: #f0f4fa;
-      box-sizing: border-box;
-    }
-
-    /* ── 1. Case Context Header Bar (Top Strip) ── */
-    .ci-case-bar {
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-radius: 14px;
-      padding: 0.85rem 1.25rem;
-      margin-bottom: 1rem;
-      box-shadow: 0 2px 8px -1px rgba(15, 23, 42, 0.03);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 1rem;
-    }
-
-    .ci-meta-group {
-      display: flex;
-      align-items: center;
-      gap: 1.75rem;
-      flex-wrap: wrap;
-    }
-
-    .ci-meta-item {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-
-    .ci-meta-label {
-      font-size: 0.72rem;
-      font-weight: 600;
-      color: #64748b;
-    }
-
-    .ci-meta-val-row {
-      display: flex;
-      align-items: center;
-      gap: 0.4rem;
-    }
-
-    .ci-meta-code {
-      font-size: 1.1rem;
-      font-weight: 800;
-      color: #0f172a;
-      font-family: 'Geist Mono', monospace;
-      letter-spacing: -0.02em;
-    }
-
-    .ci-meta-tx {
-      font-size: 0.92rem;
-      font-weight: 700;
-      color: #0f172a;
-      font-family: 'Geist Mono', monospace;
-    }
-
-    .ci-icon-copy {
-      color: #94a3b8;
-      cursor: pointer;
-      display: inline-flex;
-      transition: color 0.15s;
-    }
-
-    .ci-icon-copy:hover {
-      color: #2563eb;
-    }
-
-    .ci-meta-date {
-      font-size: 0.86rem;
-      font-weight: 600;
-      color: #0f172a;
-    }
-
-    .ci-meta-amount {
-      font-size: 1.1rem;
-      font-weight: 800;
-      color: #0f172a;
-      font-variant-numeric: tabular-nums;
-    }
-
-    .ci-domain-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.35rem;
-      padding: 0.22rem 0.65rem;
-      border-radius: 9999px;
-      font-size: 0.76rem;
-      font-weight: 700;
-      background: #f3e8ff;
-      color: #7c3aed;
-    }
-
-    .ci-domain-badge svg {
-      width: 12px !important;
-      height: 12px !important;
-    }
-
-    .ci-status-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.35rem;
-      padding: 0.25rem 0.75rem;
-      border-radius: 9999px;
-      font-size: 0.76rem;
-      font-weight: 700;
-      background: #eff6ff;
-      color: #2563eb;
-    }
-
-    .ci-status-dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: #2563eb;
-    }
-
-    /* Advisory Callout (Right side of Bar) */
-    .ci-advisory-box {
-      background: #fff7ed;
-      border: 1px solid #fed7aa;
-      border-radius: 10px;
-      padding: 0.55rem 0.85rem;
-      display: flex;
-      align-items: center;
-      gap: 0.6rem;
-      max-width: 320px;
-    }
-
-    .ci-advisory-box svg {
-      width: 16px !important;
-      height: 16px !important;
-      color: #ea580c;
-      flex-shrink: 0;
-    }
-
-    .ci-advisory-text {
-      font-size: 0.72rem;
-      color: #9a3412;
-      line-height: 1.35;
-      font-weight: 500;
-    }
-
-    /* ── 2. Two-Column Workspace Layout ── */
-    .ci-workspace-layout {
-      display: grid;
-      grid-template-columns: 2.3fr 1fr;
-      gap: 1.15rem;
-    }
-
-    /* Left Stream: Tabs + ML Diagnostic Cards */
-    .ci-stream-left {
-      display: flex;
-      flex-direction: column;
-      gap: 1rem;
-    }
-
-    /* Tab Navigation */
-    .ci-tabs-strip {
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-radius: 12px;
-      display: flex;
-      align-items: center;
-      padding: 0.25rem;
-      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.02);
-    }
-
-    .ci-tab-nav {
-      flex: 1;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.5rem;
-      padding: 0.65rem 1rem;
-      border: none;
-      background: transparent;
-      color: #64748b;
-      font-size: 0.84rem;
-      font-weight: 600;
-      cursor: pointer;
-      border-radius: 9px;
-      transition: all 0.15s ease;
-      position: relative;
-    }
-
-    .ci-tab-nav:hover {
-      color: #0f172a;
-    }
-
-    .ci-tab-nav.active {
-      color: #c05621;
-      font-weight: 700;
-      background: #fdf4ed;
-    }
-
-    .ci-tab-nav.active::after {
-      content: '';
-      position: absolute;
-      bottom: -4px;
-      left: 20%;
-      right: 20%;
-      height: 2.5px;
-      background: #ea580c;
-      border-radius: 2px;
-    }
-
-    .ci-tab-nav svg {
-      width: 15px !important;
-      height: 15px !important;
-      flex-shrink: 0;
-    }
-
-    /* ML Diagnostic Cards Grid */
-    .ci-ml-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 1rem;
-    }
-
-    .ci-card {
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-radius: 14px;
-      padding: 1.25rem 1.35rem;
-      box-shadow: 0 4px 16px -2px rgba(15, 23, 42, 0.03);
-      display: flex;
-      flex-direction: column;
-      position: relative;
-    }
-
-    .ci-card-title-row {
-      display: flex;
-      align-items: center;
-      gap: 0.55rem;
-      margin-bottom: 1rem;
-    }
-
-    .ci-card-title-row svg {
-      width: 16px !important;
-      height: 16px !important;
-      color: #0f172a;
-      flex-shrink: 0;
-    }
-
-    .ci-card-title {
-      font-size: 0.96rem;
-      font-weight: 700;
-      color: #0f172a;
-      margin: 0;
-    }
-
-    /* Score de Risque Card */
-    .ci-risk-content {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-      flex: 1;
-    }
-
-    .ci-dial-wrap {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      position: relative;
-      width: 150px;
-    }
-
-    .ci-dial-svg {
-      width: 150px;
-      height: 85px;
-      display: block;
-    }
-
-    .ci-dial-num {
-      font-size: 1.65rem;
-      font-weight: 800;
-      color: #0f172a;
-      line-height: 1;
-      margin-top: -30px;
-      font-variant-numeric: tabular-nums;
-      letter-spacing: -0.02em;
-    }
-
-    .ci-dial-sub {
-      font-size: 0.76rem;
-      font-weight: 700;
-      color: #ef4444;
-      margin-top: 4px;
-    }
-
-    .ci-divider-v {
-      width: 1px;
-      height: 75px;
-      border-left: 1px dashed #cbd5e1;
-    }
-
-    .ci-thresh-info {
-      display: flex;
-      flex-direction: column;
-      gap: 0.55rem;
-      flex: 1;
-    }
-
-    .ci-thresh-label {
-      font-size: 0.74rem;
-      color: #64748b;
-      font-family: 'Geist Mono', monospace;
-      font-weight: 600;
-    }
-
-    .ci-thresh-alert-box {
-      background: #fef2f2;
-      border: 1px solid #fecaca;
-      border-radius: 8px;
-      padding: 0.6rem 0.75rem;
-      display: flex;
-      flex-direction: column;
-      gap: 0.2rem;
-    }
-
-    .ci-thresh-alert-header {
-      display: flex;
-      align-items: center;
-      gap: 0.35rem;
-      font-size: 0.78rem;
-      font-weight: 700;
-      color: #dc2626;
-    }
-
-    .ci-thresh-alert-header svg {
-      width: 13px !important;
-      height: 13px !important;
-    }
-
-    .ci-thresh-alert-desc {
-      font-size: 0.7rem;
-      color: #991b1b;
-      line-height: 1.35;
-    }
-
-    /* Prédiction Conforme Card */
-    .ci-conformal-alert {
-      background: #fffbeb;
-      border: 1px solid #fde68a;
-      border-radius: 10px;
-      padding: 0.75rem 0.85rem;
-      display: flex;
-      gap: 0.6rem;
-      margin-bottom: 0.95rem;
-    }
-
-    .ci-conformal-alert svg {
-      width: 18px !important;
-      height: 18px !important;
-      color: #d97706;
-      flex-shrink: 0;
-      margin-top: 2px;
-    }
-
-    .ci-conf-bold {
-      font-size: 0.78rem;
-      font-weight: 700;
-      color: #b45309;
-      margin-bottom: 2px;
-    }
-
-    .ci-conf-desc {
-      font-size: 0.72rem;
-      color: #92400e;
-      line-height: 1.35;
-    }
-
-    .ci-conf-set-row {
-      background: #f8fafc;
-      border: 1px solid #e2e8f0;
-      border-radius: 8px;
-      padding: 0.55rem 0.85rem;
-      font-size: 0.78rem;
-      color: #475569;
-      font-family: 'Geist Mono', monospace;
-      font-weight: 600;
-    }
-
-    .ci-conf-set-val {
-      color: #0f172a;
-      font-weight: 700;
-    }
-
-    /* Attribution SHAP Bar Chart */
-    .ci-shap-chart {
-      display: flex;
-      flex-direction: column;
-      gap: 0.4rem;
-      margin-top: 0.25rem;
-    }
-
-    .ci-shap-row {
-      display: grid;
-      grid-template-columns: 110px 1fr 45px;
-      align-items: center;
-      gap: 0.6rem;
-      font-size: 0.72rem;
-    }
-
-    .ci-shap-feat {
-      color: #475569;
-      font-family: 'Geist Mono', monospace;
-      font-size: 0.71rem;
-      text-align: right;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .ci-shap-track {
-      position: relative;
-      height: 10px;
-      background: #f8fafc;
-      border-radius: 3px;
-      display: flex;
-      align-items: center;
-    }
-
-    .ci-shap-axis-center {
-      position: absolute;
-      left: 50%;
-      top: 0;
-      bottom: 0;
-      width: 1px;
-      background: #cbd5e1;
-    }
-
-    .ci-shap-bar {
-      position: absolute;
-      height: 8px;
-      border-radius: 2px;
-    }
-
-    .ci-shap-bar-pos {
-      left: 50%;
-      background: #f87171;
-    }
-
-    .ci-shap-bar-neg {
-      right: 50%;
-      background: #34d399;
-    }
-
-    .ci-shap-val {
-      font-family: 'Geist Mono', monospace;
-      font-size: 0.72rem;
-      font-weight: 700;
-      text-align: left;
-    }
-
-    .ci-val-pos { color: #dc2626; }
-    .ci-val-neg { color: #059669; }
-
-    .ci-shap-scale-row {
-      display: grid;
-      grid-template-columns: 110px 1fr 45px;
-      gap: 0.6rem;
-      margin-top: 0.35rem;
-      border-top: 1px solid #e2e8f0;
-      padding-top: 0.25rem;
-    }
-
-    .ci-shap-ticks {
-      display: flex;
-      justify-content: space-between;
-      font-size: 0.68rem;
-      color: #94a3b8;
-      font-family: 'Geist Mono', monospace;
-    }
-
-    /* Détection d'Anomalie (Isolation Forest Scatter) */
-    .ci-anomaly-art {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      height: 135px;
-      position: relative;
-    }
-
-    .ci-anomaly-svg {
-      width: 100%;
-      height: 130px;
-    }
-
-    .ci-anomaly-metrics {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 0.25rem;
-      margin-top: 0.5rem;
-    }
-
-    .ci-anom-score-lbl {
-      font-size: 0.72rem;
-      color: #64748b;
-      font-family: 'Geist Mono', monospace;
-    }
-
-    .ci-anom-score-val {
-      font-size: 1.25rem;
-      font-weight: 800;
-      color: #0f172a;
-      font-family: 'Geist Mono', monospace;
-      line-height: 1;
-    }
-
-    .ci-anom-badge-outlier {
-      display: inline-flex;
-      align-items: center;
-      background: #fee2e2;
-      color: #dc2626;
-      font-size: 0.72rem;
-      font-weight: 700;
-      padding: 0.15rem 0.55rem;
-      border-radius: 6px;
-      margin-top: 2px;
-      font-family: 'Geist Mono', monospace;
-    }
-
-    /* Bottom: Informations Complémentaires */
-    .ci-bottom-bar {
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-radius: 12px;
-      padding: 0.85rem 1.25rem;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.02);
-      flex-wrap: wrap;
-      gap: 1rem;
-    }
-
-    .ci-bottom-left {
-      display: flex;
-      align-items: center;
-      gap: 2rem;
-      flex-wrap: wrap;
-    }
-
-    .ci-bottom-title-row {
-      display: flex;
-      align-items: center;
-      gap: 0.45rem;
-      font-size: 0.84rem;
-      font-weight: 700;
-      color: #0f172a;
-    }
-
-    .ci-bottom-title-row svg {
-      width: 15px !important;
-      height: 15px !important;
-      color: #64748b;
-    }
-
-    .ci-bottom-data-item {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-
-    .ci-bottom-lbl {
-      font-size: 0.7rem;
-      color: #64748b;
-      font-weight: 500;
-    }
-
-    .ci-bottom-val-row {
-      display: flex;
-      align-items: center;
-      gap: 0.4rem;
-      font-size: 0.82rem;
-      font-weight: 700;
-      color: #0f172a;
-    }
-
-    .ci-bottom-val-row svg {
-      width: 14px !important;
-      height: 14px !important;
-    }
-
-    .ci-tag-critique {
-      background: #fee2e2;
-      color: #dc2626;
-      font-size: 0.68rem;
-      font-weight: 700;
-      padding: 0.15rem 0.45rem;
-      border-radius: 4px;
-    }
-
-    .ci-tag-moi {
-      background: #eff6ff;
-      color: #2563eb;
-      font-size: 0.68rem;
-      font-weight: 700;
-      padding: 0.15rem 0.45rem;
-      border-radius: 4px;
-    }
-
-    .ci-history-link {
-      font-size: 0.82rem;
-      font-weight: 600;
-      color: #2563eb;
-      text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-      gap: 0.35rem;
-    }
-
-    .ci-history-link:hover {
-      text-decoration: underline;
-    }
-
-    /* ── Right Column: The Decision Panel ── */
-    .ci-panel-right {
-      display: flex;
-      flex-direction: column;
-      gap: 1rem;
-    }
-
-    .ci-decision-card {
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-radius: 14px;
-      padding: 1.25rem 1.35rem;
-      box-shadow: 0 4px 16px -2px rgba(15, 23, 42, 0.04);
-      display: flex;
-      flex-direction: column;
-      gap: 1rem;
-    }
-
-    .ci-dec-header {
-      display: flex;
-      align-items: center;
-      gap: 0.55rem;
-    }
-
-    .ci-dec-header svg {
-      width: 18px !important;
-      height: 18px !important;
-      color: #0f172a;
-    }
-
-    .ci-dec-title {
-      font-size: 1.05rem;
-      font-weight: 800;
-      color: #0f172a;
-      margin: 0;
-    }
-
-    /* 3 Action Radio Option Cards */
-    .ci-action-options {
-      display: flex;
-      flex-direction: column;
-      gap: 0.65rem;
-    }
-
-    .ci-option-card {
-      display: flex;
-      align-items: flex-start;
-      gap: 0.75rem;
-      padding: 0.75rem 0.85rem;
-      border-radius: 10px;
-      border: 1.5px solid #e2e8f0;
-      background: #ffffff;
-      cursor: pointer;
-      transition: all 0.15s ease;
-      position: relative;
-    }
-
-    .ci-option-card:hover {
-      border-color: #cbd5e1;
-      background: #f8fafc;
-    }
-
-    /* Option 1: Approve (Selected by default or green) */
-    .ci-option-card.opt-approve.selected,
-    .ci-option-card.opt-approve:hover {
-      border-color: #10b981;
-      background: #f0fdf4;
-    }
-
-    /* Option 2: Reject */
-    .ci-option-card.opt-reject.selected {
-      border-color: #ef4444;
-      background: #fef2f2;
-    }
-
-    /* Option 3: Escalate */
-    .ci-option-card.opt-escalate.selected {
-      border-color: #f59e0b;
-      background: #fffbeb;
-    }
-
-    .ci-opt-radio {
-      width: 20px;
-      height: 20px;
-      border-radius: 50%;
-      border: 2px solid #cbd5e1;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-      margin-top: 1px;
-      transition: all 0.15s;
-    }
-
-    .opt-approve .ci-opt-radio {
-      border-color: #10b981;
-      background: #10b981;
-      color: #ffffff;
-    }
-
-    .opt-reject.selected .ci-opt-radio {
-      border-color: #ef4444;
-      background: #ef4444;
-      color: #ffffff;
-    }
-
-    .opt-escalate.selected .ci-opt-radio {
-      border-color: #f59e0b;
-      background: #f59e0b;
-      color: #ffffff;
-    }
-
-    .ci-opt-radio svg {
-      width: 12px !important;
-      height: 12px !important;
-    }
-
-    .ci-opt-content {
-      display: flex;
-      flex-direction: column;
-      gap: 1px;
-    }
-
-    .ci-opt-title {
-      font-size: 0.86rem;
-      font-weight: 700;
-      color: #0f172a;
-    }
-
-    .opt-approve .ci-opt-title { color: #047857; }
-    .opt-reject.selected .ci-opt-title { color: #b91c1c; }
-    .opt-escalate.selected .ci-opt-title { color: #b45309; }
-
-    .ci-opt-sub {
-      font-size: 0.72rem;
-      color: #64748b;
-      line-height: 1.3;
-    }
-
-    /* Decision Form Controls */
-    .ci-form-group {
-      display: flex;
-      flex-direction: column;
-      gap: 0.35rem;
-    }
-
-    .ci-form-label {
-      font-size: 0.78rem;
-      font-weight: 700;
-      color: #0f172a;
-    }
-
-    .ci-required {
-      color: #ef4444;
-    }
-
-    .ci-form-select {
-      width: 100%;
-      height: 38px;
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-radius: 8px;
-      padding: 0 0.75rem;
-      font-size: 0.82rem;
-      color: #0f172a;
-      outline: none;
-      transition: all 0.15s;
-      cursor: pointer;
-    }
-
-    .ci-form-select:focus {
-      border-color: #94a3b8;
-      box-shadow: 0 0 0 3px rgba(148, 163, 184, 0.15);
-    }
-
-    .ci-form-textarea {
-      width: 100%;
-      height: 75px;
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-radius: 8px;
-      padding: 0.65rem 0.75rem;
-      font-size: 0.8rem;
-      color: #0f172a;
-      outline: none;
-      font-family: inherit;
-      resize: vertical;
-      box-sizing: border-box;
-      transition: all 0.15s;
-    }
-
-    .ci-form-textarea:focus {
-      border-color: #94a3b8;
-      box-shadow: 0 0 0 3px rgba(148, 163, 184, 0.15);
-    }
-
-    .ci-char-counter {
-      font-size: 0.68rem;
-      color: #94a3b8;
-      text-align: right;
-      font-weight: 500;
-    }
-
-    /* Notes Internes Accordion */
-    .ci-accordion-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      background: #f8fafc;
-      border: 1px solid #e2e8f0;
-      border-radius: 8px;
-      padding: 0.55rem 0.75rem;
-      font-size: 0.78rem;
-      font-weight: 600;
-      color: #475569;
-      cursor: pointer;
-      user-select: none;
-    }
-
-    .ci-accordion-header svg {
-      width: 14px !important;
-      height: 14px !important;
-      color: #94a3b8;
-    }
-
-    /* Submit Button: Navy Pill */
-    .ci-btn-submit {
-      width: 100%;
-      height: 42px;
-      background: #091522;
-      color: #ffffff;
-      border: none;
-      border-radius: 9px;
-      font-size: 0.84rem;
-      font-weight: 700;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.5rem;
-      cursor: pointer;
-      transition: all 0.15s ease;
-      box-shadow: 0 2px 6px rgba(9, 21, 34, 0.15);
-    }
-
-    .ci-btn-submit:hover {
-      background: #1e293b;
-      transform: translateY(-1px);
-    }
-
-    .ci-btn-submit svg {
-      width: 15px !important;
-      height: 15px !important;
-    }
-  </style>
+  <link rel="stylesheet" href="css/case-investigation.css" />
 </head>
 <body>
-
-  <!-- Full Application Shell -->
   <div class="app-shell">
-
-    <!-- Reusable Analyst Sidebar Component -->
     <analyst-sidebar active="investigations" workspace="ANALYST WORKSPACE"></analyst-sidebar>
-
-    <!-- ── Main App Wrapper (Top Navbar + Stage) ────────────────── -->
     <div class="app-main-wrapper">
-
-      <!-- Shared Analyst Top Navbar Component -->
       <analyst-navbar search-placeholder="Search cases, transactions, or customers..."></analyst-navbar>
 
-      <!-- Main Stage -->
       <main class="main-stage">
-
-        <!-- 1. Case Context Header Bar (Top Strip) -->
-        <section class="ci-case-bar">
-          <div class="ci-meta-group">
-            <!-- Case ID -->
-            <div class="ci-meta-item">
-              <span class="ci-meta-label">Case ID</span>
-              <div class="ci-meta-val-row">
-                <span class="ci-meta-code" id="ciCaseCode">—</span>
-                <span class="ci-icon-copy" id="ciCopyCaseBtn" title="Copy Case ID">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-                </span>
-              </div>
-            </div>
-
-            <!-- Transaction ID -->
-            <div class="ci-meta-item">
-              <span class="ci-meta-label">Transaction ID</span>
-              <div class="ci-meta-val-row">
-                <span class="ci-meta-tx" id="ciTxCode">—</span>
-                <span class="ci-icon-copy" id="ciCopyTxBtn" title="Copy Transaction ID">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-                </span>
-              </div>
-            </div>
-
-            <!-- Date & Time -->
-            <div class="ci-meta-item">
-              <span class="ci-meta-label">Date &amp; Time</span>
-              <span class="ci-meta-date" id="ciMetaDate">—</span>
-            </div>
-
-            <!-- Domain -->
-            <div class="ci-meta-item">
-              <span class="ci-meta-label">Domain</span>
-              <span class="ci-domain-badge" id="ciDomainBadge">
-                <span>—</span>
-              </span>
-            </div>
-
-            <!-- Amount -->
-            <div class="ci-meta-item">
-              <span class="ci-meta-label">Amount</span>
-              <span class="ci-meta-amount" id="ciMetaAmount">—</span>
-            </div>
-
-            <!-- Status -->
-            <div class="ci-meta-item">
-              <span class="ci-meta-label">Status</span>
-              <span class="ci-status-badge" id="ciStatusBadge">
-                <span class="ci-status-dot"></span>
-                <span>Loading...</span>
-              </span>
-            </div>
+        <header class="ci-page-header">
+          <div>
+            <h1>My Investigations</h1>
+            <p>Review transaction evidence, understand model signals, and record your decision.</p>
           </div>
+          <a class="ci-back-link" href="review-queue.html">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/><path d="M20 12H9"/></svg>
+            Back to review queue
+          </a>
+        </header>
 
-          <!-- Advisory Callout (Right) -->
-          <div class="ci-advisory-box">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <circle cx="12" cy="12" r="10"></circle>
-              <line x1="12" y1="16" x2="12" y2="12"></line>
-              <line x1="12" y1="8" x2="12.01" y2="8"></line>
-            </svg>
-            <div class="ci-advisory-text">
-              L'évaluation du modèle est consultative. La responsabilité de la décision incombe à l'analyste.
-            </div>
+        <section class="ci-case-summary" aria-label="Case summary">
+          <div class="ci-summary-item ci-summary-case">
+            <span class="ci-summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h3"/></svg></span>
+            <div class="ci-summary-content"><span class="ci-summary-label">Case ID</span><div class="ci-summary-value-row"><strong class="ci-mono" id="ciCaseCode">—</strong><button class="ci-copy-btn" id="ciCopyCaseBtn" type="button" title="Copy case ID" aria-label="Copy case ID">⧉</button></div></div>
+          </div>
+          <div class="ci-summary-item ci-summary-tx">
+            <span class="ci-summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 7h14l-4-4M21 7l-4 4M17 17H3l4 4M3 17l4-4"/></svg></span>
+            <div class="ci-summary-content"><span class="ci-summary-label">Transaction ID</span><div class="ci-summary-value-row"><strong class="ci-mono" id="ciTxCode">—</strong><button class="ci-copy-btn" id="ciCopyTxBtn" type="button" title="Copy transaction ID" aria-label="Copy transaction ID">⧉</button></div></div>
+          </div>
+          <div class="ci-summary-item ci-summary-date">
+            <span class="ci-summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M8 14h3m-3 3h6"/></svg></span>
+            <div class="ci-summary-content"><span class="ci-summary-label">Date &amp; time</span><strong id="ciMetaDate">—</strong></div>
+          </div>
+          <div class="ci-summary-item ci-summary-domain">
+            <span class="ci-summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18m0-18a15 15 0 0 0 0 18"/></svg></span>
+            <div class="ci-summary-content"><span class="ci-summary-label">Domain</span><span class="ci-badge domain" id="ciDomainBadge">—</span></div>
+          </div>
+          <div class="ci-summary-item ci-summary-amount">
+            <span class="ci-summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v5c0 1.7 3.6 3 8 3 1.5 0 2.9-.2 4-.5M4 10v5c0 1.7 3.6 3 8 3h1m3-5c2.2.4 4 1.3 4 2.5s-2.7 2.5-6 2.5-6-1.1-6-2.5 2.7-2.5 6-2.5 6 1.1 6 2.5v4"/></svg></span>
+            <div class="ci-summary-content"><span class="ci-summary-label">Amount</span><strong id="ciMetaAmount">—</strong></div>
+          </div>
+          <div class="ci-summary-item ci-summary-status">
+            <span class="ci-summary-icon status" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 4 6v6c0 5 3.5 8 8 10 4.5-2 8-5 8-10V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></svg></span>
+            <div class="ci-summary-content"><span class="ci-summary-label">Status</span><span class="ci-badge status" id="ciStatusBadge"><span class="ci-status-dot"></span>—</span></div>
           </div>
         </section>
 
-        <!-- 2. Two-Column Workspace Layout -->
+        <nav class="ci-section-nav" aria-label="Investigation sections">
+          <div class="ci-section-nav-list" role="tablist" aria-orientation="horizontal">
+            <button class="ci-section-tab active" id="ciTabTransaction" type="button" role="tab" aria-selected="true" aria-controls="ciPanelTransaction" tabindex="0" data-section="ciPanelTransaction"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7m-7 4h7"/></svg>Transaction Details</button>
+            <button class="ci-section-tab" id="ciTabAnalysis" type="button" role="tab" aria-selected="false" aria-controls="ciPanelAnalysis" tabindex="-1" data-section="ciPanelAnalysis"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19h16M6 16l4-5 3 2 5-7"/><path d="M17 6h2v2"/></svg>AI Analysis</button>
+            <button class="ci-section-tab" id="ciTabClient" type="button" role="tab" aria-selected="false" aria-controls="ciPanelClient" tabindex="-1" data-section="ciPanelClient"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M17 8h4m-2-2v4M18 14a4 4 0 0 1 3 4v2"/></svg>Client Context</button>
+            <button class="ci-section-tab" id="ciTabRisk" type="button" role="tab" aria-selected="false" aria-controls="ciPanelRisk" tabindex="-1" data-section="ciPanelRisk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 4 6v6c0 5 3.5 8 8 10 4.5-2 8-5 8-10V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></svg>Risk Context</button>
+            <button class="ci-section-tab" id="ciTabHistory" type="button" role="tab" aria-selected="false" aria-controls="ciPanelHistory" tabindex="-1" data-section="ciPanelHistory"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Recent Client Activity</button>
+          </div>
+        </nav>
+
         <div class="ci-workspace-layout">
+        <div class="ci-dashboard-grid">
+          <section class="ci-panel ci-transaction-panel" id="ciPanelTransaction" role="tabpanel" tabindex="0" aria-labelledby="ciTabTransaction transactionTitle">
+            <div class="ci-panel-heading">
+              <div class="ci-panel-title-wrap">
+                <span class="ci-panel-icon blue ci-transaction-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h3"/></svg></span>
+                <div><h2 id="transactionTitle">Transaction details</h2><p>Activity under investigation</p></div>
+              </div>
+              <span class="ci-panel-kicker ci-transaction-kicker">TRANSACTION</span>
+            </div>
+            <dl class="ci-facts-list">
+              <div class="ci-fact-row"><dt><span class="ci-fact-label"><span class="ci-fact-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h3"/></svg></span>Transaction ID</span></dt><dd class="ci-fact-value"><span class="ci-mono" id="ciDetailTxId">—</span><button class="ci-copy-inline" id="ciCopyDetailTxBtn" type="button" title="Copy transaction ID" aria-label="Copy transaction ID">⧉</button></dd></div>
+              <div class="ci-fact-row"><dt><span class="ci-fact-label"><span class="ci-fact-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18"/></svg></span>Operation type</span></dt><dd class="ci-fact-value"><span class="ci-fact-type" id="ciDetailTxType">—</span></dd></div>
+              <div class="ci-fact-row"><dt><span class="ci-fact-label"><span class="ci-fact-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v5c0 1.7 3.6 3 8 3 4.4 0 8-1.3 8-3V5m-16 5v5c0 1.7 3.6 3 8 3"/></svg></span>Amount</span></dt><dd class="ci-fact-value"><span class="ci-mono" id="ciDetailTxAmount">—</span></dd></div>
+              <div class="ci-fact-row"><dt><span class="ci-fact-label"><span class="ci-fact-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10h18M5 10V6l7-3 7 3v4M5 10v10m14-10v10M3 20h18M9 20v-6h6v6"/></svg></span>Merchant / counterparty</span></dt><dd class="ci-fact-value"><span id="ciDetailCounterparty">—</span></dd></div>
+              <div class="ci-fact-row risk"><dt><span class="ci-fact-label"><span class="ci-fact-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 3.5 7v5c0 4.5 3.4 7.8 8.5 9 5.1-1.2 8.5-4.5 8.5-9V7L12 3Z"/><path d="M12 8v5m0 3h.01"/></svg></span>Model &amp; risk reason</span></dt><dd class="ci-fact-value"><span id="ciDetailRiskReason">—</span></dd></div>
+              <div class="ci-fact-row"><dt><span class="ci-fact-label"><span class="ci-fact-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>Recorded at (UTC)</span></dt><dd class="ci-fact-value"><span id="ciDetailTxDate">—</span></dd></div>
+              <div class="ci-fact-row status"><dt><span class="ci-fact-label"><span class="ci-fact-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg></span>Case status</span></dt><dd class="ci-fact-value"><span class="ci-tag review" id="ciDetailStatusTag">In review</span></dd></div>
+            </dl>
+          </section>
 
-          <!-- Left Main Stream: Tabs + 4 ML Deep-Dive Cards + Bottom Status -->
-          <div class="ci-stream-left">
-
-            <!-- Tabs Strip -->
-            <div class="ci-tabs-strip">
-              <button class="ci-tab-nav" type="button">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
-                <span>Détails Transaction</span>
-              </button>
-              <button class="ci-tab-nav" type="button">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
-                <span>Contexte Client</span>
-              </button>
-              <!-- ACTIVE TAB -->
-              <button class="ci-tab-nav active" type="button">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 4.44-2.04"></path><path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-4.44-2.04"></path></svg>
-                <span>Explication IA</span>
-              </button>
-              <button class="ci-tab-nav" type="button">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-                <span>Historique</span>
-              </button>
+          <section class="ci-panel ci-model-panel" id="ciPanelAnalysis" role="tabpanel" tabindex="0" aria-labelledby="ciTabAnalysis modelTitle" hidden>
+            <div class="ci-panel-heading">
+              <div class="ci-panel-title-wrap">
+                <span class="ci-panel-icon violet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v3M12 18v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1"/><circle cx="12" cy="12" r="5"/></svg></span>
+                <div><h2 id="modelTitle">AI analysis</h2><p>Signals to support your review</p></div>
+              </div>
+              <span class="ci-panel-kicker">MODEL INSIGHTS</span>
             </div>
 
-            <!-- Row 1: Score de Risque & Prédiction Conforme -->
-            <div class="ci-ml-grid">
-
-              <!-- Card 1: Score de Risque -->
-              <div class="ci-card">
-                <div class="ci-card-title-row">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <circle cx="12" cy="12" r="10"></circle>
-                    <polyline points="12 6 12 12 14 14"></polyline>
+            <div class="ci-model-overview">
+              <div class="ci-risk-score-card">
+                <div class="ci-risk-card-heading"><span class="ci-panel-icon red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 3.5 7v5c0 4.5 3.4 7.8 8.5 9 5.1-1.2 8.5-4.5 8.5-9V7L12 3Z"/><path d="m9 12 2 2 4-4"/></svg></span><div><strong>Fraud risk score</strong><span>Estimated transaction risk</span></div></div>
+                <div class="ci-risk-meter">
+                  <svg viewBox="0 0 180 106" aria-hidden="true">
+                    <defs><linearGradient id="riskGrad" x1="0%" y1="100%" x2="100%" y2="0%"><stop offset="0%" stop-color="#d69a6e"/><stop offset="100%" stop-color="#f0b181"/></linearGradient></defs>
+                    <path d="M 22 88 A 68 68 0 0 1 158 88" fill="none" stroke="#3b5b77" stroke-width="12" stroke-linecap="round"/>
+                    <path id="ciRiskArc" d="M 22 88 A 68 68 0 0 1 158 88" fill="none" stroke="url(#riskGrad)" stroke-width="12" stroke-linecap="round" stroke-dasharray="213.6" stroke-dashoffset="213.6"/>
                   </svg>
-                  <h3 class="ci-card-title">Score de Risque</h3>
+                  <strong class="ci-risk-number" id="ciDialNum">—</strong>
+                  <span class="ci-risk-label" id="ciDialLabel">Calculating risk</span>
                 </div>
-
-                <div class="ci-risk-content">
-                  <!-- Semicircle Dial Gauge -->
-                  <div class="ci-dial-wrap">
-                    <svg width="150" height="85" class="ci-dial-svg" viewBox="0 0 160 90">
-                      <defs>
-                        <linearGradient id="riskDialGradient" x1="0%" y1="100%" x2="100%" y2="0%">
-                          <stop offset="0%" stop-color="#f87171" />
-                          <stop offset="70%" stop-color="#ef4444" />
-                          <stop offset="100%" stop-color="#dc2626" />
-                        </linearGradient>
-                      </defs>
-                      <!-- Background Track (Full 180° Semicircle) -->
-                      <path d="M 20 80 A 60 60 0 0 1 140 80" fill="none" stroke="#f1f5f9" stroke-width="12" stroke-linecap="round"></path>
-                      <!-- Active Risk Track (Exact 84.12% Arc) -->
-                      <path d="M 20 80 A 60 60 0 0 1 140 80" fill="none" stroke="url(#riskDialGradient)" stroke-width="12" stroke-linecap="round" stroke-dasharray="188.5" stroke-dashoffset="29.94"></path>
-                    </svg>
-                    <div class="ci-dial-num">0.8412</div>
-                    <div class="ci-dial-sub">Risque Élevé</div>
-                  </div>
-
-                  <div class="ci-divider-v"></div>
-
-                  <!-- Threshold Information -->
-                  <div class="ci-thresh-info">
-                    <div class="ci-thresh-label">
-                      τ = 0.1200<br />(seuil Purchase)
-                    </div>
-                    <div class="ci-thresh-alert-box">
-                      <div class="ci-thresh-alert-header">
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
-                        <span>Dépasse le seuil</span>
-                      </div>
-                      <div class="ci-thresh-alert-desc">
-                        Score supérieur au seuil officiel pour les achats (τ = 0.1200).
-                      </div>
-                    </div>
-                  </div>
-                </div>
+                <div class="ci-threshold-row"><span>Reject threshold</span><strong id="ciTauVal">—</strong></div>
+                <div class="ci-thresh-alert" id="ciThreshAlert"><span class="ci-threshold-indicator"></span><span id="ciThreshMsg">Policy threshold unavailable.</span></div>
               </div>
 
-              <!-- Card 2: Prédiction Conforme -->
-              <div class="ci-card">
-                <div class="ci-card-title-row">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-                    <polyline points="9 12 11 14 15 10"></polyline>
-                  </svg>
-                  <h3 class="ci-card-title">Prédiction Conforme</h3>
+              <div class="ci-conformal-card">
+                <div class="ci-risk-card-heading"><span class="ci-panel-icon blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 3.5 7v5c0 4.5 3.4 7.8 8.5 9 5.1-1.2 8.5-4.5 8.5-9V7L12 3Z"/><path d="m9 12 2 2 4-4"/></svg></span><div><strong>Model prediction</strong><span>Evaluation outcome and uncertainty</span></div></div>
+                <div class="ci-conf-alert" id="ciConfAlert">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m21.7 18-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 2 21h20a2 2 0 0 0-.3-3Z"/><path d="M12 9v4m0 4h.01"/></svg>
+                  <div><strong id="ciConfTitle">—</strong><p id="ciConfDesc">—</p></div>
                 </div>
-
-                <!-- Conformal Ambiguity Alert -->
-                <div class="ci-conformal-alert">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path>
-                    <line x1="12" y1="9" x2="12" y2="13"></line>
-                    <line x1="12" y1="17" x2="12.01" y2="17"></line>
-                  </svg>
-                  <div>
-                    <div class="ci-conf-bold">Zone d'ambiguïté statistique :</div>
-                    <div class="ci-conf-desc">
-                      le modèle ne peut garantir la classe à 95%. Arbitrage humain requis.
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Prediction Set Pill -->
-                <div class="ci-conf-set-row">
-                  Prediction set : <span class="ci-conf-set-val">["legitimate", "fraud"]</span>
-                </div>
+                <div class="ci-prediction-set"><span id="ciPredictionMetricLabel">Fraud probability</span><code id="ciConfSetVal">—</code></div>
+                <div class="ci-conformal-note" id="ciModelNote">Model metadata unavailable.</div>
               </div>
-
             </div>
+          </section>
 
-            <!-- Row 2: Attribution SHAP & Détection d'Anomalie -->
-            <div class="ci-ml-grid">
-
-              <!-- Card 3: Attribution SHAP - Top 8 Features -->
-              <div class="ci-card">
-                <div class="ci-card-title-row">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <circle cx="18" cy="5" r="3"></circle>
-                    <circle cx="6" cy="12" r="3"></circle>
-                    <circle cx="18" cy="19" r="3"></circle>
-                    <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
-                    <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
-                  </svg>
-                  <h3 class="ci-card-title">Attribution SHAP – Top 8 Features</h3>
-                </div>
-
-                <!-- SHAP Horizontal Waterfall -->
-                <div class="ci-shap-chart">
-                  <!-- 1. amt -->
-                  <div class="ci-shap-row">
-                    <span class="ci-shap-feat">amt</span>
-                    <div class="ci-shap-track">
-                      <div class="ci-shap-axis-center"></div>
-                      <div class="ci-shap-bar ci-shap-bar-pos" style="width: 48%;"></div>
-                    </div>
-                    <span class="ci-shap-val ci-val-pos">+0.38</span>
-                  </div>
-
-                  <!-- 2. hour_of_day -->
-                  <div class="ci-shap-row">
-                    <span class="ci-shap-feat">hour_of_day</span>
-                    <div class="ci-shap-track">
-                      <div class="ci-shap-axis-center"></div>
-                      <div class="ci-shap-bar ci-shap-bar-pos" style="width: 25%;"></div>
-                    </div>
-                    <span class="ci-shap-val ci-val-pos">+0.19</span>
-                  </div>
-
-                  <!-- 3. category_risk_score -->
-                  <div class="ci-shap-row">
-                    <span class="ci-shap-feat">category_risk_score</span>
-                    <div class="ci-shap-track">
-                      <div class="ci-shap-axis-center"></div>
-                      <div class="ci-shap-bar ci-shap-bar-pos" style="width: 18%;"></div>
-                    </div>
-                    <span class="ci-shap-val ci-val-pos">+0.14</span>
-                  </div>
-
-                  <!-- 4. merchant_risk -->
-                  <div class="ci-shap-row">
-                    <span class="ci-shap-feat">merchant_risk</span>
-                    <div class="ci-shap-track">
-                      <div class="ci-shap-axis-center"></div>
-                      <div class="ci-shap-bar ci-shap-bar-pos" style="width: 14%;"></div>
-                    </div>
-                    <span class="ci-shap-val ci-val-pos">+0.11</span>
-                  </div>
-
-                  <!-- 5. card_age_days -->
-                  <div class="ci-shap-row">
-                    <span class="ci-shap-feat">card_age_days</span>
-                    <div class="ci-shap-track">
-                      <div class="ci-shap-axis-center"></div>
-                      <div class="ci-shap-bar ci-shap-bar-neg" style="width: 14%;"></div>
-                    </div>
-                    <span class="ci-shap-val ci-val-neg">-0.11</span>
-                  </div>
-
-                  <!-- 6. customer_age -->
-                  <div class="ci-shap-row">
-                    <span class="ci-shap-feat">customer_age</span>
-                    <div class="ci-shap-track">
-                      <div class="ci-shap-axis-center"></div>
-                      <div class="ci-shap-bar ci-shap-bar-neg" style="width: 12%;"></div>
-                    </div>
-                    <span class="ci-shap-val ci-val-neg">-0.09</span>
-                  </div>
-
-                  <!-- 7. avg_transaction_30d -->
-                  <div class="ci-shap-row">
-                    <span class="ci-shap-feat">avg_transaction_30d</span>
-                    <div class="ci-shap-track">
-                      <div class="ci-shap-axis-center"></div>
-                      <div class="ci-shap-bar ci-shap-bar-neg" style="width: 9%;"></div>
-                    </div>
-                    <span class="ci-shap-val ci-val-neg">-0.07</span>
-                  </div>
-
-                  <!-- 8. country_risk -->
-                  <div class="ci-shap-row">
-                    <span class="ci-shap-feat">country_risk</span>
-                    <div class="ci-shap-track">
-                      <div class="ci-shap-axis-center"></div>
-                      <div class="ci-shap-bar ci-shap-bar-neg" style="width: 8%;"></div>
-                    </div>
-                    <span class="ci-shap-val ci-val-neg">-0.06</span>
-                  </div>
-
-                  <!-- Scale Axis -->
-                  <div class="ci-shap-scale-row">
-                    <div></div>
-                    <div class="ci-shap-ticks">
-                      <span>-0.4</span>
-                      <span>-0.2</span>
-                      <span>0.0</span>
-                      <span>0.2</span>
-                      <span>0.4</span>
-                    </div>
-                    <div></div>
-                  </div>
-                </div>
+          <section class="ci-panel ci-risk-panel" id="ciPanelRisk" role="tabpanel" tabindex="0" aria-labelledby="ciTabRisk riskContextTitle" hidden>
+            <div class="ci-panel-heading">
+              <div class="ci-panel-title-wrap">
+                <span class="ci-panel-icon navy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m7 14 4-4 4 4 6-7"/></svg></span>
+                <div><h2 id="riskContextTitle">Risk context</h2><p>Signals behind the model assessment</p></div>
               </div>
-
-              <!-- Card 4: Détection d'Anomalie (Isolation Forest) -->
-              <div class="ci-card">
-                <div class="ci-card-title-row">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
-                  </svg>
-                  <h3 class="ci-card-title">Détection d'Anomalie</h3>
-                </div>
-
-                <!-- Isolation Forest Scatter Plot Graphic -->
-                <div class="ci-anomaly-art">
-                  <svg width="100%" height="130" class="ci-anomaly-svg" viewBox="0 0 240 120">
-                    <defs>
-                      <radialGradient id="anomGlow" cx="50%" cy="50%" r="50%">
-                        <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.15"></stop>
-                        <stop offset="100%" stop-color="#3b82f6" stop-opacity="0.0"></stop>
-                      </radialGradient>
-                    </defs>
-                    <!-- Background Soft Cluster Glow -->
-                    <ellipse cx="120" cy="60" rx="75" ry="38" fill="url(#anomGlow)"></ellipse>
-                    <ellipse cx="120" cy="60" rx="90" ry="45" fill="none" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3"></ellipse>
-                    
-                    <!-- Inlier Blue Dots Cluster -->
-                    <circle cx="110" cy="55" r="2" fill="#3b82f6" opacity="0.6"></circle>
-                    <circle cx="118" cy="52" r="2.2" fill="#2563eb" opacity="0.8"></circle>
-                    <circle cx="125" cy="58" r="2" fill="#3b82f6" opacity="0.6"></circle>
-                    <circle cx="115" cy="64" r="2" fill="#3b82f6" opacity="0.7"></circle>
-                    <circle cx="130" cy="62" r="2" fill="#2563eb" opacity="0.8"></circle>
-                    <circle cx="105" cy="60" r="1.8" fill="#60a5fa" opacity="0.5"></circle>
-                    <circle cx="135" cy="55" r="2" fill="#3b82f6" opacity="0.6"></circle>
-                    <circle cx="120" cy="68" r="2" fill="#2563eb" opacity="0.7"></circle>
-                    <circle cx="95" cy="58" r="1.8" fill="#93c5fd" opacity="0.5"></circle>
-                    <circle cx="145" cy="62" r="2" fill="#60a5fa" opacity="0.6"></circle>
-                    
-                    <!-- Outlier Points in Red (This Transaction highlighted) -->
-                    <circle cx="195" cy="38" r="4" fill="#ef4444" stroke="#ffffff" stroke-width="1.5"></circle>
-                    <circle cx="45" cy="78" r="3" fill="#f87171" opacity="0.8"></circle>
-                    <circle cx="205" cy="75" r="2.5" fill="#f87171" opacity="0.7"></circle>
-                  </svg>
-                </div>
-
-                <!-- Anomaly Metric Scores -->
-                <div class="ci-anomaly-metrics">
-                  <span class="ci-anom-score-lbl">anomaly_score</span>
-                  <span class="ci-anom-score-val">-0.184</span>
-                  <span class="ci-anom-badge-outlier">is_outlier : True</span>
-                </div>
-              </div>
-
+              <span class="ci-panel-kicker">RISK SIGNALS</span>
             </div>
-
-            <!-- Bottom: Informations Complémentaires -->
-            <div class="ci-bottom-bar">
-              <div class="ci-bottom-left">
-                <div class="ci-bottom-title-row">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-                  <span>Informations Complémentaires</span>
-                </div>
-
-                <!-- SLA Restant -->
-                <div class="ci-bottom-data-item">
-                  <span class="ci-bottom-lbl">SLA Restant</span>
-                  <div class="ci-bottom-val-row" id="ciSlaRow" style="color: #dc2626;">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-                    <span id="ciSlaClock">—</span>
-                    <span class="ci-tag-critique" id="ciPriorityTag">—</span>
-                  </div>
-                </div>
-
-                <!-- Analyste -->
-                <div class="ci-bottom-data-item">
-                  <span class="ci-bottom-lbl">Analyste</span>
-                  <div class="ci-bottom-val-row">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
-                    <span id="ciAnalystName">—</span>
-                  </div>
-                </div>
-
-                <!-- Créé il y a -->
-                <div class="ci-bottom-data-item">
-                  <span class="ci-bottom-lbl">Créé il y a</span>
-                  <div class="ci-bottom-val-row">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
-                    <span id="ciOpenedAgo">—</span>
-                  </div>
-                </div>
-              </div>
-
-              <!-- History Link -->
-              <a href="decision-history.html" class="ci-history-link">
-                <span>Voir l'historique complet</span>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
-              </a>
+            <div class="ci-risk-context-grid">
+              <section class="ci-subpanel" aria-labelledby="driversTitle">
+                <div class="ci-subpanel-heading"><h3 id="driversTitle">Risk drivers</h3><span>SHAP contributions</span></div>
+                <div class="ci-shap-chart" id="ciShapChart"><div class="ci-chart-loading">Loading model explanations…</div></div>
+              </section>
+              <section class="ci-subpanel ci-anomaly-panel" aria-labelledby="anomalyTitle">
+                <div class="ci-subpanel-heading"><h3 id="anomalyTitle">Model run</h3><span>Evaluation metadata</span></div>
+                <dl class="ci-model-metadata">
+                  <div><dt>Model version</dt><dd id="ciModelVersion">—</dd></div>
+                  <div><dt>Run status</dt><dd id="ciMlStatus">—</dd></div>
+                  <div><dt>Inference time</dt><dd id="ciInferenceTime">—</dd></div>
+                  <div><dt>Uncertainty</dt><dd id="ciUncertainty">—</dd></div>
+                </dl>
+              </section>
             </div>
+          </section>
 
-          </div>
-
-          <!-- Right Column: Décision Form -->
-          <div class="ci-panel-right">
-            <div class="ci-decision-card">
-              <div class="ci-dec-header">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="m14.5 12.5-8 8a2.12 2.12 0 1 1-3-3l8-8"></path>
-                  <path d="m18 8 2-2a2.83 2.83 0 1 0-4-4l-2 2"></path>
-                  <path d="m11 13 4 4"></path>
-                </svg>
-                <h2 class="ci-dec-title">Décision</h2>
+          <section class="ci-panel ci-client-panel" id="ciPanelClient" role="tabpanel" tabindex="0" aria-labelledby="ciTabClient clientTitle" hidden>
+            <div class="ci-panel-heading">
+              <div class="ci-panel-title-wrap">
+                <span class="ci-panel-icon blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg></span>
+                <div><h2 id="clientTitle">Client context</h2><p>Profile details associated with this transaction</p></div>
               </div>
-
-              <!-- Action Radio Options -->
-              <div class="ci-action-options">
-                <!-- 1. Approve (Légitime) -->
-                <div class="ci-option-card opt-approve selected" data-decision="approve">
-                  <div class="ci-opt-radio">
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                  </div>
-                  <div class="ci-opt-content">
-                    <div class="ci-opt-title">Approve (Légitime)</div>
-                    <div class="ci-opt-sub">Transaction considérée comme sécurisée.</div>
-                  </div>
-                </div>
-
-                <!-- 2. Reject (Fraude Confirmée) -->
-                <div class="ci-option-card opt-reject" data-decision="reject">
-                  <div class="ci-opt-radio">
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-                  </div>
-                  <div class="ci-opt-content">
-                    <div class="ci-opt-title">Reject (Fraude Confirmée)</div>
-                    <div class="ci-opt-sub">Transaction suspecte de fraude.</div>
-                  </div>
-                </div>
-
-                <!-- 3. Escalate (Tier 2 / Enquête) -->
-                <div class="ci-option-card opt-escalate" data-decision="escalate">
-                  <div class="ci-opt-radio">
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg>
-                  </div>
-                  <div class="ci-opt-content">
-                    <div class="ci-opt-title">Escalate (Tier 2 / Enquête)</div>
-                    <div class="ci-opt-sub">Besoin d'analyse approfondie.</div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Form: Code Motif -->
-              <div class="ci-form-group">
-                <label class="ci-form-label" for="selectCodeMotif">
-                  Code Motif <span class="ci-required">*</span>
-                </label>
-                <select class="ci-form-select" id="selectCodeMotif" required>
-                  <option value="" disabled selected>Sélectionner un code...</option>
-                  <option value="ID_THEFT">Suspicion d'usurpation d'identité</option>
-                  <option value="AMOUNT_ANOMALY">Montant inhabituel par rapport au profil</option>
-                  <option value="VELOCITY_RISK">Multiples transactions en courte durée</option>
-                  <option value="GEO_MISMATCH">Incohérence géographique (IP vs Carte)</option>
-                  <option value="VERIFIED_CLIENT">Client contacté et identité confirmée</option>
-                  <option value="LEGITIMATE_PATTERN">Activité habituelle vérifiée</option>
-                </select>
-              </div>
-
-              <!-- Form: Justification de Décision -->
-              <div class="ci-form-group">
-                <label class="ci-form-label" for="txtJustification">
-                  Justification de Décision <span class="ci-required">*</span>
-                </label>
-                <textarea 
-                  class="ci-form-textarea" 
-                  id="txtJustification" 
-                  placeholder="Expliquez votre décision en au moins 20 caractères..." 
-                  maxlength="1000"
-                ></textarea>
-                <div class="ci-char-counter">
-                  <span id="charCount">0</span> / 1000
-                </div>
-              </div>
-
-              <!-- Accordion: Notes Internes (optionnel) -->
-              <div class="ci-accordion-header" id="accNotesHeader">
-                <div style="display: flex; align-items: center; gap: 0.45rem;">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
-                  <span>Notes Internes (optionnel)</span>
-                </div>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"></polyline></svg>
-              </div>
-              <div id="accNotesBody" hidden>
-                <label class="sr-only" for="txtInternalNote">Internal investigation note</label>
-                <textarea class="ci-form-textarea" id="txtInternalNote" placeholder="Ajouter une note d'enquête interne..." maxlength="1000" style="height: 64px;"></textarea>
-              </div>
-
-              <!-- Submit Button -->
-              <button class="ci-btn-submit" id="btnSubmitDecision" type="button">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                <span>Soumettre et Clôturer le Dossier</span>
-              </button>
+              <span class="ci-panel-kicker">CUSTOMER</span>
             </div>
-          </div>
+            <div class="ci-client-identity">
+              <span class="ci-client-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg></span>
+              <div><strong id="ciClientName">Loading client…</strong><span id="ciClientLocation">—</span></div>
+            </div>
+            <dl class="ci-facts-list ci-client-facts">
+              <div><dt>Vigilia account</dt><dd class="ci-mono" id="ciClientAccount">—</dd></div>
+              <div><dt>Home coordinates</dt><dd class="ci-mono" id="ciClientCoords">—</dd></div>
+              <div><dt>Date of birth</dt><dd id="ciClientDob">—</dd></div>
+            </dl>
+          </section>
 
+          <section class="ci-panel ci-history-panel" id="ciPanelHistory" role="tabpanel" tabindex="0" aria-labelledby="ciTabHistory historyTitle" hidden>
+            <div class="ci-panel-heading ci-history-heading">
+              <div class="ci-panel-title-wrap">
+                <span class="ci-panel-icon navy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+                <div><h2 id="historyTitle">Recent client activity</h2><p>Recent transactions for this client</p></div>
+              </div>
+              <span class="ci-panel-kicker">HISTORY</span>
+              <a class="ci-history-action" href="#sec-decision">Take a decision <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+            </div>
+            <div class="ci-table-wrap">
+              <table class="ci-table">
+                <thead><tr><th>Transaction</th><th>Type</th><th>Amount</th><th>Risk score</th><th>Status</th></tr></thead>
+                <tbody id="ciHistoryBody"><tr><td colspan="5" class="ci-table-empty">Loading recent activity…</td></tr></tbody>
+              </table>
+            </div>
+          </section>
         </div>
 
+        <section class="ci-decision-panel" id="sec-decision" aria-labelledby="decisionTitle">
+          <div class="ci-decision-intro">
+            <span class="ci-panel-icon copper"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 4 6v6c0 5 3.5 8 8 10 4.5-2 8-5 8-10V6l-8-3Z"/><path d="m8.5 12 2.3 2.3 4.8-5"/></svg></span>
+            <div><h2 id="decisionTitle">Record your decision</h2><p>Choose an outcome and document the reason for your review.</p></div>
+          </div>
+          <div class="ci-assignment-strip">
+            <div class="ci-assignment-card analyst"><span class="ci-assignment-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span><span class="ci-assignment-copy"><span>Assigned to</span><strong id="ciAnalystName">Analyst</strong></span></div>
+            <div class="ci-assignment-card priority"><span class="ci-assignment-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 21V4m0 1c5-4 9 4 14 0v10c-5 4-9-4-14 0"/></svg></span><span class="ci-assignment-copy"><span>Priority</span><strong class="ci-priority" id="ciPriorityTag">—</strong></span></div>
+            <div class="ci-assignment-card opened"><span class="ci-assignment-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span class="ci-assignment-copy"><span>Opened</span><strong id="ciOpenedAgo">—</strong></span></div>
+            <div class="ci-assignment-card sla"><span class="ci-assignment-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9m10-18c0 5-5 6-5 9s5 4 5 9"/></svg></span><span class="ci-assignment-copy"><span>SLA remaining</span><strong class="ci-sla" id="ciSlaClock">—</strong></span></div>
+          </div>
+          <div class="ci-decision-grid">
+            <div class="ci-decision-options" role="group" aria-label="Decision">
+              <div class="ci-decision-section-heading"><span class="ci-section-heading-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 12 4 4L19 6"/></svg></span><strong>Choose an outcome</strong></div>
+              <button class="ci-option selected approve" type="button" data-decision="approve"><span class="ci-option-indicator"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m5 12 4 4L19 6"/></svg></span><span class="ci-option-copy"><strong>Approve</strong><small>Mark the transaction as legitimate.</small></span><span class="ci-option-art" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 4 6v6c0 5 3.5 8 8 10 4.5-2 8-5 8-10V6l-8-3Z"/><path d="m8.5 12 2.3 2.3 4.8-5"/></svg></span></button>
+              <button class="ci-option reject" type="button" data-decision="reject"><span class="ci-option-indicator"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m18 6-12 12M6 6l12 12"/></svg></span><span class="ci-option-copy"><strong>Reject</strong><small>Confirm suspected fraudulent activity.</small></span><span class="ci-option-art" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m7 7 10 10M17 7 7 17"/></svg></span></button>
+            </div>
+            <div class="ci-decision-fields">
+              <div class="ci-decision-section-heading document"><span class="ci-section-heading-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 3v4h4M8 12h8m-8 4h8"/></svg></span><strong>Document your review</strong></div>
+              <div class="ci-form-group">
+                <label class="ci-form-label" for="ciSelectCode">Reason code <span>*</span></label>
+                <select class="ci-select" id="ciSelectCode" required>
+                  <option value="" disabled selected>Select a reason</option>
+                  <option value="ID_THEFT">Suspected identity theft</option>
+                  <option value="AMOUNT_ANOMALY">Unusual transaction amount</option>
+                  <option value="VELOCITY_RISK">Multiple transactions in a short period</option>
+                  <option value="GEO_MISMATCH">Geographic inconsistency</option>
+                  <option value="VERIFIED_CLIENT">Client identity confirmed</option>
+                  <option value="LEGITIMATE_PATTERN">Activity matches known behavior</option>
+                </select>
+              </div>
+              <div class="ci-form-group">
+                <label class="ci-form-label" for="ciTxtJustification">Decision rationale <span>*</span></label>
+                <textarea class="ci-textarea" id="ciTxtJustification" placeholder="Explain the evidence behind your decision (at least 20 characters)…" maxlength="1000"></textarea>
+                <div class="ci-counter"><span id="ciCharCount">0</span><span>/ 1000</span></div>
+              </div>
+              <div class="ci-notes-block">
+                <button class="ci-notes-toggle" id="ciAccNotesHeader" type="button" onclick="toggleNotes()"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Internal note <small>Optional</small></span><svg class="ci-notes-chevron" id="ciNotesArrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m6 9 6 6 6-6"/></svg></button>
+                <div id="ciAccNotesBody" hidden><textarea class="ci-textarea ci-note-textarea" id="ciTxtInternalNote" aria-label="Internal note" placeholder="Add a note for the investigation record…" maxlength="1000"></textarea></div>
+              </div>
+              <button class="ci-btn-submit" id="ciBtnRequestConfirmation" type="button" style="margin-bottom:8px;background:#fff;color:#172b4d;border:1px solid #cbd5e1"><span>Ask customer to confirm</span></button>
+              <button class="ci-btn-submit" id="ciBtnSubmitDecision" type="button"><span>Submit decision</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+            </div>
+          </div>
+        </section>
+        </div>
       </main>
-
     </div>
-
   </div>
 
-  <!-- Interactive JavaScript Logic -->
   <script type="module" src="js/case-investigation.js"></script>
 </body>
 </html>

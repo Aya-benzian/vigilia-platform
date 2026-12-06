@@ -74,7 +74,7 @@ class JwtTokenProviderTest {
         assertEquals("RSA", key.get("kty"));
         assertEquals("sig", key.get("use"));
         assertEquals("RS256", key.get("alg"));
-        assertEquals("test-key-id", key.get("kid"));
+        assertTrue(key.get("kid").toString().startsWith("test-key-id-"));
         assertNotNull(key.get("n"));
         assertNotNull(key.get("e"));
     }

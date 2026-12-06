@@ -21,6 +21,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -32,9 +35,12 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.client.RestClient;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.UUID;
 
 /**
@@ -51,11 +57,33 @@ public class TransactionController {
     private final TransactionService transactionService;
     private final WalletService walletService;
     private final SecurityContextHelper securityContextHelper;
+    private final RestClient customerServiceClient;
+    private final String internalServiceToken;
 
     public TransactionController(TransactionService transactionService, WalletService walletService, SecurityContextHelper securityContextHelper) {
+        this(transactionService, walletService, securityContextHelper, null, "");
+    }
+
+    @Autowired
+    public TransactionController(
+            TransactionService transactionService,
+            WalletService walletService,
+            SecurityContextHelper securityContextHelper,
+            RestClient.Builder restClientBuilder,
+            @Value("${customer.service.url:http://localhost:8082}") String customerServiceUrl,
+            @Value("${vigilia.internal.service-token:}") String internalServiceToken) {
+        this(transactionService, walletService, securityContextHelper,
+                restClientBuilder == null ? null : restClientBuilder.baseUrl(customerServiceUrl).build(), internalServiceToken);
+    }
+
+    private TransactionController(TransactionService transactionService, WalletService walletService,
+                                  SecurityContextHelper securityContextHelper, RestClient customerServiceClient,
+                                  String internalServiceToken) {
         this.transactionService = transactionService;
         this.walletService = walletService;
         this.securityContextHelper = securityContextHelper;
+        this.customerServiceClient = customerServiceClient;
+        this.internalServiceToken = internalServiceToken;
     }
 
     @PostMapping
@@ -92,8 +120,17 @@ public class TransactionController {
 
         TransactionResponse response = transactionService.getTransactionById(id);
 
-        // Security check: Customer can only view their own transaction; Analyst/Admin can view any
-        securityContextHelper.assertOwnershipOrPrivileged(request, response.getCustomerId());
+        // A transfer is visible to both its sender and recipient; other transaction
+        // types remain visible only to their owning customer.
+        if (!securityContextHelper.hasPrivilegedRole(request)) {
+            UUID currentUserId = securityContextHelper.requireCurrentUserId(request);
+            boolean isSender = currentUserId.equals(response.getCustomerId());
+            boolean isRecipient = currentUserId.equals(response.getRecipientCustomerId());
+            if (!isSender && !isRecipient) {
+                throw new ForbiddenException("Accès refusé : vous ne pouvez consulter que vos transactions");
+            }
+            if (isRecipient) enrichIncomingSenderNames(List.of(response), currentUserId);
+        }
 
         return ResponseEntity.ok(response);
     }
@@ -124,8 +161,37 @@ public class TransactionController {
         TransactionPageResponse response = transactionService.listTransactions(
                 effectiveCustomerId, status, type, PageRequest.of(safePage, safeSize)
         );
+        if (effectiveCustomerId != null && response.getContent() != null) {
+            enrichIncomingSenderNames(response.getContent(), effectiveCustomerId);
+        }
 
         return ResponseEntity.ok(response);
+    }
+
+    private void enrichIncomingSenderNames(List<TransactionResponse> transactions, UUID recipientUserId) {
+        if (customerServiceClient == null || internalServiceToken == null || internalServiceToken.isBlank()) return;
+        Set<UUID> senderIds = transactions.stream()
+                .filter(tx -> recipientUserId.equals(tx.getRecipientCustomerId())
+                        && !recipientUserId.equals(tx.getCustomerId())
+                        && tx.getCustomerId() != null)
+                .map(TransactionResponse::getCustomerId)
+                .collect(Collectors.toSet());
+        if (senderIds.isEmpty()) return;
+
+        try {
+            Map<String, String> displayNames = customerServiceClient.post()
+                    .uri("/api/v1/customers/internal/display-names")
+                    .header("X-Internal-Service-Token", internalServiceToken)
+                    .body(Map.of("userIds", senderIds))
+                    .retrieve()
+                    .body(new ParameterizedTypeReference<>() {});
+            if (displayNames == null) return;
+            transactions.stream()
+                    .filter(tx -> senderIds.contains(tx.getCustomerId()))
+                    .forEach(tx -> tx.setSenderName(displayNames.get(tx.getCustomerId().toString())));
+        } catch (Exception ex) {
+            log.warn("Unable to enrich incoming transfer sender names: {}", ex.getMessage());
+        }
     }
 
     @GetMapping("/wallet")

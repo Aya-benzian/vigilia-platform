@@ -20,6 +20,8 @@ public class ReviewDecisionEventPayload {
 
     private String reasonCode;
 
+    private String reason;
+
     private String analystId;
 
     private String resolvedAt;
@@ -75,6 +77,14 @@ public class ReviewDecisionEventPayload {
 
     public void setReasonCode(String reasonCode) {
         this.reasonCode = reasonCode;
+    }
+
+    public String getReason() {
+        return reason;
+    }
+
+    public void setReason(String reason) {
+        this.reason = reason;
     }
 
     public String getAnalystId() {
