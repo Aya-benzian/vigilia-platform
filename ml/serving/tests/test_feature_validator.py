@@ -2,9 +2,9 @@
 test_feature_validator.py — Comprehensive Unit Tests for M2 V2 Feature Validator.
 
 Tests:
-1. Canonical M1 feature specification synchronization (29 purchase, 20 transfer).
+1. Canonical M1 feature specification synchronization (29 purchase, 22 transfer).
 2. Happy path validation for purchase-v2 (full 29 features).
-3. Happy path validation for transfer-v2 (full 20 features).
+3. Happy path validation for transfer-v2 (full 22 features).
 4. Feature spec version checking and mismatch handling (HTTP 409 FEATURE_SPEC_MISMATCH).
 5. Unsupported model family rejection (HTTP 422 FEATURE_VALIDATION_ERROR).
 6. Non-dictionary container rejection (HTTP 422).
@@ -83,7 +83,7 @@ def valid_purchase_features() -> Dict[str, Any]:
 
 @pytest.fixture
 def valid_transfer_features() -> Dict[str, Any]:
-    """Canonical 20 transfer-v2 features with realistic values."""
+    """Canonical 22 transfer-v2 features with realistic values."""
     return {
         "amount": 183621.15,
         "log_amount": 12.1206,

@@ -154,7 +154,7 @@ class RiskOutboxRelayServiceTest {
     }
 
     @Test
-    @DisplayName("Tentatives maximales atteintes basculent l'événement en FAILED")
+    @DisplayName("Les décisions de transfert continuent à être réessayées après le seuil de tentatives")
     void processEvent_MaxAttemptsExceeded_MarksFailed() {
         UUID txnId = UUID.randomUUID();
         OutboxEventEntity event = new OutboxEventEntity(
@@ -165,14 +165,15 @@ class RiskOutboxRelayServiceTest {
                 "trace-5"
         );
         event.setId(UUID.randomUUID());
-        event.setAttempts(2); // maxAttempts = 3, next will be 3 -> FAILED
+        event.setAttempts(2); // Delivery is retried so held customer funds are not stranded.
 
         setupMockFailure(new RestClientException("Service unavailable"));
 
         relayService.processEvent(event);
 
         assertThat(event.getAttempts()).isEqualTo(3);
-        assertThat(event.getStatus()).isEqualTo("FAILED");
+        assertThat(event.getStatus()).isEqualTo("PENDING");
+        assertThat(event.getNextAttemptAt()).isAfter(Instant.now());
         verify(outboxEventRepository).save(event);
     }
 }

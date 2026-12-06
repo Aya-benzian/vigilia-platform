@@ -152,6 +152,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       case_number: `VG-${String(rc.id || '').slice(0, 4).toUpperCase()}`,
       transaction_id: rc.transactionId || evalObj.transactionId || '',
       customer_id: evalObj.customerId || '',
+      assigned_analyst_id: rc.assignedAnalystId || null,
       transaction_type: String(evalObj.transactionType || 'TRANSFER').toUpperCase(),
       status: rc.status || 'OPEN',
       priority: String(rc.priority || 'MEDIUM').toUpperCase(),
@@ -346,7 +347,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     setEl(
       'rqKpiTotalSub',
       totalPending === totalBackendCases
-        ? 'All open cases loaded'
+        ? 'All active review cases loaded'
         : `${totalPending} of ${totalBackendCases} loaded`
     );
 
@@ -514,6 +515,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       const probPct = Math.min(100, Math.max(0, Math.round(prob * 100)));
       const dateInfo = formatDate(c.opened_at);
       const txShort = c.transaction_id ? `TXN-${String(c.transaction_id).slice(0, 8).toUpperCase()}` : 'TXN';
+      const caseStatus = c.status === 'WAITING_FOR_CUSTOMER'
+        ? 'Awaiting customer'
+        : c.status === 'CLAIMED' ? 'Assigned for review' : 'Open for review';
+      const caseStatusClass = c.status === 'WAITING_FOR_CUSTOMER'
+        ? 'rq-case-status-waiting'
+        : c.status === 'CLAIMED' ? 'rq-case-status-assigned' : 'rq-case-status-open';
 
       const slaMs = c.sla_due_at ? new Date(c.sla_due_at).getTime() : Date.now();
       const remSecs = Number.isNaN(slaMs) ? 0 : Math.max(0, Math.floor((slaMs - Date.now()) / 1000));
@@ -533,6 +540,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         <td>
           <div class="rq-case-cell">
             <a href="case-investigation.html?caseId=${encodeURIComponent(c.id)}" class="rq-case-code">${escapeHtml(c.case_number)}</a>
+            <span class="rq-case-status ${caseStatusClass}">${caseStatus}</span>
             <span class="rq-tx-code" title="${escapeHtml(c.transaction_id)}">${escapeHtml(txShort)}</span>
           </div>
         </td>

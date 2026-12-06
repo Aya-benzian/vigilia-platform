@@ -32,6 +32,10 @@ public class NotificationService {
     private final BrevoEmailService brevoEmailService;
     private final ProcessedEventRepository processedEventRepository;
 
+    public boolean sendReviewVerificationCode(UUID userId, UUID transactionId, String code) {
+        return brevoEmailService != null && brevoEmailService.sendReviewVerificationCode(userId, transactionId, code);
+    }
+
     public NotificationService(
             NotificationRepository notificationRepository,
             NotificationPreferenceRepository preferenceRepository,

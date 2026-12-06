@@ -12,7 +12,7 @@ Tests:
 8. Inference latency measurement in milliseconds.
 9. Safe handling of invalid outputs (NaN, Inf, negative, > 1.0, wrong dimensions).
 10. Safe handling of model inference exceptions (RuntimeError).
-11. Warm-up execution with complete 29-feature purchase and 20-feature transfer payloads.
+11. Warm-up execution with complete 29-feature purchase and 22-feature transfer payloads.
 12. Compatibility with ModelRegistry and lifecycle tracking.
 """
 
