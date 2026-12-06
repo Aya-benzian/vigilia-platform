@@ -56,4 +56,21 @@ class JsonErrorWebExceptionHandlerTest {
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE, exchange.getResponse().getStatusCode());
         assertEquals("corr-test-456", exchange.getResponse().getHeaders().getFirst("X-Correlation-Id"));
     }
+
+    @Test
+    @DisplayName("RateLimiter indisponible (fail-closed) -> 503 SERVICE_UNAVAILABLE avec X-Correlation-Id")
+    void testHandleRateLimiterUnavailableException() {
+        MockServerHttpRequest request = MockServerHttpRequest.post("/api/v1/auth/login").build();
+        MockServerWebExchange exchange = MockServerWebExchange.from(request);
+        exchange.getAttributes().put("X-Correlation-Id", "corr-test-789");
+
+        RateLimiterUnavailableException ex = new RateLimiterUnavailableException(
+                "Redis down", new RuntimeException("Connection refused"));
+
+        StepVerifier.create(handler.handle(exchange, ex))
+                .verifyComplete();
+
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, exchange.getResponse().getStatusCode());
+        assertEquals("corr-test-789", exchange.getResponse().getHeaders().getFirst("X-Correlation-Id"));
+    }
 }

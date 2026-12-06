@@ -24,6 +24,7 @@ import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
 import java.nio.charset.StandardCharsets;
+import java.security.interfaces.RSAPublicKey;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -31,6 +32,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * GlobalFilter verifying RS256 JWT access tokens, enforcing RBAC roles, and injecting verified identity headers.
@@ -98,9 +100,19 @@ public class JwtAuthenticationGatewayFilter implements GlobalFilter, Ordered {
         String token = authHeader.substring(7).trim();
         String kid = extractKidFromTokenHeader(token);
 
-        // 4. Validate RS256 signature using JWKS public key
+        // 4. Validate RS256 signature using JWKS public key (scope error handling to JWKS lookup only)
         return jwksClient.getPublicKey(kid)
-                .flatMap(publicKey -> {
+                .map(Optional::of)
+                .onErrorResume(ex -> {
+                    log.error("Échec de validation de la clé publique JWKS pour le jeton : {}", ex.getMessage());
+                    return Mono.just(Optional.empty());
+                })
+                .flatMap(optionalKey -> {
+                    if (optionalKey.isEmpty()) {
+                        return writeErrorResponse(exchange, HttpStatus.UNAUTHORIZED, "TOKEN_INVALID",
+                                "Impossible de valider la clé publique du jeton");
+                    }
+                    RSAPublicKey publicKey = optionalKey.get();
                     try {
                         Claims claims = Jwts.parser()
                                 .verifyWith(publicKey)
@@ -141,11 +153,6 @@ public class JwtAuthenticationGatewayFilter implements GlobalFilter, Ordered {
                         return writeErrorResponse(exchange, HttpStatus.UNAUTHORIZED, "TOKEN_INVALID",
                                 "Signature, structure ou émetteur du jeton invalide");
                     }
-                })
-                .onErrorResume(ex -> {
-                    log.error("Échec de validation de la clé publique JWKS pour le jeton : {}", ex.getMessage());
-                    return writeErrorResponse(exchange, HttpStatus.UNAUTHORIZED, "TOKEN_INVALID",
-                            "Impossible de valider la clé publique du jeton");
                 });
     }
 

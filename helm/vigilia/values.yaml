@@ -30,6 +30,10 @@ config:
   notificationServiceUrl: "http://notification-service:8085"
   auditServiceUrl: "http://audit-service:8086"
   mlServingUrl: "http://ml-serving:8000"
+  redisHost: "redis"
+  redisPort: "6379"
+  # Set to the exact ingress-nginx / frontend proxy Pod CIDR in cluster values (empty = ignore forwarded headers)
+  trustedProxies: ""
   viteApiBaseUrl: "/api"
   vitePrometheusUrl: "/prometheus"
   viteAlertmanagerUrl: "/alertmanager"
@@ -44,6 +48,7 @@ secrets:
   # Token used by risk-management-service to authenticate callbacks to transaction-service internal API.
   # Must be set to a non-empty random value in production. transaction-service will REFUSE TO START if blank.
   internalServiceToken: "CHANGE_ME_INTERNAL_SERVICE_TOKEN"
+  redisPassword: "CHANGE_ME_REDIS_PASSWORD"
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Services
@@ -180,6 +185,20 @@ postgres:
       cpu: "500m"
       memory: "512Mi"
 
+redis:
+  enabled: true
+  replicaCount: 1
+  image: "redis"
+  imageTag: "7-alpine"
+  port: 6379
+  resources:
+    requests:
+      cpu: "50m"
+      memory: "128Mi"
+    limits:
+      cpu: "250m"
+      memory: "256Mi"
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Step 21 & 22: Ingress & TLS Configuration
 # ─────────────────────────────────────────────────────────────────────────────
@@ -194,6 +213,8 @@ ingress:
     nginx.ingress.kubernetes.io/proxy-connect-timeout: "15"
     nginx.ingress.kubernetes.io/proxy-read-timeout: "60"
     nginx.ingress.kubernetes.io/proxy-send-timeout: "60"
+    # Prevent external clients from spoofing X-Forwarded-For / X-Real-IP at the Ingress edge
+    nginx.ingress.kubernetes.io/use-forwarded-headers: "false"
   hosts:
     - host: "vigilia.local"
       paths:

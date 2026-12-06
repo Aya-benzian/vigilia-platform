@@ -21,6 +21,30 @@ services:
       start_period: 10s
     restart: unless-stopped
 
+  redis:
+    image: redis:7-alpine
+    container_name: vigilia-redis
+    command: >
+      sh -c 'if [ -n "$$REDIS_PASSWORD" ]; then
+        umask 077;
+        printf "requirepass %s\n" "$$REDIS_PASSWORD" > /tmp/redis.conf;
+        chmod 600 /tmp/redis.conf;
+        exec redis-server /tmp/redis.conf --save "" --appendonly no --maxmemory 256mb --maxmemory-policy allkeys-lru;
+      else
+        exec redis-server --save "" --appendonly no --maxmemory 256mb --maxmemory-policy allkeys-lru;
+      fi'
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD-SHELL", "if [ -n \"$$REDIS_PASSWORD\" ]; then REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping; else redis-cli ping; fi | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    restart: unless-stopped
+
   prometheus:
     image: prom/prometheus:v2.55.1
     ports:
@@ -101,6 +125,10 @@ services:
       NOTIFICATION_SERVICE_URL: "http://notification-service:8085"
       AUTH_JWKS_URL: "http://auth-service:8081/.well-known/jwks.json"
       CORS_ALLOWED_ORIGINS: "http://localhost:5173,http://localhost:3000,http://localhost:8087,http://127.0.0.1:8087"
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
     healthcheck:
       test: ["CMD-SHELL", "wget -q --spider http://localhost:8080/actuator/health || curl -sf http://localhost:8080/actuator/health || exit 1"]
       interval: 30s
@@ -109,6 +137,8 @@ services:
       start_period: 60s
     depends_on:
       postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
 
   auth-service:

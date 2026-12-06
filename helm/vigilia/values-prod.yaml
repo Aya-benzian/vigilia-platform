@@ -18,6 +18,8 @@ config:
   appEnv: "production"
   logLevel: "INFO"
   viteAppEnv: "production"
+  # Override with the exact ingress-nginx controller Pod CIDR when deploying to Kubernetes
+  trustedProxies: ""
 
 # ── Prod: multi-replica, full resource limits ─────────────────────────────────
 
@@ -121,6 +123,16 @@ postgres:
       cpu: "1000m"
       memory: "1Gi"
 
+redis:
+  replicaCount: 1
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "256Mi"
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+
 # ── Prod Ingress: multi-host, strict TLS, rate-limiting annotations ──────────
 ingress:
   enabled: true
@@ -133,6 +145,8 @@ ingress:
     nginx.ingress.kubernetes.io/proxy-connect-timeout: "10"
     nginx.ingress.kubernetes.io/proxy-read-timeout: "30"
     nginx.ingress.kubernetes.io/proxy-send-timeout: "30"
+    # Prevent external clients from spoofing X-Forwarded-For / X-Real-IP at the Ingress edge
+    nginx.ingress.kubernetes.io/use-forwarded-headers: "false"
     # Production rate limiting (prevent DoS attacks on payment & auth endpoints)
     nginx.ingress.kubernetes.io/limit-rps: "100"
     nginx.ingress.kubernetes.io/limit-burst-multiplier: "5"

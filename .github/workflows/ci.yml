@@ -105,8 +105,8 @@ jobs:
         working-directory: backend/${{ matrix.service }}
         run: mvn --batch-mode --no-transfer-progress test -DexcludedGroups=integration
 
-      - name: Run integration tests (PostgreSQL via Testcontainers)
-        if: matrix.service == 'transaction-service'
+      - name: Run integration tests (Testcontainers)
+        if: matrix.service == 'transaction-service' || matrix.service == 'api-gateway'
         working-directory: backend/${{ matrix.service }}
         run: mvn --batch-mode --no-transfer-progress test -Dgroups=integration
         env:

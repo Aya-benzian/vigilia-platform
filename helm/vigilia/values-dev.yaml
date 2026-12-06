@@ -16,6 +16,7 @@ config:
   appEnv: "development"
   logLevel: "DEBUG"
   viteAppEnv: "development"
+  trustedProxies: ""
 
 # ── Dev: minimal replicas (1 each), lower resource limits ────────────────────
 
@@ -118,6 +119,16 @@ postgres:
     limits:
       cpu: "250m"
       memory: "256Mi"
+
+redis:
+  replicaCount: 1
+  resources:
+    requests:
+      cpu: "25m"
+      memory: "64Mi"
+    limits:
+      cpu: "100m"
+      memory: "128Mi"
 
 # ── Dev Ingress: local dev host & self-signed TLS ────────────────────────────
 ingress:

@@ -1,0 +1,68 @@
+{{/*
+  deployment-redis.yaml
+  Redis — Distributed Rate Limiting cache for API Gateway
+*/}}
+{{- if .Values.redis.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: redis
+    helm.sh/chart: {{ .Chart.Name }}-{{ .Chart.Version }}
+spec:
+  replicas: {{ .Values.redis.replicaCount }}
+  selector:
+    matchLabels:
+      app: redis
+  template:
+    metadata:
+      labels:
+        app: redis
+    spec:
+      containers:
+        - name: redis
+          image: "{{ .Values.redis.image }}:{{ .Values.redis.imageTag }}"
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          command:
+            - sh
+            - -c
+            - |
+              if [ -n "$REDIS_PASSWORD" ]; then
+                umask 077
+                printf 'requirepass %s\n' "$REDIS_PASSWORD" > /tmp/redis.conf
+                chmod 600 /tmp/redis.conf
+                exec redis-server /tmp/redis.conf --save "" --appendonly no --maxmemory 256mb --maxmemory-policy allkeys-lru
+              else
+                exec redis-server --save "" --appendonly no --maxmemory 256mb --maxmemory-policy allkeys-lru
+              fi
+          ports:
+            - containerPort: {{ .Values.redis.port }}
+          env:
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: vigilia-secrets
+                  key: REDIS_PASSWORD
+          resources:
+            {{- toYaml .Values.redis.resources | nindent 12 }}
+          livenessProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli ping | grep -q PONG'
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli ping | grep -q PONG'
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 3
+{{- end }}

@@ -19,6 +19,24 @@ groups:
           summary: "ML serving is down — fallback to PENDING_REVIEW active"
           description: "Risk management will route all transactions to human review until ML recovers."
 
+      - alert: RateLimiterRedisDown
+        expr: vigilia_gateway_ratelimit_redis_up == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Gateway Redis rate limiter unreachable"
+          description: "Auth and Transaction routes are failing closed (503) while other routes run fail-open."
+
+      - alert: RateLimiterRedisErrors
+        expr: rate(vigilia_gateway_ratelimit_redis_errors_total[5m]) > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Gateway Redis rate-limiter errors detected on {{ $labels.route }}"
+          description: "Redis errors observed (policy={{ $labels.policy }}) on API Gateway."
+
   - name: latency
     rules:
       - alert: HighLatency

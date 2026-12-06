@@ -34,6 +34,26 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse);
     }
 
+    @ExceptionHandler(RateLimiterUnavailableException.class)
+    public ResponseEntity<ApiErrorResponse> handleRateLimiterUnavailableException(
+            RateLimiterUnavailableException ex,
+            ServerWebExchange exchange) {
+
+        String correlationId = resolveCorrelationId(exchange);
+        log.error("Rate limiter indisponible [correlationId={}]: {}", correlationId, ex.getMessage());
+
+        ApiErrorResponse errorResponse = new ApiErrorResponse(
+                "SERVICE_UNAVAILABLE",
+                "Le service demandé est temporairement indisponible. Veuillez réessayer ultérieurement.",
+                HttpStatus.SERVICE_UNAVAILABLE.value(),
+                correlationId
+        );
+
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .header(CORRELATION_ID_HEADER, correlationId)
+                .body(errorResponse);
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiErrorResponse> handleGenericException(
             Exception ex,

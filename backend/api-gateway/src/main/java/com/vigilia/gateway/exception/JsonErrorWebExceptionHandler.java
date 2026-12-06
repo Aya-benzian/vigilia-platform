@@ -53,6 +53,10 @@ public class JsonErrorWebExceptionHandler implements ErrorWebExceptionHandler {
             status = HttpStatus.GATEWAY_TIMEOUT;
             code = "UPSTREAM_TIMEOUT";
             message = "Le service en aval n'a pas répondu dans le délai imparti";
+        } else if (ex instanceof RateLimiterUnavailableException) {
+            status = HttpStatus.SERVICE_UNAVAILABLE;
+            code = "SERVICE_UNAVAILABLE";
+            message = "Le service demandé est temporairement indisponible. Veuillez réessayer ultérieurement.";
         } else if (ex instanceof ConnectException || ex.getMessage() != null && ex.getMessage().contains("Connection refused")) {
             status = HttpStatus.SERVICE_UNAVAILABLE;
             code = "SERVICE_UNAVAILABLE";

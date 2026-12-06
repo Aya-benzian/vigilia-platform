@@ -26,6 +26,10 @@ data:
   AUDIT_SERVICE_URL: {{ .Values.config.auditServiceUrl | quote }}
   ML_SERVING_URL: {{ .Values.config.mlServingUrl | quote }}
 
+  REDIS_HOST: {{ .Values.config.redisHost | quote }}
+  REDIS_PORT: {{ .Values.config.redisPort | quote }}
+  TRUSTED_PROXIES: {{ .Values.config.trustedProxies | default "" | quote }}
+
   VITE_API_BASE_URL: {{ .Values.config.viteApiBaseUrl | quote }}
   VITE_PROMETHEUS_URL: {{ .Values.config.vitePrometheusUrl | quote }}
   VITE_ALERTMANAGER_URL: {{ .Values.config.viteAlertmanagerUrl | quote }}

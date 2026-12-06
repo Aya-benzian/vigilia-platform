@@ -40,6 +40,11 @@ spec:
                 secretKeyRef:
                   name: vigilia-secrets
                   key: JWT_SECRET
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: vigilia-secrets
+                  key: REDIS_PASSWORD
           resources:
             {{- toYaml .Values.apiGateway.resources | nindent 12 }}
           startupProbe:
