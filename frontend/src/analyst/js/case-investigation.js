@@ -71,6 +71,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     return `${d.toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' })} • ${d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'UTC' })} UTC`;
   };
 
+  const getHistoryTransactionId = (tx) => tx?._historyTransactionId || tx?.id || tx?.transactionId || tx?.transaction_id ||
+    tx?.transactionID || tx?.transactionUuid || tx?.transactionUUID || tx?.transferId || tx?.transfer_id ||
+    tx?.txId || tx?.txnId || tx?.uuid || tx?.transaction?.id || tx?.transaction?.transactionId ||
+    tx?.transfer?.transactionId || tx?.transfer?.transaction_id || tx?.transfer?.id || tx?.riskEvaluation?.transactionId || '';
+
   const formatRelativeAgo = (isoStr) => {
     if (!isoStr) return '—';
     const ts = new Date(isoStr).getTime();
@@ -148,6 +153,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   let customerId = evalObj.customerId || null;
 
   let txData = null, customerData = null, recipientData = null, customerTxHistory = [];
+  let historyLoadState = customerId ? 'loading' : 'unavailable';
 
   if (transactionId) {
     try {
@@ -172,7 +178,21 @@ document.addEventListener('DOMContentLoaded', async () => {
       apiClient.get(`/api/v1/transactions?customerId=${encodeURIComponent(customerId)}&size=10`).then(r => {
         const b = r?.data || r;
         customerTxHistory = (Array.isArray(b?.content) ? b.content : (Array.isArray(b) ? b : []));
-      })
+        historyLoadState = 'loaded';
+        return Promise.allSettled(customerTxHistory.map(async tx => {
+          const txId = getHistoryTransactionId(tx);
+          if (txId) tx._historyTransactionId = String(txId);
+          if (tx.riskScore != null || !txId) return;
+          try {
+            const riskRes = await apiClient.get(`/api/v1/risk/${encodeURIComponent(txId)}`);
+            const riskData = riskRes?.data?.data || riskRes?.data || riskRes;
+            const score = riskData?.fraudProbability ?? riskData?.fraud_probability ?? riskData?.riskScore;
+            if (score != null && Number.isFinite(Number(score))) tx.riskScore = Number(score);
+          } catch (_) {
+            // Risk details may be unavailable for older transactions.
+          }
+        }));
+      }).catch(error => { historyLoadState = 'error'; throw error; })
     );
   }
   if (txData?.recipientCustomerId) {
@@ -180,9 +200,19 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
   await Promise.allSettled(secondary);
 
+  const historyTypes = [...new Set(customerTxHistory.map(tx => String(tx.type || '').toUpperCase()).filter(type => type && type !== txType))];
+  const historyPolicies = new Map();
+  await Promise.allSettled(historyTypes.map(async type => {
+    const response = await apiClient.get(`/api/v1/risk/policies/active?type=${encodeURIComponent(type)}`);
+    const body = response?.data || response;
+    const policy = Array.isArray(body) ? body.find(item => String(item.transactionType || item.type).toUpperCase() === type) : body;
+    if (policy) historyPolicies.set(type, policy);
+  }));
+
   const caseCode = `VG-${String(reviewCase.id).slice(0, 4).toUpperCase()}`;
-  const txShort = transactionId ? `TXN-${String(transactionId).slice(0, 8).toUpperCase()}` : 'TXN';
+  const txShort = transactionId ? `TXN-${String(transactionId).slice(0, 8).toUpperCase()}` : 'Unavailable';
   const isPurchase = txType === 'PURCHASE';
+  const isTransfer = txType === 'TRANSFER';
   const amount = txData?.amount != null ? Number(txData.amount) : (features.amt != null ? Number(features.amt) : null);
   const currency = txData?.currency || features.currency || null;
   const openedAt = txData?.timestamp || reviewCase.openedAt || evalObj.createdAt;
@@ -221,18 +251,20 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const elDomain = document.getElementById('ciDomainBadge');
   if (elDomain) {
-    elDomain.style.background = isPurchase ? '#f3dfd2' : '#e4edf6';
-    elDomain.style.color = isPurchase ? '#783c22' : '#244968';
+    elDomain.style.background = isPurchase ? '#f3dfd2' : isTransfer ? '#e4edf6' : '';
+    elDomain.style.color = isPurchase ? '#783c22' : isTransfer ? '#244968' : '';
     elDomain.innerHTML = isPurchase
       ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg> <span>Purchase</span>'
-      : '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m17 2 4 4-4 4"></path><path d="M3 11v-1a4 4 0 0 1 4-4h14"></path><path d="m7 22-4-4 4-4"></path><path d="M21 13v1a4 4 0 0 1-4 4H3"></path></svg> <span>Transfer</span>';
+      : isTransfer
+        ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m17 2 4 4-4 4"></path><path d="M3 11v-1a4 4 0 0 1 4-4h14"></path><path d="m7 22-4-4 4-4"></path><path d="M21 13v1a4 4 0 0 1-4 4H3"></path></svg> <span>Transfer</span>'
+        : '<span>Unavailable</span>';
   }
 
   const elStatus = document.getElementById('ciStatusBadge');
   if (elStatus) {
     const isResolved = ['RESOLVED', 'RESOLU', 'RÉSOLU'].includes(String(reviewCase.status || '').toUpperCase());
     const isCritical = ['CRITICAL', 'CRITIQUE'].includes(String(reviewCase.priority || '').toUpperCase());
-    const statusText = isResolved ? 'Resolved' : (isCritical ? 'Critical Review' : toEnglishLabel(evalObj.decision || reviewCase.status || 'OPEN'));
+    const statusText = isResolved ? 'Resolved' : (isCritical ? 'Critical Review' : toEnglishLabel(evalObj.decision || reviewCase.status || 'Unavailable'));
     const dotColor = isResolved ? '#10b981' : (isCritical ? '#dc2626' : '#f59e0b');
     elStatus.innerHTML = `<span class="ci-badge dot" style="background:${dotColor};"></span> <span>${escapeHtml(statusText)}</span>`;
   }
@@ -268,17 +300,17 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // ── Tab 1: Transaction details ──
   set('ciDetailTxId', transactionId || '—');
-  set('ciDetailTxType', txType);
+  set('ciDetailTxType', txType || 'Unavailable');
   set('ciDetailTxAmount', formatAmount(amount, currency));
   set('ciDetailCounterparty', escapeHtml(counterpartyName));
   set('ciDetailRiskReason', [evalObj.modelName, evalObj.modelVersion, reason].filter(Boolean).map(escapeHtml).join(' · ') || '—');
   set('ciDetailTxDate', formatDate(openedAt));
   const elDetailStatus = document.getElementById('ciDetailStatusTag');
   if (elDetailStatus) {
-    const st = String(reviewCase.status || 'OPEN').toUpperCase();
+    const st = String(reviewCase.status || '').toUpperCase();
     const statusLabel = toEnglishLabel(st);
     elDetailStatus.className = 'ci-tag ' + (statusLabel === 'Approved' ? 'approved' : statusLabel === 'Rejected' ? 'rejected' : 'review');
-    elDetailStatus.textContent = statusLabel === 'Open' || statusLabel === 'Pending' ? 'In review' : statusLabel;
+    elDetailStatus.textContent = !st ? 'Unavailable' : statusLabel === 'Open' || statusLabel === 'Pending' ? 'In review' : statusLabel;
   }
 
   // ── Tab 2: Client context ──
@@ -333,7 +365,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   set('ciIndicatorDevice', displayIndicator(featureValue('new_device', 'newDevice', 'device_new', 'is_new_device')));
   set('ciIndicatorLocation', displayIndicator(featureValue('unusual_location', 'unusualLocation', 'location_mismatch', 'is_unusual_location')));
   set('ciIndicatorAmount', amount == null ? '—' : formatAmount(amount, currency));
-  set('ciIndicatorPattern', reason ? 'Moderate' : '—');
+  set('ciIndicatorPattern', displayIndicator(featureValue('anomalous_pattern', 'anomalousPattern', 'pattern_anomaly', 'is_anomalous', 'anomaly')));
 
   // Prediction and uncertainty use only values returned by the evaluation and active policy APIs.
   const uncertaintyThreshold = policyData?.uncertaintyThreshold != null ? Number(policyData.uncertaintyThreshold) : null;
@@ -348,6 +380,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     ? 'Reported uncertainty is unavailable.'
     : `Reported uncertainty: ${(uncertainty * 100).toFixed(1)}%${isAmbiguous ? ' · Analyst review required' : ''}`;
   set('ciUncertaintyTooltip', uncertainty == null ? 'Unavailable' : `${(uncertainty * 100).toFixed(1)}%`);
+  const uncertaintyBar = document.getElementById('ciUncertaintyBar');
+  if (uncertaintyBar) uncertaintyBar.style.width = uncertainty == null ? '0%' : `${Math.min(1, Math.max(0, uncertainty)) * 100}%`;
+  const uncertaintyMarker = document.getElementById('ciUncertaintyThresholdMarker');
+  if (uncertaintyMarker) {
+    const validThreshold = uncertaintyThreshold != null && Number.isFinite(uncertaintyThreshold);
+    uncertaintyMarker.hidden = !validThreshold;
+    if (validThreshold) uncertaintyMarker.style.left = `${Math.min(1, Math.max(0, uncertaintyThreshold)) * 100}%`;
+  }
+  const uncertaintyTooltip = document.getElementById('ciUncertaintyTooltip');
+  if (uncertaintyTooltip && uncertainty != null) uncertaintyTooltip.style.left = `${Math.min(95, Math.max(5, uncertainty * 100))}%`;
   const metricLabel = document.getElementById('ciPredictionMetricLabel');
   if (metricLabel) metricLabel.textContent = `Prediction: ${predictionLabel}`;
   if (elConfSetVal) elConfSetVal.textContent = prob == null ? 'Fraud probability unavailable' : `${(prob * 100).toFixed(1)}% Fraud probability`;
@@ -416,32 +458,57 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (confidenceMessage) {
     confidenceMessage.textContent = confidence == null
       ? 'Model confidence is unavailable for this prediction.'
-      : confidence >= 0.8
-        ? 'Model confidence is high for this prediction.'
-        : confidence >= 0.6
-          ? 'Model confidence is moderate for this prediction.'
-          : 'Model confidence is low for this prediction.';
+      : uncertaintyThreshold == null || !Number.isFinite(uncertaintyThreshold)
+        ? 'Confidence is derived from reported uncertainty; no active uncertainty threshold is available.'
+        : isAmbiguous
+          ? 'Reported uncertainty meets or exceeds the active policy threshold.'
+          : 'Reported uncertainty is below the active policy threshold.';
   }
 
   // ── Tab 4: Recent client activity ──
   const historyBody = document.getElementById('ciHistoryBody');
   if (historyBody) {
-    const pastTx = customerTxHistory.filter(pt => String(pt.id) !== String(transactionId)).slice(0, 8);
-    if (pastTx.length === 0) {
-      historyBody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding: 24px; color: #64748b;">No other transactions are recorded for this client.</td></tr>';
+    const pastTx = customerTxHistory.filter(pt => String(getHistoryTransactionId(pt)) !== String(transactionId)).slice(0, 8);
+    if (historyLoadState === 'error') {
+      historyBody.innerHTML = '<tr><td colspan="7" class="ci-table-empty">Client activity could not be loaded.</td></tr>';
+    } else if (historyLoadState === 'unavailable') {
+      historyBody.innerHTML = '<tr><td colspan="7" class="ci-table-empty">Client ID is unavailable.</td></tr>';
+    } else if (pastTx.length === 0) {
+      historyBody.innerHTML = '<tr><td colspan="7" class="ci-table-empty">No other transactions are recorded for this client.</td></tr>';
     } else {
       historyBody.innerHTML = pastTx.map(pt => {
-        const st = String(pt.status || 'APPROVED').toUpperCase();
+        const st = String(pt.status || '').toUpperCase();
         const statusLabel = toEnglishLabel(st);
         const stClass = statusLabel === 'Approved' ? 'approved' : statusLabel === 'Rejected' ? 'rejected' : 'review';
-        const stText = statusLabel === 'Open' || statusLabel === 'Pending' ? 'In review' : statusLabel;
+        const stText = !st ? 'Unavailable' : statusLabel === 'Open' || statusLabel === 'Pending' || statusLabel === 'Pending Review' ? 'Pending Review' : statusLabel;
+        const historyType = String(pt.type || '').toUpperCase();
+        const isPurchase = historyType === 'PURCHASE';
+        const isTransfer = historyType === 'TRANSFER';
+        const historyTxId = getHistoryTransactionId(pt);
+        const historyTxLabel = historyTxId ? `TXN-${String(historyTxId).slice(0, 8).toUpperCase()}` : '—';
+        const riskScore = pt.riskScore == null ? null : Number(pt.riskScore);
+        const rowPolicy = historyPolicies.get(historyType) || (historyType === txType ? policyData : null);
+        const approveThreshold = rowPolicy?.approveThreshold != null ? Number(rowPolicy.approveThreshold) : null;
+        const rejectThreshold = rowPolicy?.rejectThreshold != null ? Number(rowPolicy.rejectThreshold) : null;
+        const riskClass = riskScore == null || !Number.isFinite(riskScore) || !Number.isFinite(approveThreshold) || !Number.isFinite(rejectThreshold)
+          ? '' : riskScore >= rejectThreshold ? 'high' : riskScore <= approveThreshold ? 'low' : 'medium';
+        const historyIcon = isPurchase
+          ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M3 10h18m-14 5h3"></path></svg>'
+          : isTransfer ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h15l-3-3m4 3-3 3M20 17H5l3 3m-4-3 3-3"></path></svg>' : '';
+        const dateValue = pt.timestamp || pt.createdAt || pt.date || pt.transactionDate;
+        const parsedDate = dateValue ? new Date(dateValue) : null;
+        const historyDate = parsedDate && !Number.isNaN(parsedDate.getTime())
+          ? `${parsedDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}, ${parsedDate.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'UTC' })}`
+          : '—';
         return `
           <tr>
-            <td class="ci-mono">TXN-${escapeHtml(String(pt.id || '').slice(0, 8).toUpperCase())}</td>
-            <td>${escapeHtml(pt.type || 'TRANSFER')}</td>
-            <td class="ci-mono">${escapeHtml(formatAmount(pt.amount, pt.currency))}</td>
-            <td>${pt.riskScore != null ? Number(pt.riskScore).toFixed(4) : '—'}</td>
-            <td><span class="ci-tag ${stClass}">${stText}</span></td>
+            <td class="ci-history-transaction"><span class="ci-history-type-icon" aria-hidden="true">${historyIcon}</span><span class="ci-history-txid">${escapeHtml(historyTxLabel)}</span></td>
+            <td><span class="ci-history-type ${isPurchase ? 'purchase' : isTransfer ? 'transfer' : ''}">${escapeHtml(pt.type || 'Unavailable')}</span></td>
+            <td class="ci-history-amount">${escapeHtml(formatAmount(pt.amount, pt.currency))}</td>
+            <td class="ci-history-risk ${riskClass}">${riskScore != null && Number.isFinite(riskScore) ? riskScore.toFixed(4) : '—'}</td>
+            <td><span class="ci-history-status ${st ? stClass : ''}">${st ? '<i aria-hidden="true"></i>' : ''}${escapeHtml(stText)}</span></td>
+            <td class="ci-history-date">${historyDate}</td>
+            <td>${historyTxId ? `<button class="ci-history-row-action" type="button" aria-label="View transaction ${escapeHtml(historyTxLabel)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m9 18 6-6-6-6"/></svg></button>` : ''}</td>
           </tr>
         `;
       }).join('');
@@ -454,8 +521,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   const analystEl = document.getElementById('ciAnalystName');
   const openedAgoEl = document.getElementById('ciOpenedAgo');
 
-  if (priorityEl) priorityEl.textContent = toEnglishLabel(reviewCase.priority || 'MEDIUM');
-  if (analystEl) analystEl.textContent = currentUser.email ? currentUser.email.split('@')[0].split(/[._-]+/).map(p => p.charAt(0).toUpperCase() + p.slice(1)).join(' ') : 'Analyst';
+  if (priorityEl) priorityEl.textContent = reviewCase.priority ? toEnglishLabel(reviewCase.priority) : 'Unavailable';
+  if (analystEl) analystEl.textContent = reviewCase.assignedAnalystId || 'Unassigned';
   if (openedAgoEl) openedAgoEl.textContent = formatRelativeAgo(reviewCase.openedAt || openedAt);
 
   function updateSla() {
@@ -557,6 +624,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   if (['DECISION_PENDING', 'RESOLVED', 'ESCALATED', 'WAITING_FOR_CUSTOMER'].includes(initialStatus) && btnSubmit) btnSubmit.remove();
   const btnConfirm = document.getElementById('ciBtnRequestConfirmation');
+  if (txType !== 'TRANSFER') btnConfirm?.remove();
   const customerConfirmationPending = customerInteractions.some(item => item.interactionType === 'CONFIRMATION' && item.status === 'AWAITING_CUSTOMER' && (!item.expiresAt || new Date(item.expiresAt).getTime() > Date.now()));
   if (['DECISION_PENDING', 'RESOLVED', 'ESCALATED'].includes(initialStatus) || customerConfirmationPending) btnConfirm?.remove();
   if (btnConfirm) btnConfirm.addEventListener('click', async () => {
@@ -581,7 +649,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (!code) { alert('Please select a reason code.'); selectCode.focus(); return; }
       if (text.length < 20) { alert('The rationale must be at least 20 characters.'); ta.focus(); return; }
 
-      const analystId = currentUser.userId || currentUser.email || 'analyst';
+      const analystId = currentUser.userId || currentUser.id;
+      if (!analystId) { alert('Your authenticated analyst ID is unavailable. Please sign in again.'); return; }
       btnSubmit.disabled = true;
       btnSubmit.innerHTML = '<span>Submitting…</span>';
 
