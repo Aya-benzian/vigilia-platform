@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vigilia.auth.dto.AuthResponse;
 import com.vigilia.auth.dto.LoginRequest;
 import com.vigilia.auth.dto.RegisterRequest;
+import com.vigilia.auth.dto.UserSummaryDto;
 import com.vigilia.auth.exception.AuthenticationFailedException;
 import com.vigilia.auth.security.JwtTokenProvider;
 import com.vigilia.auth.security.RsaKeyProvider;
@@ -17,6 +18,7 @@ import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.UUID;
@@ -47,6 +49,9 @@ class AuthControllerIntegrationTest {
 
     @Autowired
     private JwtTokenProvider jwtTokenProvider;
+
+    @Autowired
+    private AuthController authController;
 
     @Test
     @DisplayName("POST /api/v1/auth/register - Succès 201 avec rôle CUSTOMER")
@@ -196,5 +201,24 @@ class AuthControllerIntegrationTest {
                         .content("{\"email\":\"invalid-email\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/auth/internal/users/{userId}/contact - Requires internal service token and returns email")
+    void testInternalUserContactEndpoint() throws Exception {
+        UUID userId = UUID.randomUUID();
+        UserSummaryDto user = new UserSummaryDto();
+        user.setUserId(userId);
+        user.setEmail("customer@vigilia.com");
+        ReflectionTestUtils.setField(authController, "internalServiceToken", "internal-secret");
+        when(authService.getCurrentUser(userId)).thenReturn(user);
+
+        mockMvc.perform(get("/api/v1/auth/internal/users/" + userId + "/contact"))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/v1/auth/internal/users/" + userId + "/contact")
+                        .header("X-Internal-Service-Token", "internal-secret"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.email").value("customer@vigilia.com"));
     }
 }

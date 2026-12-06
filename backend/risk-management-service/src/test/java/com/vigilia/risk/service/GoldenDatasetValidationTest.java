@@ -136,8 +136,8 @@ class GoldenDatasetValidationTest {
     }
 
     @Test
-    @DisplayName("Task 8: Golden rows for Transfer contain exactly the 20 canonical transfer-v2 features")
-    void goldenDataset_transfer_containsAll20Features() throws Exception {
+    @DisplayName("Task 8: Golden rows for Transfer contain exactly the 22 canonical transfer-v2 features")
+    void goldenDataset_transfer_containsAll22Features() throws Exception {
         File goldenFile = findArtifactFile("golden_rows_transfer.json");
         assertThat(goldenFile)
                 .as("golden_rows_transfer.json must exist in ml artifacts")

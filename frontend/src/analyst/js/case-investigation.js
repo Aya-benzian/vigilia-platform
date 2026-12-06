@@ -538,16 +538,19 @@ document.addEventListener('DOMContentLoaded', async () => {
   setInterval(updateSla, 1000);
 
   // ── Copy buttons ──
-  document.getElementById('ciCopyCaseBtn')?.addEventListener('click', () => { if (reviewCase.id) navigator.clipboard?.writeText(reviewCase.id); });
-  document.getElementById('ciCopyTxBtn')?.addEventListener('click', () => { if (transactionId) navigator.clipboard?.writeText(transactionId); });
-  document.getElementById('ciCopyDetailTxBtn')?.addEventListener('click', () => { if (transactionId) navigator.clipboard?.writeText(transactionId); });
-  document.getElementById('ciCopyClientAccount')?.addEventListener('click', () => { if (c.accountNumber) navigator.clipboard?.writeText(c.accountNumber); });
+  const copyToClipboard = (value) => {
+    if (value && navigator.clipboard) {
+      navigator.clipboard.writeText(value).catch(() => {});
+    }
+  };
+  document.getElementById('ciCopyCaseBtn')?.addEventListener('click', () => copyToClipboard(reviewCase.id));
+  document.getElementById('ciCopyTxBtn')?.addEventListener('click', () => copyToClipboard(transactionId));
+  document.getElementById('ciCopyDetailTxBtn')?.addEventListener('click', () => copyToClipboard(transactionId));
+  document.getElementById('ciCopyClientAccount')?.addEventListener('click', () => copyToClipboard(c.accountNumber));
   document.getElementById('ciCopyClientCoords')?.addEventListener('click', () => {
-    if (lat != null && lon != null) navigator.clipboard?.writeText(`${lat}, ${lon}`);
+    if (lat != null && lon != null) copyToClipboard(`${lat}, ${lon}`);
   });
-  document.getElementById('ciCopyClientDob')?.addEventListener('click', () => {
-    if (c.dateOfBirth) navigator.clipboard?.writeText(c.dateOfBirth);
-  });
+  document.getElementById('ciCopyClientDob')?.addEventListener('click', () => copyToClipboard(c.dateOfBirth));
 
   // ── Decision Options ──
   const options = document.querySelectorAll('.ci-option');
@@ -593,7 +596,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const statusTag = document.getElementById('ciDetailStatusTag');
     if (statusTag) {
       statusTag.textContent = label;
-      statusTag.className = `ci-tag ${status === 'RESOLVED' ? 'approved' : status === 'ESCALATED' ? 'review' : 'review'}`;
+      statusTag.className = `ci-tag ${status === 'RESOLVED' ? 'approved' : 'review'}`;
     }
   };
 

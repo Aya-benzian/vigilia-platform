@@ -13,12 +13,14 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.hamcrest.Matchers.is;
@@ -41,6 +43,12 @@ class CustomerControllerTest {
 
     @MockBean
     private CustomerService customerService;
+
+    @Autowired
+    private CustomerController customerController;
+
+    @Autowired
+    private InternalCustomerController internalCustomerController;
 
     @Test
     @DisplayName("GET /api/v1/customers/me - Succès avec identité X-User-Id injectée")
@@ -409,5 +417,39 @@ class CustomerControllerTest {
                         .param("account_number", "VGL01"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code", is("INVALID_REQUEST")));
+    }
+
+    @Test
+    @DisplayName("Internal endpoints enforce X-Internal-Service-Token and return display names and account resolution")
+    void shouldHandleInternalDisplayNamesAndAccountResolution() throws Exception {
+        UUID userId = UUID.randomUUID();
+        ReflectionTestUtils.setField(customerController, "internalServiceToken", "secret-token");
+        ReflectionTestUtils.setField(internalCustomerController, "internalServiceToken", "secret-token");
+
+        when(customerService.getDisplayNamesByUserIds(List.of(userId))).thenReturn(Map.of(userId, "Alice Martin"));
+        when(customerService.resolveAccountNumber("VGL0000123456"))
+                .thenReturn(new CustomerAccountResolutionResponse(userId, "VGL0000123456"));
+
+        mockMvc.perform(post("/api/v1/customers/internal/display-names")
+                        .header("X-Internal-Service-Token", "secret-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userIds\":[\"" + userId + "\"]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$['" + userId + "']", is("Alice Martin")));
+
+        mockMvc.perform(post("/api/v1/customers/internal/display-names")
+                        .header("X-Internal-Service-Token", "wrong-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userIds\":[\"" + userId + "\"]}"))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/internal/customers/account/VGL0000123456/resolve")
+                        .header("X-Internal-Service-Token", "secret-token"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.userId", is(userId.toString())))
+                .andExpect(jsonPath("$.data.accountNumber", is("VGL0000123456")));
+
+        mockMvc.perform(get("/internal/customers/account/VGL0000123456/resolve"))
+                .andExpect(status().isForbidden());
     }
 }

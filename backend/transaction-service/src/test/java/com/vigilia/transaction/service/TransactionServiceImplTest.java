@@ -42,7 +42,12 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.web.client.RestClient;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -61,9 +66,15 @@ import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 @ExtendWith(MockitoExtension.class)
 class TransactionServiceImplTest {
@@ -912,5 +923,107 @@ class TransactionServiceImplTest {
         when(linkedFundingCardRepository.findByIdAndCustomerId(cardId, customerId)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> transactionService.unlinkFundingCard(customerId, cardId))
                 .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    @DisplayName("TRANSFER - resolves recipient via customer-service and handles 404/upstream failures")
+    void createTransfer_resolvesRecipientViaCustomerServiceAndHandlesErrors() {
+        UUID recipientCustomerId = UUID.randomUUID();
+        UUID recipientWalletId = UUID.randomUUID();
+        String recipientAccount = "VGL0000999888";
+        WalletEntity recipientWallet = new WalletEntity(recipientCustomerId, "OLDACCOUNT", "EUR", new BigDecimal("50.00"));
+        recipientWallet.setId(recipientWalletId);
+
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        TransactionServiceImpl serviceWithCustomerClient = new TransactionServiceImpl(
+                transactionRepository, paymentRepository, transferRepository, statusHistoryRepository,
+                walletRepository, merchantRepository, linkedFundingCardRepository, walletService,
+                idempotencyService, riskEvaluationClient, transactionOutboxService, txManager,
+                builder, "http://customer.test", "internal-token");
+
+        TransactionCreateRequest request = new TransactionCreateRequest(
+                customerId, TransactionType.TRANSFER, new BigDecimal("40.00"), "EUR");
+        request.setRecipientIban(recipientAccount);
+
+        when(walletRepository.findByAccountNumber(recipientAccount)).thenReturn(Optional.empty());
+        when(walletService.getWalletEntityByCustomerId(customerId)).thenReturn(customerWallet);
+        when(walletRepository.findByCustomerId(recipientCustomerId)).thenReturn(Optional.of(recipientWallet));
+        when(walletRepository.findByIdForUpdate(walletId)).thenReturn(Optional.of(customerWallet));
+        when(walletRepository.findByIdForUpdate(recipientWalletId)).thenReturn(Optional.of(recipientWallet));
+        UUID txnId = UUID.randomUUID();
+        when(transactionRepository.save(any(TransactionEntity.class))).thenAnswer(inv -> {
+            TransactionEntity e = inv.getArgument(0);
+            if (e.getId() == null) e.setId(txnId);
+            return e;
+        });
+        TransactionEntity pendingTxn = new TransactionEntity("TRANSFER", customerId, new BigDecimal("40.00"), "EUR", "PENDING");
+        pendingTxn.setId(txnId);
+        when(transactionRepository.findByIdForUpdate(txnId)).thenReturn(Optional.of(pendingTxn));
+        when(transferRepository.findByTransactionId(txnId))
+                .thenReturn(Optional.of(new TransferEntity(txnId, walletId, recipientWalletId, recipientCustomerId, null)));
+        when(riskEvaluationClient.evaluate(any(RiskEvaluationRequest.class)))
+                .thenReturn(new RiskEvaluationResponse(UUID.randomUUID(), txnId, RiskStatus.APPROVED, 0.05, "Low risk", Instant.now()));
+
+        server.expect(requestTo("http://customer.test/internal/customers/account/" + recipientAccount + "/resolve"))
+                .andExpect(method(HttpMethod.GET))
+                .andExpect(header("X-Internal-Service-Token", "internal-token"))
+                .andRespond(withSuccess("{\"data\":{\"userId\":\"" + recipientCustomerId + "\"}}", MediaType.APPLICATION_JSON));
+
+        TransactionResponse response = serviceWithCustomerClient.createTransaction(request, null, "127.0.0.1");
+        assertThat(response.getStatus()).isEqualTo(RiskStatus.APPROVED);
+        server.verify();
+
+        server.reset();
+        server.expect(requestTo("http://customer.test/internal/customers/account/" + recipientAccount + "/resolve"))
+                .andRespond(withStatus(HttpStatus.NOT_FOUND));
+        assertThatThrownBy(() -> serviceWithCustomerClient.createTransaction(request, null, "127.0.0.1"))
+                .isInstanceOf(ResourceNotFoundException.class);
+        server.verify();
+
+        server.reset();
+        server.expect(requestTo("http://customer.test/internal/customers/account/" + recipientAccount + "/resolve"))
+                .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
+        assertThatThrownBy(() -> serviceWithCustomerClient.createTransaction(request, null, "127.0.0.1"))
+                .isInstanceOf(IllegalStateException.class);
+        server.verify();
+    }
+
+    @Test
+    @DisplayName("listTransactions - includes incoming transfers and excludes REVERSED status")
+    @SuppressWarnings("unchecked")
+    void listTransactions_buildsIncomingTransferSpecification() {
+        jakarta.persistence.criteria.Root<TransactionEntity> root = mock(jakarta.persistence.criteria.Root.class);
+        jakarta.persistence.criteria.CriteriaQuery<?> query = mock(jakarta.persistence.criteria.CriteriaQuery.class);
+        jakarta.persistence.criteria.CriteriaBuilder cb = mock(jakarta.persistence.criteria.CriteriaBuilder.class);
+        jakarta.persistence.criteria.Subquery<UUID> subquery = mock(jakarta.persistence.criteria.Subquery.class);
+        jakarta.persistence.criteria.Root<TransferEntity> transferRoot = mock(jakarta.persistence.criteria.Root.class);
+        jakarta.persistence.criteria.Predicate predicate = mock(jakarta.persistence.criteria.Predicate.class);
+        @SuppressWarnings("rawtypes")
+        jakarta.persistence.criteria.Path path = mock(jakarta.persistence.criteria.Path.class);
+
+        when(root.get(anyString())).thenReturn(path);
+        when(transferRoot.get(anyString())).thenReturn(path);
+        when(query.subquery(UUID.class)).thenReturn(subquery);
+        when(subquery.from(TransferEntity.class)).thenReturn(transferRoot);
+        when(subquery.select(any())).thenReturn(subquery);
+        when(subquery.where(any(), any())).thenReturn(subquery);
+        when(cb.notEqual(any(), eq("REVERSED"))).thenReturn(predicate);
+        when(cb.equal(any(), any())).thenReturn(predicate);
+        when(cb.exists(subquery)).thenReturn(predicate);
+        when(cb.or(any(), any())).thenReturn(predicate);
+        when(cb.and(any(jakarta.persistence.criteria.Predicate[].class))).thenReturn(predicate);
+
+        when(transactionRepository.findAll(any(Specification.class), any(PageRequest.class))).thenAnswer(inv -> {
+            Specification<TransactionEntity> spec = inv.getArgument(0);
+            spec.toPredicate(root, query, cb);
+            return new PageImpl<>(List.of());
+        });
+
+        TransactionPageResponse page = transactionService.listTransactions(
+                customerId, RiskStatus.APPROVED, TransactionType.TRANSFER, PageRequest.of(0, 10));
+        assertThat(page.getContent()).isEmpty();
+        verify(cb).notEqual(any(), eq("REVERSED"));
+        verify(cb).exists(subquery);
     }
 }

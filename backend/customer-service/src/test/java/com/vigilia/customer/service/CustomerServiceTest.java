@@ -436,4 +436,32 @@ class CustomerServiceTest {
         assertThat(riskProfile.getLongitude()).isEqualTo(-1.553621);
         assertThat(riskProfile.getCityPopulation()).isEqualTo(318000);
     }
+
+    @Test
+    @DisplayName("Resolves display names and normalizes account numbers for internal transfer lookup")
+    void shouldResolveDisplayNamesAndAccountNumber() {
+        UUID userId = UUID.randomUUID();
+        CustomerEntity customer = new CustomerEntity();
+        customer.setUserId(userId);
+        customer.setFullName("Nadia Mansouri");
+        customer.setAccountNumber("VGL0000000042");
+
+        assertThat(customerService.getDisplayNamesByUserIds(null)).isEmpty();
+        assertThat(customerService.getDisplayNamesByUserIds(List.of())).isEmpty();
+
+        when(customerRepository.findAllByUserIdIn(List.of(userId))).thenReturn(List.of(customer));
+        assertThat(customerService.getDisplayNamesByUserIds(List.of(userId)))
+                .containsEntry(userId, "Nadia Mansouri");
+
+        when(customerRepository.findByAccountNumber("VGL0000000042")).thenReturn(Optional.of(customer));
+        var resolved = customerService.resolveAccountNumber("  vgl 0000000042 ");
+        assertThat(resolved.userId()).isEqualTo(userId);
+        assertThat(resolved.accountNumber()).isEqualTo("VGL0000000042");
+
+        assertThatThrownBy(() -> customerService.resolveAccountNumber("   "))
+                .isInstanceOf(ResourceNotFoundException.class);
+        when(customerRepository.findByAccountNumber("VGL9999999999")).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> customerService.resolveAccountNumber("VGL9999999999"))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
 }

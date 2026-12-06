@@ -88,4 +88,73 @@ class BrevoEmailServiceTest {
         new BrevoEmailService(null, true, "http://127.0.0.1", "key", " ", "Vigilia", "", "", "")
                 .sendNotificationEmailAsync(notification, null);
     }
+
+    @Test
+    void sendReviewVerificationCode_resolvesRecipientFromAuthOrCustomerAndHandlesFailures() throws Exception {
+        UUID authUserId = UUID.randomUUID();
+        UUID customerUserId = UUID.randomUUID();
+        UUID syntheticUserId = UUID.randomUUID();
+        UUID txId = UUID.randomUUID();
+        CopyOnWriteArrayList<String> sentBodies = new CopyOnWriteArrayList<>();
+
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/api/v1/auth/internal/users/", exchange -> {
+            String path = exchange.getRequestURI().getPath();
+            if (path.contains(authUserId.toString())) {
+                byte[] resp = "{\"data\":{\"email\":\"real.user@vigilia.test\"}}".getBytes(StandardCharsets.UTF_8);
+                exchange.getResponseHeaders().add("Content-Type", "application/json");
+                exchange.sendResponseHeaders(200, resp.length);
+                exchange.getResponseBody().write(resp);
+            } else {
+                exchange.sendResponseHeaders(404, -1);
+            }
+            exchange.close();
+        });
+        server.createContext("/internal/customers/", exchange -> {
+            String path = exchange.getRequestURI().getPath();
+            String email = path.contains(syntheticUserId.toString()) ? "user@example.com" : "fallback@vigilia.test";
+            byte[] resp = ("{\"data\":{\"email\":\"" + email + "\"}}").getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, resp.length);
+            exchange.getResponseBody().write(resp);
+            exchange.close();
+        });
+        server.createContext("/smtp/email", exchange -> {
+            sentBodies.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            exchange.sendResponseHeaders(201, -1);
+            exchange.close();
+        });
+        server.createContext("/smtp/fail", exchange -> {
+            exchange.sendResponseHeaders(500, -1);
+            exchange.close();
+        });
+        server.start();
+
+        try {
+            String baseUrl = "http://127.0.0.1:" + server.getAddress().getPort();
+            BrevoEmailService service = new BrevoEmailService(
+                    null, true, baseUrl + "/smtp/email", "api-key", "alerts@vigilia.test", "Vigilia",
+                    baseUrl, baseUrl, "internal-token");
+
+            assertThat(service.sendReviewVerificationCode(authUserId, txId, "123456")).isTrue();
+            assertThat(service.sendReviewVerificationCode(customerUserId, txId, "654321")).isTrue();
+            assertThat(service.sendReviewVerificationCode(syntheticUserId, txId, "000000")).isFalse();
+            assertThat(service.sendReviewVerificationCode(null, txId, "000000")).isFalse();
+            assertThat(sentBodies).hasSize(2);
+            assertThat(sentBodies.get(0)).contains("real.user@vigilia.test").contains("123456");
+            assertThat(sentBodies.get(1)).contains("fallback@vigilia.test").contains("654321");
+
+            BrevoEmailService disabled = new BrevoEmailService(
+                    null, false, baseUrl + "/smtp/email", "api-key", "alerts@vigilia.test", "Vigilia",
+                    baseUrl, baseUrl, "internal-token");
+            assertThat(disabled.sendReviewVerificationCode(authUserId, txId, "123456")).isFalse();
+
+            BrevoEmailService failing = new BrevoEmailService(
+                    null, true, baseUrl + "/smtp/fail", "api-key", "alerts@vigilia.test", "Vigilia",
+                    baseUrl, baseUrl, "internal-token");
+            assertThat(failing.sendReviewVerificationCode(authUserId, txId, "123456")).isFalse();
+        } finally {
+            server.stop(0);
+        }
+    }
 }
