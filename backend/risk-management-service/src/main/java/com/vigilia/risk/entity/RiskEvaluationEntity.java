@@ -43,6 +43,15 @@ public class RiskEvaluationEntity {
     @Column(name = "feature_spec_version", length = 50)
     private String featureSpecVersion;
 
+    @Column(name = "explanation_model_name", length = 100)
+    private String explanationModelName;
+
+    @Column(name = "explanation_model_version", length = 50)
+    private String explanationModelVersion;
+
+    @Column(name = "explanation_feature_spec_version", length = 50)
+    private String explanationFeatureSpecVersion;
+
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "features", columnDefinition = "jsonb")
     private String features;
@@ -108,6 +117,15 @@ public class RiskEvaluationEntity {
 
     public String getFeatureSpecVersion() { return featureSpecVersion; }
     public void setFeatureSpecVersion(String featureSpecVersion) { this.featureSpecVersion = featureSpecVersion; }
+
+    public String getExplanationModelName() { return explanationModelName; }
+    public void setExplanationModelName(String explanationModelName) { this.explanationModelName = explanationModelName; }
+
+    public String getExplanationModelVersion() { return explanationModelVersion; }
+    public void setExplanationModelVersion(String explanationModelVersion) { this.explanationModelVersion = explanationModelVersion; }
+
+    public String getExplanationFeatureSpecVersion() { return explanationFeatureSpecVersion; }
+    public void setExplanationFeatureSpecVersion(String explanationFeatureSpecVersion) { this.explanationFeatureSpecVersion = explanationFeatureSpecVersion; }
 
     public String getFeatures() { return features; }
     public void setFeatures(String features) { this.features = features; }

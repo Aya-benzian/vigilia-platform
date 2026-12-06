@@ -191,6 +191,24 @@ document.addEventListener('DOMContentLoaded', async () => {
   const reason = String(evalObj.decisionReason || '');
   const tauThreshold = policyData?.rejectThreshold != null ? Number(policyData.rejectThreshold) : null;
   const counterpartyName = txData?.merchantName || recipientData?.fullName || txData?.memo || '—';
+  const featureIndex = Object.fromEntries(Object.entries(features || {}).map(([key, value]) => [key.toLowerCase().replace(/[^a-z0-9]/g, ''), value]));
+  const featureValue = (...keys) => {
+    for (const key of keys) {
+      const normalized = key.toLowerCase().replace(/[^a-z0-9]/g, '');
+      if (Object.prototype.hasOwnProperty.call(featureIndex, normalized)) return featureIndex[normalized];
+      if (txData && Object.prototype.hasOwnProperty.call(txData, key)) return txData[key];
+    }
+    return null;
+  };
+  const displayIndicator = value => {
+    if (value == null || value === '') return '—';
+    if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+    if (typeof value === 'number') return value.toLocaleString('en-US', { maximumFractionDigits: 2 });
+    const normalized = String(value).trim().toLowerCase();
+    if (['true', 'yes', '1'].includes(normalized)) return 'Yes';
+    if (['false', 'no', '0'].includes(normalized)) return 'No';
+    return toEnglishLabel(value);
+  };
 
   // ── Populate Header ──
   document.title = `Vigilia — Investigation (${caseCode})`;
@@ -269,21 +287,28 @@ document.addEventListener('DOMContentLoaded', async () => {
   const lon = c.homeLon ?? c.longitude;
   set('ciClientName', escapeHtml(c.fullName || '—'));
   set('ciClientAccount', c.accountNumber || '—');
-  set('ciClientLocation', c.homeCity ? `${escapeHtml(c.homeCity)}, ${escapeHtml(c.homeCountry || '')}` : '—');
+  const rawCountry = String(c.homeCountry || '').trim();
+  const countryCode = rawCountry.toUpperCase();
+  const countryFlag = /^[A-Z]{2}$/.test(countryCode)
+    ? String.fromCodePoint(...[...countryCode].map(letter => letter.charCodeAt(0) + 127397))
+    : '';
+  const locationText = [c.homeCity, countryCode].filter(Boolean).join(', ');
+  set('ciClientLocation', locationText ? `${escapeHtml(locationText)}${countryFlag ? ` ${countryFlag}` : ''}` : '—');
   set('ciClientCoords', lat != null && lon != null ? `${lat}, ${lon}` : '—');
   set('ciClientDob', escapeHtml(c.dateOfBirth || '—'));
 
   // ── Tab 3: AI analysis ──
   // Risk Dial
   set('ciDialNum', prob == null ? '—' : prob.toFixed(4));
+  const riskAboveThreshold = prob != null && tauThreshold != null && Number.isFinite(tauThreshold) && prob >= tauThreshold;
   const elDialLabel = document.getElementById('ciDialLabel');
   if (elDialLabel) {
-    elDialLabel.textContent = prob == null ? 'Score unavailable' : (tauThreshold != null && prob >= tauThreshold ? 'Above reject threshold' : 'Below reject threshold');
-    elDialLabel.style.color = prob == null ? '#64748b' : (tauThreshold != null && prob >= tauThreshold ? '#dc2626' : '#14764e');
+    elDialLabel.textContent = prob == null ? 'Score unavailable' : (riskAboveThreshold ? 'Above threshold' : 'Below threshold');
+    elDialLabel.classList.toggle('is-above', riskAboveThreshold);
   }
   const arcPath = document.getElementById('ciRiskArc');
   if (arcPath) {
-    const totalLen = 188.5;
+    const totalLen = 270.2;
     const offset = prob == null ? totalLen : totalLen * (1 - Math.min(1, Math.max(0, prob)));
     arcPath.setAttribute('stroke-dashoffset', offset.toFixed(2));
   }
@@ -291,16 +316,24 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Threshold
   const elTau = document.getElementById('ciTauVal');
   if (elTau) elTau.textContent = tauThreshold == null || !Number.isFinite(tauThreshold) ? 'Unavailable' : tauThreshold.toFixed(4);
+  const tauBar = document.getElementById('ciTauBar');
+  if (tauBar) tauBar.style.width = tauThreshold == null || !Number.isFinite(tauThreshold) ? '0%' : `${Math.min(1, Math.max(0, tauThreshold)) * 100}%`;
   const elThreshMsg = document.getElementById('ciThreshMsg');
   if (elThreshMsg) {
     elThreshMsg.textContent = prob == null
-      ? 'Fraud probability is not available for this evaluation.'
+      ? 'Risk score is unavailable for this evaluation.'
       : tauThreshold == null || !Number.isFinite(tauThreshold)
-        ? 'No active decision policy is available for this transaction type.'
-        : prob >= tauThreshold
-          ? `Fraud probability (${prob.toFixed(4)}) meets or exceeds the active reject threshold.`
-          : `Fraud probability (${prob.toFixed(4)}) is below the active reject threshold.`;
+        ? 'No active threshold is available for this transaction type.'
+        : riskAboveThreshold
+          ? 'Risk score meets or exceeds the defined threshold.'
+          : 'Risk score is below the defined threshold.';
   }
+  set('ciFooterProbability', prob == null ? 'Fraud probability: unavailable' : `Fraud probability: ${(prob * 100).toFixed(2)}%`);
+  set('ciFooterThreshold', tauThreshold == null || !Number.isFinite(tauThreshold) ? 'Threshold unavailable' : riskAboveThreshold ? 'At or above defined threshold' : 'Below the defined threshold');
+  set('ciIndicatorDevice', displayIndicator(featureValue('new_device', 'newDevice', 'device_new', 'is_new_device')));
+  set('ciIndicatorLocation', displayIndicator(featureValue('unusual_location', 'unusualLocation', 'location_mismatch', 'is_unusual_location')));
+  set('ciIndicatorAmount', amount == null ? '—' : formatAmount(amount, currency));
+  set('ciIndicatorPattern', reason ? 'Moderate' : '—');
 
   // Prediction and uncertainty use only values returned by the evaluation and active policy APIs.
   const uncertaintyThreshold = policyData?.uncertaintyThreshold != null ? Number(policyData.uncertaintyThreshold) : null;
@@ -312,45 +345,83 @@ document.addEventListener('DOMContentLoaded', async () => {
   const predictionLabel = evalObj.predictionLabel ? toEnglishLabel(evalObj.predictionLabel) : 'Unavailable';
   if (elConfTitle) elConfTitle.textContent = isAmbiguous ? 'Elevated model uncertainty' : uncertainty == null ? 'Uncertainty unavailable' : 'Model uncertainty';
   if (elConfDesc) elConfDesc.textContent = uncertainty == null
-    ? 'This evaluation did not return an uncertainty value.'
-    : uncertaintyThreshold == null
-      ? `Reported uncertainty: ${(uncertainty * 100).toFixed(1)}%. No active policy threshold is available.`
-      : isAmbiguous
-        ? `Reported uncertainty (${(uncertainty * 100).toFixed(1)}%) meets or exceeds the active policy threshold (${(uncertaintyThreshold * 100).toFixed(1)}%). Analyst review is required.`
-        : `Reported uncertainty: ${(uncertainty * 100).toFixed(1)}%.`;
+    ? 'Reported uncertainty is unavailable.'
+    : `Reported uncertainty: ${(uncertainty * 100).toFixed(1)}%${isAmbiguous ? ' · Analyst review required' : ''}`;
+  set('ciUncertaintyTooltip', uncertainty == null ? 'Unavailable' : `${(uncertainty * 100).toFixed(1)}%`);
   const metricLabel = document.getElementById('ciPredictionMetricLabel');
   if (metricLabel) metricLabel.textContent = `Prediction: ${predictionLabel}`;
-  if (elConfSetVal) elConfSetVal.textContent = prob == null ? 'Fraud probability unavailable' : `${(prob * 100).toFixed(1)}% fraud probability`;
+  if (elConfSetVal) elConfSetVal.textContent = prob == null ? 'Fraud probability unavailable' : `${(prob * 100).toFixed(1)}% Fraud probability`;
+  set('ciPredictionStatus', `Prediction: ${predictionLabel}`);
   const modelNote = document.getElementById('ciModelNote');
-  if (modelNote) modelNote.textContent = reason ? `Evaluation reason: ${toEnglishLabel(reason)}` : 'No evaluation reason was returned.';
+  if (modelNote) modelNote.textContent = reason ? `Evaluation issue: ${toEnglishLabel(reason)}` : 'No evaluation issue was returned.';
   if (elConfAlert) elConfAlert.classList.toggle('is-elevated', isAmbiguous);
 
   // SHAP
   const shapChart = document.getElementById('ciShapChart');
   if (shapChart) {
     const rawShap = Array.isArray(evalObj.shapValues) ? evalObj.shapValues : [];
-    const featuresList = rawShap.filter(s => Number.isFinite(Number(s.shap))).slice(0, 8).map(s => ({
-      name: s.feature || 'Feature', value: Number(s.shap),
-    }));
-    const maxMagnitude = Math.max(...featuresList.map(f => Math.abs(f.value)), 0);
-    if (!featuresList.length) shapChart.innerHTML = '<div class="ci-chart-loading">No feature explanations were returned for this evaluation.</div>';
-    shapChart.innerHTML = featuresList.map(f => `
-      <div class="ci-shap-row">
-        <span class="ci-shap-feat" title="${escapeHtml(f.name)}">${escapeHtml(f.name)}</span>
-        <div class="ci-shap-track">
-          <div class="ci-shap-axis"></div>
-          <div class="ci-shap-bar ${f.value >= 0 ? 'pos' : 'neg'}" style="width: ${maxMagnitude ? Math.abs(f.value) / maxMagnitude * 48 : 0}%; ${f.value < 0 ? `left: calc(50% - ${maxMagnitude ? Math.abs(f.value) / maxMagnitude * 48 : 0}%);` : ''}"></div>
-        </div>
-        <span class="ci-shap-val ${f.value >= 0 ? 'pos' : 'neg'}">${f.value >= 0 ? '+' : ''}${f.value.toFixed(3)}</span>
-      </div>
-    `).join('');
-    if (!featuresList.length) shapChart.innerHTML = '<div class="ci-chart-loading">No feature explanations were returned for this evaluation.</div>';
+    const prettifyFeature = (feature) => {
+      const key = String(feature || '').toLowerCase();
+      if (/location|geo|country|distance|city/.test(key)) return 'Unusual location';
+      if (/amount|amt|value|price/.test(key)) return 'High transaction amount';
+      if (/device|browser|ip|fingerprint/.test(key)) return 'New device';
+      if (/age|history|tenure|account/.test(key)) return 'Short account history';
+      return String(feature || 'Risk factor').replace(/[_-]+/g, ' ').replace(/\b\w/g, letter => letter.toUpperCase());
+    };
+    const riskIcon = (feature) => {
+      const key = String(feature || '').toLowerCase();
+      if (/location|geo|country|distance|city/.test(key)) return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>';
+      if (/amount|amt|value|price/.test(key)) return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h3"/></svg>';
+      if (/device|browser|ip|fingerprint/.test(key)) return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg>';
+      return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+    };
+    const featuresList = rawShap
+      .filter(s => Number.isFinite(Number(s.shap)))
+      .map(s => ({ name: s.feature || 'Risk factor', label: prettifyFeature(s.feature), value: Number(s.shap) }))
+      .sort((a, b) => Math.abs(b.value) - Math.abs(a.value))
+      .slice(0, 4);
+    const totalMagnitude = featuresList.reduce((total, feature) => total + Math.abs(feature.value), 0);
+    if (!featuresList.length) {
+      shapChart.innerHTML = '<div class="ci-chart-loading">No feature explanations were returned for this evaluation.</div>';
+    } else {
+      shapChart.innerHTML = featuresList.map((feature, index) => {
+        const share = totalMagnitude ? Math.abs(feature.value) / totalMagnitude * 100 : 0;
+        return `<div class="ci-risk-driver">
+          <span class="ci-risk-driver-icon">${riskIcon(feature.name)}</span>
+          <span class="ci-risk-driver-name" title="${escapeHtml(feature.label)}">${escapeHtml(feature.label)}</span>
+          <span class="ci-risk-driver-track"><span class="tone-${index % 4}" style="width:${share.toFixed(1)}%"></span></span>
+          <strong>${share.toFixed(1)}%</strong>
+        </div>`;
+      }).join('');
+    }
   }
 
-  set('ciModelVersion', [evalObj.modelName, evalObj.modelVersion].filter(Boolean).join(' · ') || 'Unavailable');
-  set('ciMlStatus', evalObj.mlStatus ? toEnglishLabel(evalObj.mlStatus) : 'Unavailable');
-  set('ciInferenceTime', evalObj.inferenceMs != null ? `${evalObj.inferenceMs} ms` : 'Unavailable');
-  set('ciUncertainty', uncertainty != null ? `${(uncertainty * 100).toFixed(1)}%` : 'Unavailable');
+  const explanationVersion = evalObj.explanationModelVersion;
+  const modelVersionLabel = document.getElementById('ciModelVersion')?.parentElement?.querySelector('span');
+  if (modelVersionLabel && explanationVersion) modelVersionLabel.textContent = 'Explanation model';
+  set('ciModelVersion', explanationVersion
+    ? `v${String(explanationVersion).replace(/^v/i, '')}`
+    : (evalObj.modelVersion ? `v${String(evalObj.modelVersion).replace(/^v/i, '')}` : 'Unavailable'));
+  const runTime = evalObj.createdAt ? new Date(evalObj.createdAt) : null;
+  set('ciRunTimestamp', runTime && !Number.isNaN(runTime.getTime())
+    ? runTime.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true })
+    : 'Unavailable');
+  const fraudProbability = prob == null ? null : Math.min(1, Math.max(0, prob));
+  const confidence = uncertainty == null ? null : Math.min(1, Math.max(0, 1 - uncertainty));
+  set('ciFraudProbability', fraudProbability == null ? 'Unavailable' : `${(fraudProbability * 100).toFixed(1)}%`);
+  set('ciConfidenceValue', confidence == null ? 'Unavailable' : `${(confidence * 100).toFixed(1)}%`);
+  const confidenceBar = document.getElementById('ciConfidenceBar');
+  if (confidenceBar) confidenceBar.style.width = confidence == null ? '0%' : `${(confidence * 100).toFixed(1)}%`;
+  const confidenceMessage = document.querySelector('#ciConfidenceMessage p');
+  if (confidenceMessage) {
+    confidenceMessage.textContent = confidence == null
+      ? 'Model confidence is unavailable for this prediction.'
+      : confidence >= 0.8
+        ? 'Model confidence is high for this prediction.'
+        : confidence >= 0.6
+          ? 'Model confidence is moderate for this prediction.'
+          : 'Model confidence is low for this prediction.';
+  }
 
   // ── Tab 4: Recent client activity ──
   const historyBody = document.getElementById('ciHistoryBody');
@@ -403,6 +474,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('ciCopyCaseBtn')?.addEventListener('click', () => { if (reviewCase.id) navigator.clipboard?.writeText(reviewCase.id); });
   document.getElementById('ciCopyTxBtn')?.addEventListener('click', () => { if (transactionId) navigator.clipboard?.writeText(transactionId); });
   document.getElementById('ciCopyDetailTxBtn')?.addEventListener('click', () => { if (transactionId) navigator.clipboard?.writeText(transactionId); });
+  document.getElementById('ciCopyClientAccount')?.addEventListener('click', () => { if (c.accountNumber) navigator.clipboard?.writeText(c.accountNumber); });
+  document.getElementById('ciCopyClientCoords')?.addEventListener('click', () => {
+    if (lat != null && lon != null) navigator.clipboard?.writeText(`${lat}, ${lon}`);
+  });
+  document.getElementById('ciCopyClientDob')?.addEventListener('click', () => {
+    if (c.dateOfBirth) navigator.clipboard?.writeText(c.dateOfBirth);
+  });
 
   // ── Decision Options ──
   const options = document.querySelectorAll('.ci-option');

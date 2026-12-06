@@ -19,6 +19,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   // ── Elements ──────────────────────────────────────────────────────────
   const tbody = document.getElementById('rqTableBody');
   const tableCard = document.getElementById('rqTableCard');
+  const filterBar = document.getElementById('rqFilterBar');
+  const reportedRejectionsCard = document.getElementById('rqReportedRejectionsCard');
+  const reportedRejectionsList = document.getElementById('rqReportedRejectionsList');
   const emptyCard = document.getElementById('rqEmptyCard');
   const emptyTitle = document.getElementById('rqEmptyTitle');
   const emptySubtext = document.getElementById('rqEmptySubtext');
@@ -42,6 +45,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // ── State ─────────────────────────────────────────────────────────────
   let allCases = [];
+  let reportedRejections = [];
   let totalBackendCases = 0;
   let filteredCases = [];
   let currentPage = 1;
@@ -54,6 +58,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const txCache = new Map();
   const customerCache = new Map();
+  const currentUser = VigiliaAuth.getUser() || {};
 
   // ── Helpers ───────────────────────────────────────────────────────────
   const escapeHtml = (str) => {
@@ -364,6 +369,72 @@ document.addEventListener('DOMContentLoaded', async () => {
     setEl('countUrgent', String(criticalCases.length));
     setEl('countAmbiguous', String(ambiguousCases.length));
     setEl('countHighValue', fullEnrichmentDone ? String(highValueCases.length) : '…');
+    setEl('countReportedRejections', String(reportedRejections.length));
+  }
+
+  async function loadReportedRejections() {
+    if (reportedRejectionsList) reportedRejectionsList.innerHTML = '<div class="rq-reported-state">Loading open customer reports…</div>';
+    try {
+      const response = await apiClient.get('/api/v1/risk/customer-interactions/reports/open');
+      const body = response?.data || response;
+      const reports = Array.isArray(body) ? body : [];
+      const transactions = await Promise.all(reports.map(async (report) => {
+        try {
+          const result = await apiClient.get(`/api/v1/transactions/${encodeURIComponent(report.transactionId)}`);
+          return { report, transaction: result?.data || result };
+        } catch {
+          return { report, transaction: null };
+        }
+      }));
+      reportedRejections = transactions
+        .filter(({ report, transaction }) => report.interactionType === 'CUSTOMER_REPORT'
+          && String(report.status).toUpperCase() === 'OPEN'
+          && String(transaction?.status).toUpperCase() === 'REJECTED')
+        .map(({ report, transaction }) => ({ ...report, transaction }));
+      updateKpisAndTabCounts();
+      renderReportedRejections();
+    } catch (error) {
+      reportedRejections = [];
+      updateKpisAndTabCounts();
+      if (reportedRejectionsList) {
+        reportedRejectionsList.innerHTML = `<div class="rq-reported-state is-error">${escapeHtml(error.message || 'Unable to load reported rejections.')}</div>`;
+      }
+    }
+  }
+
+  function renderReportedRejections() {
+    if (!reportedRejectionsList) return;
+    if (!reportedRejections.length) {
+      reportedRejectionsList.innerHTML = '<div class="rq-reported-state">No open customer reports are linked to rejected transactions.</div>';
+      return;
+    }
+    reportedRejectionsList.innerHTML = reportedRejections.map((item) => {
+      const tx = item.transaction || {};
+      const amount = formatAmount(tx.amount, tx.currency);
+      const date = formatDate(item.createdAt);
+      return `<article class="rq-reported-item" data-report-id="${escapeHtml(item.id)}">
+        <div class="rq-reported-main">
+          <span class="rq-reported-icon" aria-hidden="true">!</span>
+          <div class="rq-reported-copy">
+            <div class="rq-reported-title-row"><strong>Rejected transaction</strong><span class="rq-reported-status">Customer report open</span></div>
+            <p>${escapeHtml(item.customerMessage || 'No message provided.')}</p>
+            <div class="rq-reported-meta"><span>Transaction ID: <code>${escapeHtml(item.transactionId)}</code></span><span>${escapeHtml(amount)}</span><span>Reported ${escapeHtml(date.main)} ${escapeHtml(date.sub)}</span></div>
+          </div>
+          <button type="button" class="rq-reopen-button" data-reopen-report="${escapeHtml(item.id)}">Reopen for review</button>
+        </div>
+        <p class="rq-reported-error" role="alert" hidden></p>
+      </article>`;
+    }).join('');
+  }
+
+  function setActiveView(nextTab) {
+    setActiveTab(nextTab);
+    const isReportedView = nextTab === 'reported_rejections';
+    if (filterBar) filterBar.hidden = isReportedView;
+    if (tableCard) tableCard.hidden = isReportedView;
+    if (emptyCard) emptyCard.hidden = isReportedView;
+    if (reportedRejectionsCard) reportedRejectionsCard.hidden = !isReportedView;
+    if (isReportedView) renderReportedRejections();
   }
 
   // ── Filter, Sort & Render ─────────────────────────────────────────────
@@ -730,13 +801,46 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   btnRefresh?.addEventListener('click', () => {
-    void loadQueueData();
+    void Promise.all([loadQueueData(), loadReportedRejections()]);
+  });
+
+  reportedRejectionsList?.addEventListener('click', async (event) => {
+    const button = event.target.closest('[data-reopen-report]');
+    if (!button) return;
+    const reportId = button.dataset.reopenReport;
+    const item = button.closest('.rq-reported-item');
+    const error = item?.querySelector('.rq-reported-error');
+    const analystId = currentUser.userId || currentUser.id;
+    if (!analystId) {
+      if (error) {
+        error.textContent = 'Your analyst identity is unavailable. Please sign in again.';
+        error.hidden = false;
+      }
+      return;
+    }
+    button.disabled = true;
+    button.textContent = 'Reopening…';
+    if (error) error.hidden = true;
+    try {
+      await apiClient.post(`/api/v1/risk/customer-interactions/reports/${encodeURIComponent(reportId)}/reopen-review`, {});
+      await Promise.all([loadQueueData(), loadReportedRejections()]);
+      setActiveView('all');
+      await applyFilters();
+    } catch (requestError) {
+      if (error) {
+        error.textContent = requestError.message || 'Could not reopen this transaction. Check that the customer has enough available funds.';
+        error.hidden = false;
+      }
+      button.disabled = false;
+      button.textContent = 'Reopen for review';
+    }
   });
 
   tabButtons.forEach((btn) => {
     btn.addEventListener('click', () => {
       const nextTab = btn.dataset.tab || 'all';
-      setActiveTab(nextTab);
+      setActiveView(nextTab);
+      if (nextTab === 'reported_rejections') return;
       if (toggleAmbiguous) {
         toggleAmbiguous.checked = nextTab === 'ambiguous';
       }
@@ -788,5 +892,5 @@ document.addEventListener('DOMContentLoaded', async () => {
   }, 1000);
 
   // Initial load
-  await loadQueueData();
+  await Promise.all([loadQueueData(), loadReportedRejections()]);
 });

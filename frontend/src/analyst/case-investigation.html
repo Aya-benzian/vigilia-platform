@@ -89,39 +89,82 @@
           </section>
 
           <section class="ci-panel ci-model-panel" id="ciPanelAnalysis" role="tabpanel" tabindex="0" aria-labelledby="ciTabAnalysis modelTitle" hidden>
-            <div class="ci-panel-heading">
-              <div class="ci-panel-title-wrap">
-                <span class="ci-panel-icon violet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v3M12 18v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1"/><circle cx="12" cy="12" r="5"/></svg></span>
-                <div><h2 id="modelTitle">AI analysis</h2><p>Signals to support your review</p></div>
-              </div>
-              <span class="ci-panel-kicker">MODEL INSIGHTS</span>
-            </div>
+            <div class="ci-analysis-grid">
+              <article class="ci-analysis-card ci-risk-score-card">
+                <header class="ci-analysis-card-heading">
+                  <div class="ci-analysis-heading-copy">
+                    <span class="ci-analysis-avatar robot" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="7" width="16" height="13" rx="4"/><path d="M12 3v4M8 12h.01M16 12h.01M9 16h6M2 12h2m16 0h2"/></svg></span>
+                    <div><h2 id="modelTitle">AI Analysis</h2><p>Insights to support your review</p></div>
+                  </div>
+                  <span class="ci-model-insights-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19h16M6 16V9m4 7V5m4 11v-4m4 4V7"/></svg>Model Insights</span>
+                </header>
+                <div class="ci-analysis-subheading">
+                  <span class="ci-analysis-subicon shield" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></svg></span>
+                  <div><h3>Fraud Risk Score</h3><p>Estimated transaction risk</p></div>
+                </div>
+                <div class="ci-risk-score-layout">
+                  <div class="ci-risk-meter">
+                    <svg viewBox="0 0 220 118" aria-hidden="true">
+                      <defs><linearGradient id="riskGrad" x1="0%" y1="100%" x2="100%" y2="0%"><stop offset="0%" stop-color="#e7a06b"/><stop offset="100%" stop-color="#466c9f"/></linearGradient></defs>
+                      <path d="M 24 98 A 86 86 0 0 1 196 98" fill="none" stroke="#e6ebf4" stroke-width="13" stroke-linecap="round"/>
+                      <path id="ciRiskArc" d="M 24 98 A 86 86 0 0 1 196 98" fill="none" stroke="url(#riskGrad)" stroke-width="13" stroke-linecap="round" stroke-dasharray="270.2" stroke-dashoffset="270.2"/>
+                    </svg>
+                    <strong class="ci-risk-number" id="ciDialNum">—</strong>
+                    <span class="ci-risk-label" id="ciDialLabel">Calculating risk</span>
+                  </div>
+                  <div class="ci-threshold-panel">
+                    <strong>Threshold</strong>
+                    <span class="ci-threshold-value" id="ciTauVal">—</span>
+                    <div class="ci-threshold-track" aria-hidden="true"><span id="ciTauBar"></span></div>
+                  </div>
+                </div>
+                <div class="ci-thresh-alert" id="ciThreshAlert"><span class="ci-threshold-info" aria-hidden="true">i</span><span id="ciThreshMsg">Risk threshold status unavailable.</span></div>
 
-            <div class="ci-model-overview">
-              <div class="ci-risk-score-card">
-                <div class="ci-risk-card-heading"><span class="ci-panel-icon red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 3.5 7v5c0 4.5 3.4 7.8 8.5 9 5.1-1.2 8.5-4.5 8.5-9V7L12 3Z"/><path d="m9 12 2 2 4-4"/></svg></span><div><strong>Fraud risk score</strong><span>Estimated transaction risk</span></div></div>
-                <div class="ci-risk-meter">
-                  <svg viewBox="0 0 180 106" aria-hidden="true">
-                    <defs><linearGradient id="riskGrad" x1="0%" y1="100%" x2="100%" y2="0%"><stop offset="0%" stop-color="#d69a6e"/><stop offset="100%" stop-color="#f0b181"/></linearGradient></defs>
-                    <path d="M 22 88 A 68 68 0 0 1 158 88" fill="none" stroke="#3b5b77" stroke-width="12" stroke-linecap="round"/>
-                    <path id="ciRiskArc" d="M 22 88 A 68 68 0 0 1 158 88" fill="none" stroke="url(#riskGrad)" stroke-width="12" stroke-linecap="round" stroke-dasharray="213.6" stroke-dashoffset="213.6"/>
+                <div class="ci-key-indicators">
+                  <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20V9m5 11V4m5 16v-8m5 8V6"/><path d="M2 20h20"/></svg>Key Indicators</h3>
+                  <div class="ci-indicator-grid">
+                    <div class="ci-indicator"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h6m-6 4h6m-6 4h2"/></svg><span>New Device</span><strong id="ciIndicatorDevice">—</strong></div>
+                    <div class="ci-indicator"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg><span>Unusual Location</span><strong id="ciIndicatorLocation">—</strong></div>
+                    <div class="ci-indicator"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg><span>High Amount</span><strong id="ciIndicatorAmount">—</strong></div>
+                    <div class="ci-indicator"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 17 9 11l4 4 8-9"/><path d="M15 6h6v6"/></svg><span>Anomalous Pattern</span><strong id="ciIndicatorPattern">—</strong></div>
+                  </div>
+                </div>
+                <div class="ci-risk-footer">
+                  <span class="ci-footer-shield" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m12 3 8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3Z"/><path d="m8 12 2.5 2.5L16 9"/></svg></span>
+                  <strong id="ciFooterProbability">Fraud probability: —</strong><span class="ci-footer-divider"></span><span id="ciFooterThreshold">Threshold status unavailable</span>
+                  <span class="ci-footer-info" title="Fraud probability is the model’s estimated risk for this transaction.">i</span>
+                </div>
+              </article>
+
+              <article class="ci-analysis-card ci-conformal-card">
+                <header class="ci-analysis-card-heading">
+                  <div class="ci-analysis-heading-copy">
+                    <span class="ci-analysis-avatar brain" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 4a3 3 0 0 0-5.7 1.3A3.5 3.5 0 0 0 4 11a3.5 3.5 0 0 0 2 6.4A3 3 0 0 0 12 19V4Zm0 0a3 3 0 0 1 5.7 1.3A3.5 3.5 0 0 1 20 11a3.5 3.5 0 0 1-2 6.4A3 3 0 0 1 12 19V4Z"/><path d="M8 9h1m-2 5h2m7-5h-1m2 5h-2M12 7v3m0 4v2"/></svg></span>
+                    <div><h2>Model Prediction</h2><p>Evaluation model confidence and uncertainty</p></div>
+                  </div>
+                </header>
+                <div class="ci-uncertainty-banner" id="ciConfAlert">
+                  <span class="ci-uncertainty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m12 3 10 18H2L12 3Z"/><path d="M12 9v5m0 3h.01"/></svg></span>
+                  <div><strong id="ciConfTitle">Model Uncertainty</strong><p id="ciConfDesc">Reported uncertainty: —</p></div>
+                </div>
+                <div class="ci-uncertainty-chart" role="img" aria-label="Model uncertainty visualization">
+                  <div class="ci-chart-y-label y100">100%</div><div class="ci-chart-y-label y50">50%</div><div class="ci-chart-y-label y0">0%</div>
+                  <svg viewBox="0 0 420 250" preserveAspectRatio="none" aria-hidden="true">
+                    <defs><linearGradient id="uncertaintyFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#efbd88" stop-opacity=".48"/><stop offset="100%" stop-color="#f7e3ca" stop-opacity=".12"/></linearGradient></defs>
+                    <path class="ci-chart-area" d="M36 196 C76 190 93 157 130 126 C166 95 194 93 228 102 C271 113 292 113 322 120 C355 128 382 125 405 117 L405 196 L36 196 Z"/>
+                    <path class="ci-chart-line" d="M36 196 C76 190 93 157 130 126 C166 95 194 93 228 102 C271 113 292 113 322 120 C355 128 382 125 405 117"/>
+                    <line class="ci-chart-marker-line" x1="228" y1="102" x2="228" y2="196"/>
+                    <circle class="ci-chart-marker" cx="228" cy="102" r="7"/>
+                    <line class="ci-chart-axis" x1="36" y1="17" x2="36" y2="196"/><line class="ci-chart-axis" x1="36" y1="196" x2="405" y2="196"/>
                   </svg>
-                  <strong class="ci-risk-number" id="ciDialNum">—</strong>
-                  <span class="ci-risk-label" id="ciDialLabel">Calculating risk</span>
+                  <span class="ci-uncertainty-tooltip" id="ciUncertaintyTooltip">—</span>
                 </div>
-                <div class="ci-threshold-row"><span>Reject threshold</span><strong id="ciTauVal">—</strong></div>
-                <div class="ci-thresh-alert" id="ciThreshAlert"><span class="ci-threshold-indicator"></span><span id="ciThreshMsg">Policy threshold unavailable.</span></div>
-              </div>
-
-              <div class="ci-conformal-card">
-                <div class="ci-risk-card-heading"><span class="ci-panel-icon blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 3.5 7v5c0 4.5 3.4 7.8 8.5 9 5.1-1.2 8.5-4.5 8.5-9V7L12 3Z"/><path d="m9 12 2 2 4-4"/></svg></span><div><strong>Model prediction</strong><span>Evaluation outcome and uncertainty</span></div></div>
-                <div class="ci-conf-alert" id="ciConfAlert">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m21.7 18-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 2 21h20a2 2 0 0 0-.3-3Z"/><path d="M12 9v4m0 4h.01"/></svg>
-                  <div><strong id="ciConfTitle">—</strong><p id="ciConfDesc">—</p></div>
+                <div class="ci-chart-legend"><span><i class="prediction-dot"></i>Prediction</span><span><i class="range-dot"></i>Uncertainty Range</span></div>
+                <div class="ci-prediction-result">
+                  <span class="ci-prediction-info" aria-hidden="true">i</span>
+                  <div><strong id="ciPredictionStatus">Prediction: Unavailable</strong><strong class="ci-prediction-probability" id="ciConfSetVal">—</strong><small id="ciModelNote">Evaluation issue: unavailable</small></div>
                 </div>
-                <div class="ci-prediction-set"><span id="ciPredictionMetricLabel">Fraud probability</span><code id="ciConfSetVal">—</code></div>
-                <div class="ci-conformal-note" id="ciModelNote">Model metadata unavailable.</div>
-              </div>
+              </article>
             </div>
           </section>
 
@@ -131,21 +174,31 @@
                 <span class="ci-panel-icon navy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m7 14 4-4 4 4 6-7"/></svg></span>
                 <div><h2 id="riskContextTitle">Risk context</h2><p>Signals behind the model assessment</p></div>
               </div>
-              <span class="ci-panel-kicker">RISK SIGNALS</span>
+              <span class="ci-risk-kicker">RISK SIGNALS</span>
             </div>
             <div class="ci-risk-context-grid">
-              <section class="ci-subpanel" aria-labelledby="driversTitle">
-                <div class="ci-subpanel-heading"><h3 id="driversTitle">Risk drivers</h3><span>SHAP contributions</span></div>
+              <section class="ci-subpanel ci-risk-drivers" aria-labelledby="driversTitle">
+                <div class="ci-risk-subheading">
+                  <span class="ci-risk-subicon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 11 7 6h10l2 5v8h-2v-3H7v3H5z"/><path d="M5 11h14M8 14h.01M16 14h.01"/></svg></span>
+                  <div><h3 id="driversTitle">Risk drivers</h3><p>Key factors contributing to this risk score</p></div>
+                </div>
                 <div class="ci-shap-chart" id="ciShapChart"><div class="ci-chart-loading">Loading model explanations…</div></div>
               </section>
-              <section class="ci-subpanel ci-anomaly-panel" aria-labelledby="anomalyTitle">
-                <div class="ci-subpanel-heading"><h3 id="anomalyTitle">Model run</h3><span>Evaluation metadata</span></div>
-                <dl class="ci-model-metadata">
-                  <div><dt>Model version</dt><dd id="ciModelVersion">—</dd></div>
-                  <div><dt>Run status</dt><dd id="ciMlStatus">—</dd></div>
-                  <div><dt>Inference time</dt><dd id="ciInferenceTime">—</dd></div>
-                  <div><dt>Uncertainty</dt><dd id="ciUncertainty">—</dd></div>
-                </dl>
+              <section class="ci-subpanel ci-risk-model-run" aria-labelledby="anomalyTitle">
+                <div class="ci-risk-subheading">
+                  <span class="ci-risk-subicon model" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/></svg></span>
+                  <div><h3 id="anomalyTitle">Model run</h3><p>Evaluation model version and prediction</p></div>
+                </div>
+                <div class="ci-risk-model-summary">
+                  <div><span>Model version</span><strong id="ciModelVersion">—</strong></div>
+                  <div><span>Run timestamp</span><strong id="ciRunTimestamp">—</strong></div>
+                  <div class="ci-risk-prediction-row"><span>Prediction <i aria-label="Model fraud probability">i</i></span><div><strong class="ci-risk-prediction-pill" id="ciFraudProbability">—</strong><small>Fraud probability</small></div></div>
+                </div>
+                <div class="ci-confidence-block">
+                  <div class="ci-confidence-heading"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h16M6 17v-5m4 5V7m4 10v-8m4 8V4"/></svg><span>Confidence level</span><strong id="ciConfidenceValue">—</strong></div>
+                  <div class="ci-confidence-track"><span id="ciConfidenceBar"></span></div>
+                </div>
+                <div class="ci-confidence-message" id="ciConfidenceMessage"><span aria-hidden="true">i</span><p>Model confidence is unavailable for this prediction.</p></div>
               </section>
             </div>
           </section>
@@ -153,19 +206,28 @@
           <section class="ci-panel ci-client-panel" id="ciPanelClient" role="tabpanel" tabindex="0" aria-labelledby="ciTabClient clientTitle" hidden>
             <div class="ci-panel-heading">
               <div class="ci-panel-title-wrap">
-                <span class="ci-panel-icon blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg></span>
+                <span class="ci-panel-icon copper ci-client-heading-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg></span>
                 <div><h2 id="clientTitle">Client context</h2><p>Profile details associated with this transaction</p></div>
               </div>
-              <span class="ci-panel-kicker">CUSTOMER</span>
+              <span class="ci-client-kicker"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg>CUSTOMER</span>
             </div>
             <div class="ci-client-identity">
               <span class="ci-client-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg></span>
               <div><strong id="ciClientName">Loading client…</strong><span id="ciClientLocation">—</span></div>
             </div>
             <dl class="ci-facts-list ci-client-facts">
-              <div><dt>Vigilia account</dt><dd class="ci-mono" id="ciClientAccount">—</dd></div>
-              <div><dt>Home coordinates</dt><dd class="ci-mono" id="ciClientCoords">—</dd></div>
-              <div><dt>Date of birth</dt><dd id="ciClientDob">—</dd></div>
+              <div class="ci-client-fact-row">
+                <dt><span class="ci-client-fact-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 10 9-7 9 7"/><path d="M5 9v11h14V9M9 20v-6h6v6"/></svg></span>Vigilia account</dt>
+                <dd><span class="ci-mono" id="ciClientAccount">—</span><button class="ci-client-copy" id="ciCopyClientAccount" type="button" title="Copy account number" aria-label="Copy account number"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg></button></dd>
+              </div>
+              <div class="ci-client-fact-row">
+                <dt><span class="ci-client-fact-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg></span>Home coordinates</dt>
+                <dd><span class="ci-mono" id="ciClientCoords">—</span><button class="ci-client-copy" id="ciCopyClientCoords" type="button" title="Copy home coordinates" aria-label="Copy home coordinates"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg></button></dd>
+              </div>
+              <div class="ci-client-fact-row">
+                <dt><span class="ci-client-fact-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M8 14h.01M12 14h.01M16 14h.01"/></svg></span>Date of birth</dt>
+                <dd><span id="ciClientDob">—</span><button class="ci-client-copy" id="ciCopyClientDob" type="button" title="Copy date of birth" aria-label="Copy date of birth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg></button></dd>
+              </div>
             </dl>
           </section>
 

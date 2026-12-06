@@ -22,6 +22,10 @@ public interface ReviewCaseRepository extends JpaRepository<ReviewCaseEntity, UU
     @EntityGraph(attributePaths = {"riskEvaluation"})
     Optional<ReviewCaseEntity> findByTransactionId(UUID transactionId);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT rc FROM ReviewCaseEntity rc WHERE rc.transactionId = :transactionId")
+    Optional<ReviewCaseEntity> findByTransactionIdForUpdate(@Param("transactionId") UUID transactionId);
+
     /** Pessimistic lock for analyst claim to avoid concurrent assignment. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT rc FROM ReviewCaseEntity rc WHERE rc.id = :id")

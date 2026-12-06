@@ -623,6 +623,38 @@ public class TransactionServiceImpl implements TransactionService {
 
     @Override
     @Transactional
+    public TransactionResponse reopenRejectedForCustomerReport(UUID transactionId, String analystId, String reason) {
+        if (transactionId == null) throw new InvalidOperationException("transactionId ne doit pas être null");
+        TransactionEntity txn = transactionRepository.findByIdForUpdate(transactionId)
+                .orElseThrow(() -> new ResourceNotFoundException("Transaction introuvable: " + transactionId));
+        if (!RiskStatus.REJECTED.name().equalsIgnoreCase(txn.getStatus())) {
+            throw new InvalidOperationException("Seules les transactions REJECTED peuvent être rouvertes pour examen");
+        }
+
+        BigDecimal amount = txn.getAmount();
+        if (TransactionType.PURCHASE.name().equalsIgnoreCase(txn.getTransactionType())) {
+            WalletEntity wallet = walletService.getWalletEntityByCustomerId(txn.getCustomerId());
+            walletService.holdFunds(wallet.getId(), txn.getId(), amount);
+        } else if (TransactionType.TRANSFER.name().equalsIgnoreCase(txn.getTransactionType())) {
+            TransferEntity transfer = transferRepository.findByTransactionId(txn.getId())
+                    .orElseThrow(() -> new IllegalStateException("Détail de transfert introuvable pour la transaction: " + txn.getId()));
+            walletService.holdFunds(transfer.getSenderWalletId(), txn.getId(), amount);
+        } else {
+            throw new InvalidOperationException("Ce type de transaction ne peut pas être rouvert pour examen");
+        }
+
+        String fromStatus = txn.getStatus();
+        txn.setStatus(RiskStatus.PENDING_REVIEW.name());
+        txn.setFinalizedAt(null);
+        TransactionEntity saved = transactionRepository.save(txn);
+        recordStatusHistory(txn.getId(), fromStatus, RiskStatus.PENDING_REVIEW.name(),
+                reason == null || reason.isBlank() ? "CUSTOMER_REPORT_REOPENED" : reason,
+                "ANALYST", analystId == null ? "analyst" : analystId);
+        return toResponse(saved);
+    }
+
+    @Override
+    @Transactional
     public WalletResponse topUpWallet(UUID customerId, BigDecimal amount, String cardBrand, String cardLast4, String clientIp) {
         if (customerId == null) throw new InvalidOperationException("customerId ne doit pas être null");
         if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0)
