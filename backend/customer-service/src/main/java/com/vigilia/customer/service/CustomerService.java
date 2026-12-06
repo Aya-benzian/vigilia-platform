@@ -3,6 +3,7 @@ package com.vigilia.customer.service;
 import com.vigilia.customer.dto.*;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 public interface CustomerService {
@@ -10,6 +11,8 @@ public interface CustomerService {
     CustomerResponse getProfileByUserId(UUID userId);
 
     CustomerResponse getProfileByCustomerId(UUID customerId);
+
+    Map<UUID, String> getDisplayNamesByUserIds(List<UUID> userIds);
 
     CustomerResponse updateProfile(UUID userId, CustomerUpdateRequest request, String traceId);
 
@@ -24,6 +27,7 @@ public interface CustomerService {
     void deleteBeneficiary(UUID userId, UUID beneficiaryId);
 
     CustomerLookupResponse lookupAccount(String accountNumber);
+    com.vigilia.customer.dto.CustomerAccountResolutionResponse resolveAccountNumber(String accountNumber);
 
     CustomerRiskProfileResponse getRiskProfileByCustomerId(UUID customerId);
 

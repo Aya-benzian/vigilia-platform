@@ -14,4 +14,6 @@ public interface OutboxEventRepository extends JpaRepository<OutboxEventEntity, 
 
     @Query("SELECT o FROM OutboxEventEntity o WHERE o.status = 'PENDING' AND o.nextAttemptAt <= :now ORDER BY o.nextAttemptAt ASC")
     List<OutboxEventEntity> findPendingReady(Instant now);
+
+    List<OutboxEventEntity> findByEventTypeAndStatus(String eventType, String status);
 }

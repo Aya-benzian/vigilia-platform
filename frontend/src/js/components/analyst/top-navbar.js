@@ -394,6 +394,7 @@ class AnalystNavbar extends HTMLElement {
               <a href="analyst-overview.html" class="an-popover-item">Analyst Overview</a>
               <a href="review-queue.html" class="an-popover-item">Review Queue</a>
               <a href="decision-history.html" class="an-popover-item">Decision History</a>
+              <a href="analyst-profile.html" class="an-popover-item">My Profile</a>
               <button type="button" class="an-popover-item danger" id="anLogoutBtn">Sign out</button>
             </div>
           </div>

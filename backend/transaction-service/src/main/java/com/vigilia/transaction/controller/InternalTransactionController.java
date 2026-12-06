@@ -147,7 +147,9 @@ public class InternalTransactionController {
         }
 
         // 3. Apply the analyst's decision via business service
-        String reason = payload.getReasonCode() != null ? payload.getReasonCode() : "Décision d'analyse humaine";
+        String reason = payload.getReason() != null && !payload.getReason().isBlank()
+                ? payload.getReason()
+                : (payload.getReasonCode() != null ? payload.getReasonCode() : "Décision d'analyse humaine");
         String analystId = payload.getAnalystId() != null ? payload.getAnalystId() : "system-analyst";
 
         TransactionResponse resolved = transactionService.resolveAnalystDecision(

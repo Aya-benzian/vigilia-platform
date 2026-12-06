@@ -20,7 +20,8 @@ import java.util.UUID;
 /**
  * Computes the canonical 22 Transfer features required by ML Serving (transfer-v2).
  *
- * Feature definitions mirror ml/training/artifacts/feature_spec.json (transfer-v2, 22 features)
+ * Feature definitions mirror cross_domain_features.py#TRANSFER_COLUMNS_22 and
+ * ml/training/artifacts/feature_spec.json (transfer-v2, 22 features)
  * to avoid training-serving skew. All rolling windows are strictly point-in-time.
  *
  * Cold-start defaults from feature_spec.json are applied when no history exists:
@@ -36,8 +37,8 @@ import java.util.UUID;
  *                           days_since_last_pair_transfer, distinct_recipients_30d
  *  4. Mule pattern    (2): recipient_inbound_count_24h, recipient_unique_senders_24h
  *  5. Velocity        (2): sender_txn_count_1h, sender_txn_count_24h
- *  6. Balance & rel.  (4): amount_to_balance_ratio, history_length,
- *                           balance_drain_pct, cold_start_drain_interaction
+ *  6. Balance & reliability (4): amount_to_balance_ratio, history_length,
+ *                                balance_drain_pct, cold_start_drain_interaction
  */
 @Component
 public class TransferFeatureCalculator {

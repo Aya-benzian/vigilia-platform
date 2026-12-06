@@ -886,9 +886,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       const isMine = isMineCase(c);
       const isClaimedOther = c.status === 'CLAIMED' && !isMine;
+      const isWaitingForCustomer = c.status === 'WAITING_FOR_CUSTOMER';
 
       let actionHtml;
-      if (isMine) {
+      if (isWaitingForCustomer) {
+        actionHtml = `<a class="ao-btn-take" href="case-investigation.html?caseId=${encodeURIComponent(c.caseId)}" style="display:inline-block;text-decoration:none;">Awaiting customer</a>`;
+      } else if (isMine) {
         actionHtml = `<a class="ao-btn-take" href="case-investigation.html?caseId=${encodeURIComponent(c.caseId)}" style="display:inline-block;text-decoration:none;">Continue</a>`;
       } else if (isClaimedOther) {
         actionHtml = `<button class="ao-btn-take" type="button" disabled style="opacity:0.55;cursor:not-allowed;">Assigned</button>`;

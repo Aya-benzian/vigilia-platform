@@ -6,7 +6,7 @@ Supervisor & ML Serving (M2) Contract:
       under exchangeability.
     - Yields prediction sets: ['LEGITIMATE'], ['FRAUD'], ['LEGITIMATE', 'FRAUD'] (ambiguous -> human review), or [].
     - Frozen champion pipelines: zero retraining of base XGBoost models or calibrators.
-    - Strict domain isolation: Purchase (Sparkov, 29 features) and Transfer (PaySim, 20 features)
+    - Strict domain isolation: Purchase (Sparkov, 29 features) and Transfer (PaySim, 22 features)
       are calibrated and evaluated independently with their own holdouts, quantiles, and artifacts.
     - Calibration split D_cal_conf is strictly independent of training data and of Isotonic Regression (Part B).
     - Finite-sample quantile computation uses exact order statistic without linear interpolation.

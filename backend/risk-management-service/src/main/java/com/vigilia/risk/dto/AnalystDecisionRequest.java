@@ -16,6 +16,9 @@ public class AnalystDecisionRequest {
     @Size(min = 5, max = 500, message = "reason must be between 5 and 500 characters")
     private String reason;
 
+    @Size(max = 50, message = "reasonCode must not exceed 50 characters")
+    private String reasonCode;
+
     public AnalystDecisionRequest() {}
 
     public AnalystDecisionRequest(String analystId, RiskStatus decision, String reason) {
@@ -32,4 +35,7 @@ public class AnalystDecisionRequest {
 
     public String getReason() { return reason; }
     public void setReason(String reason) { this.reason = reason; }
+
+    public String getReasonCode() { return reasonCode; }
+    public void setReasonCode(String reasonCode) { this.reasonCode = reasonCode; }
 }

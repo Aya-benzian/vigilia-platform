@@ -20,6 +20,7 @@ public class TransactionResponse {
     private String productName;
     private String memo;
     private UUID recipientCustomerId;
+    private String senderName;
 
     public TransactionResponse() {}
 
@@ -76,4 +77,7 @@ public class TransactionResponse {
 
     public UUID getRecipientCustomerId() { return recipientCustomerId; }
     public void setRecipientCustomerId(UUID recipientCustomerId) { this.recipientCustomerId = recipientCustomerId; }
+
+    public String getSenderName() { return senderName; }
+    public void setSenderName(String senderName) { this.senderName = senderName; }
 }
