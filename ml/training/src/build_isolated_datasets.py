@@ -1,10 +1,15 @@
 """Build independent 29-feature Sparkov Purchase and 22-feature PaySim Transfer datasets."""
 import argparse
+import gc
 import json
 import logging
+import os
+import tempfile
 
 import numpy as np
 import pandas as pd
+import pyarrow as pa
+import pyarrow.parquet as pq
 
 from config import ARTIFACTS_DIR, DATA_INT_DIR, SEED, TEST_FILE, TRAIN_FILE, TRANSFER_FILE
 from isolated_features import (
@@ -26,6 +31,14 @@ def _write_golden(frame: pd.DataFrame, cols: list[str], path) -> None:
         json.dump(rows, stream, indent=2)
 
 
+def _write_purchase_batch(rows: list[dict], columns: list[str], state: dict) -> None:
+    table = pa.Table.from_pandas(pd.DataFrame(rows, columns=columns), preserve_index=False)
+    if state["writer"] is None:
+        state["writer"] = pq.ParquetWriter(state["tmp_path"], table.schema, compression="snappy")
+    state["writer"].write_table(table)
+    state["row_count"] += len(rows)
+
+
 def build_purchase_dataset(full_purchase: bool = False, sample_size: int | None = None,
                            write_golden: bool = True):
     """Read Sparkov only; optionally combine train/test while retaining source_split."""
@@ -41,9 +54,23 @@ def build_purchase_dataset(full_purchase: bool = False, sample_size: int | None 
         raw["source_split"] = split
         raw["_dt"] = pd.to_datetime(raw["trans_date_trans_time"])
         frames.append(raw)
-    df = pd.concat(frames, ignore_index=True).sort_values(["_dt"], kind="stable")
+    df = pd.concat(frames, ignore_index=True)
+    frames.clear()
+    del raw
+    gc.collect()
+    df.sort_values(["_dt"], kind="stable", inplace=True)
+    df.reset_index(drop=True, inplace=True)
     origin = df["_dt"].min()
-    rows = []
+    feature_cols = PURCHASE_COLUMNS_29 + ["is_fraud", "customer_id", "timestamp"]
+    if full_purchase:
+        feature_cols.append("source_split")
+    out_path = DATA_INT_DIR / ("purchase_features_full_29.parquet" if full_purchase else "purchase_features_29.parquet")
+    tmp_handle = tempfile.NamedTemporaryFile(prefix="purchase_features_", suffix=".tmp.parquet",
+                                             dir=DATA_INT_DIR, delete=False)
+    tmp_handle.close()
+    writer_state = {"tmp_path": tmp_handle.name, "writer": None, "row_count": 0}
+    rows: list[dict] = []
+    golden_rows: list[dict] = []
     # Stable numeric ids remain purchase-domain local.
     customers = {value: f"PUR_{i:06d}" for i, value in enumerate(df["cc_num"].drop_duplicates())}
     for dt, cc_num, merchant, category, amt, lat, lon, city_pop, dob, merch_lat, merch_lon, fraud, split in df[
@@ -58,15 +85,23 @@ def build_purchase_dataset(full_purchase: bool = False, sample_size: int | None 
             str(merchant), age, distance, float(city_pop), dt.hour, dt.dayofweek)
         features.update(is_fraud=int(fraud), customer_id=customer, timestamp=t, source_split=split)
         rows.append(features)
-    output = pd.DataFrame(rows)
-    feature_cols = PURCHASE_COLUMNS_29 + ["is_fraud", "customer_id", "timestamp"]
-    if full_purchase:
-        feature_cols.append("source_split")
-    out_path = DATA_INT_DIR / ("purchase_features_full_29.parquet" if full_purchase else "purchase_features_29.parquet")
-    output[feature_cols].to_parquet(out_path, index=False)
+        if write_golden and len(golden_rows) < 250:
+            golden_rows.append({col: features[col] for col in PURCHASE_COLUMNS_29})
+        if len(rows) >= 25_000:
+            _write_purchase_batch(rows, feature_cols, writer_state)
+            rows.clear()
+    if rows:
+        _write_purchase_batch(rows, feature_cols, writer_state)
+    if writer_state["writer"] is None:
+        raise ValueError("No Purchase rows were available to write.")
+    writer_state["writer"].close()
+    os.replace(writer_state["tmp_path"], out_path)
+    del df
+    gc.collect()
     if write_golden:
-        _write_golden(output, PURCHASE_COLUMNS_29, ARTIFACTS_DIR / "golden_rows_purchase.json")
-    logger.info("Wrote %d isolated Purchase rows to %s", len(output), out_path)
+        with open(ARTIFACTS_DIR / "golden_rows_purchase.json", "w", encoding="utf-8") as stream:
+            json.dump(golden_rows, stream, indent=2)
+    logger.info("Wrote %d isolated Purchase rows to %s", writer_state["row_count"], out_path)
     return out_path
 
 

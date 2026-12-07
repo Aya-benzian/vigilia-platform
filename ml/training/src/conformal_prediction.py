@@ -335,15 +335,28 @@ def run_conformal_calibration(
     )
 
     # 5. Fetch MLflow champion model version & run_id
-    model_version_str = "2"
+    card_path = ARTIFACTS_DIR / f"{domain}_model_card.json"
+    card_data = {}
+    if card_path.exists():
+        with open(card_path, "r", encoding="utf-8") as fh:
+            card_data = json.load(fh)
+    expected_model_version = str(card_data.get("model_version", "local-unregistered"))
+    model_version_str = expected_model_version
     champion_run_id: str | None = None
     try:
         mlflow.set_tracking_uri(MLFLOW_TRACKING_URI)
         client = MlflowClient()
         v = client.get_model_version_by_alias(model_name, CHAMPION_ALIAS)
-        model_version_str = str(v.version)
-        champion_run_id = v.run_id
-        logger.info(f"Target MLflow Champion: '{model_name}@{CHAMPION_ALIAS}' (version {model_version_str}, run_id {champion_run_id})")
+        registry_version = str(v.version)
+        if expected_model_version not in ("local-unregistered", "pending_registration", registry_version):
+            logger.warning(
+                "Local %s pipeline is version %s but MLflow @champion is version %s; "
+                "the registry run will not be modified.", domain, expected_model_version, registry_version
+            )
+        elif expected_model_version == registry_version:
+            model_version_str = registry_version
+            champion_run_id = v.run_id
+        logger.info(f"Resolved MLflow Champion: '{model_name}@{CHAMPION_ALIAS}' (version {registry_version})")
     except Exception as e:  # noqa: BLE001
         logger.warning(f"Could not resolve champion model version from MLflow: {e}. Defaulting to v{model_version_str}")
 
@@ -387,7 +400,6 @@ def run_conformal_calibration(
     logger.info(f"Saved local artifact to: {domain_artifact_path}")
 
     # Sync conformal coverage into {domain}_model_card.json when present
-    card_path = ARTIFACTS_DIR / f"{domain}_model_card.json"
     if card_path.exists():
         with open(card_path, "r", encoding="utf-8") as fh:
             card_data = json.load(fh)
@@ -409,6 +421,7 @@ def run_conformal_calibration(
                 "empty_rate": mondrian_metrics["empty_rate"],
             },
         }
+        card_data["model_version"] = model_version_str
         with open(card_path, "w", encoding="utf-8") as fh:
             json.dump(card_data, fh, indent=2)
 

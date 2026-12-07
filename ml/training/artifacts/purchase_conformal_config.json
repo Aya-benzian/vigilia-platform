@@ -1,64 +1,64 @@
 {
   "model_name": "purchase-fraud-model",
-  "model_version": "4",
+  "model_version": "6",
   "feature_spec_version": "v2",
   "method": "split_conformal",
   "alpha": 0.05,
-  "q_hat": 0.0010500475533722353,
+  "q_hat": 0.000122983125486531,
   "quantile_status": "EXACT_FINITE",
   "calibration_samples_count": 216675,
   "rank_k": 205843,
   "calibration_dataset_id": "sparkov_purchase_full_chronological_val",
   "test_samples_count": 555719,
-  "empirical_test_coverage": 0.957075,
-  "created_at": "2026-12-07T20:16:21.231185+00:00",
+  "empirical_test_coverage": 0.957074,
+  "created_at": "2026-12-07T23:24:27.812293+00:00",
   "metrics": {
-    "empirical_test_coverage": 0.957075,
+    "empirical_test_coverage": 0.957074,
     "class_coverage": {
-      "legitimate": 0.960309,
-      "fraud": 0.122611
+      "legitimate": 0.960284,
+      "fraud": 0.128671
     },
     "mean_set_size": 0.9571,
-    "singleton_rate": 0.957124,
+    "singleton_rate": 0.95709,
     "ambiguous_rate": 0.0,
-    "empty_rate": 0.042876,
+    "empty_rate": 0.04291,
     "singleton_breakdown": {
-      "legitimate_rate": 0.956651,
-      "fraud_rate": 0.000473
+      "legitimate_rate": 0.956593,
+      "fraud_rate": 0.000497
     }
   },
   "mondrian": {
     "method": "class_conditional_mondrian",
     "alpha": 0.05,
-    "q_hat_legitimate": 0.0009007302616577118,
-    "q_hat_fraud": 0.9541343373029191,
+    "q_hat_legitimate": 0.00010586328455652882,
+    "q_hat_fraud": 0.6917661467253235,
     "quantiles": {
       "legitimate": {
-        "q_hat": 0.0009007302616577118,
+        "q_hat": 0.00010586328455652882,
         "rank_k": 204678,
         "count": 215449,
         "quantile_status": "EXACT_FINITE"
       },
       "fraud": {
-        "q_hat": 0.9541343373029191,
+        "q_hat": 0.6917661467253235,
         "rank_k": 1166,
         "count": 1226,
         "quantile_status": "EXACT_FINITE"
       }
     },
     "metrics": {
-      "empirical_test_coverage": 0.956174,
+      "empirical_test_coverage": 0.95607,
       "class_coverage": {
-        "legitimate": 0.956385,
-        "fraud": 0.901632
+        "legitimate": 0.956208,
+        "fraud": 0.92028
       },
-      "mean_set_size": 0.9595,
-      "singleton_rate": 0.959489,
+      "mean_set_size": 0.9564,
+      "singleton_rate": 0.956368,
       "ambiguous_rate": 0.0,
-      "empty_rate": 0.040511,
+      "empty_rate": 0.043632,
       "singleton_breakdown": {
-        "legitimate_rate": 0.952735,
-        "fraud_rate": 0.006753
+        "legitimate_rate": 0.952534,
+        "fraud_rate": 0.003835
       }
     }
   },

@@ -1,64 +1,64 @@
 {
   "model_name": "transfer-fraud-model",
-  "model_version": "4",
+  "model_version": "6",
   "feature_spec_version": "v2",
   "method": "split_conformal",
   "alpha": 0.05,
-  "q_hat": 1.1081346680597015e-05,
+  "q_hat": 9.143003389944226e-07,
   "quantile_status": "EXACT_FINITE",
   "calibration_samples_count": 22500,
   "rank_k": 21376,
   "calibration_dataset_id": "paysim_transfer_chronological_part_c",
   "test_samples_count": 22500,
-  "empirical_test_coverage": 0.992533,
-  "created_at": "2026-12-07T20:16:21.833504+00:00",
+  "empirical_test_coverage": 0.995022,
+  "created_at": "2026-12-07T23:24:28.459402+00:00",
   "metrics": {
-    "empirical_test_coverage": 0.992533,
+    "empirical_test_coverage": 0.995022,
     "class_coverage": {
-      "legitimate": 0.993182,
-      "fraud": 0.741379
+      "legitimate": 0.99746,
+      "fraud": 0.035088
     },
-    "mean_set_size": 0.9926,
-    "singleton_rate": 0.992578,
+    "mean_set_size": 0.995,
+    "singleton_rate": 0.995022,
     "ambiguous_rate": 0.0,
-    "empty_rate": 0.007422,
+    "empty_rate": 0.004978,
     "singleton_breakdown": {
-      "legitimate_rate": 0.990622,
-      "fraud_rate": 0.001956
+      "legitimate_rate": 0.994933,
+      "fraud_rate": 8.9e-05
     }
   },
   "mondrian": {
     "method": "class_conditional_mondrian",
     "alpha": 0.05,
-    "q_hat_legitimate": 1.1081346680597015e-05,
-    "q_hat_fraud": 8.74160992841988e-05,
+    "q_hat_legitimate": 9.143003389944226e-07,
+    "q_hat_fraud": 0.010864054498096243,
     "quantiles": {
       "legitimate": {
-        "q_hat": 1.1081346680597015e-05,
-        "rank_k": 21277,
-        "count": 22395,
+        "q_hat": 9.143003389944226e-07,
+        "rank_k": 21276,
+        "count": 22394,
         "quantile_status": "EXACT_FINITE"
       },
       "fraud": {
-        "q_hat": 8.74160992841988e-05,
-        "rank_k": 101,
-        "count": 105,
+        "q_hat": 0.010864054498096243,
+        "rank_k": 102,
+        "count": 106,
         "quantile_status": "EXACT_FINITE"
       }
     },
     "metrics": {
-      "empirical_test_coverage": 0.992978,
+      "empirical_test_coverage": 0.997467,
       "class_coverage": {
-        "legitimate": 0.993182,
-        "fraud": 0.913793
+        "legitimate": 0.99746,
+        "fraud": 1.0
       },
-      "mean_set_size": 0.9931,
-      "singleton_rate": 0.993067,
+      "mean_set_size": 0.9975,
+      "singleton_rate": 0.997511,
       "ambiguous_rate": 0.0,
-      "empty_rate": 0.006933,
+      "empty_rate": 0.002489,
       "singleton_breakdown": {
-        "legitimate_rate": 0.990622,
-        "fraud_rate": 0.002444
+        "legitimate_rate": 0.994933,
+        "fraud_rate": 0.002578
       }
     }
   },

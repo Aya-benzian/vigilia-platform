@@ -97,7 +97,7 @@ def _build_transfer_xgb_fit_data(
 
     PaySim's synthetic fraud simulator concentrates >98% of frauds at exact 100% drain.
     Monotonic constraints on balance_drain_pct & cold_start_drain_interaction plus tiny-weight
-    (0.02) cold-start partial-drain examples [0.78, 0.995] prevent trees from learning
+    weighted cold-start partial-drain examples [0.78, 0.995] prevent trees from learning
     non-monotonic step drops below 100% while leaving validation/calibration/test splits untouched.
     """
     mc = tuple(
@@ -125,6 +125,21 @@ def _build_transfer_xgb_fit_data(
         hist = rng.choice([0, 0, 1, 3, 10], size=len(sample))
         sample["history_length"] = hist
         sample["is_new_recipient"] = 1.0
+        sample["pair_transfer_count"] = 0.0
+        sample["recipient_share"] = 0.0
+        sample["days_since_last_pair_transfer"] = 30.0
+        sample["distinct_recipients_30d"] = np.minimum(sample["distinct_recipients_30d"], hist)
+        sample["sender_txn_count_1h"] = np.minimum(sample["sender_txn_count_1h"], hist)
+        sample["sender_txn_count_24h"] = np.minimum(sample["sender_txn_count_24h"], hist)
+        sample["sender_avg_amount"] = np.where(hist == 0, 0.0, sample["sender_avg_amount"])
+        sample["sender_std_amount"] = np.where(hist == 0, 0.0, sample["sender_std_amount"])
+        sample["sender_max_amount"] = np.where(hist == 0, 0.0, sample["sender_max_amount"])
+        sample["amount_to_avg_ratio"] = new_amt / np.maximum(sample["sender_avg_amount"], 1.0)
+        sample["sender_amount_zscore"] = np.where(
+            sample["sender_std_amount"] > 0,
+            (new_amt - sample["sender_avg_amount"]) / np.maximum(sample["sender_std_amount"], 1e-6),
+            0.0,
+        )
         sample["balance_drain_pct"] = ratio
         sample["cold_start_drain_interaction"] = ratio / (1.0 + hist)
         aug_rows.append(sample)
@@ -132,7 +147,7 @@ def _build_transfer_xgb_fit_data(
     aug_df = pd.concat(aug_rows, ignore_index=True)
     X_fit = np.vstack([X_train, preprocessor.transform(aug_df[feature_cols])])
     y_fit = np.concatenate([y_train, np.ones(len(aug_df), dtype=int)])
-    sample_weight = np.concatenate([np.ones(len(y_train)), np.full(len(aug_df), 0.02)])
+    sample_weight = np.concatenate([np.ones(len(y_train)), np.full(len(aug_df), 0.5)])
     return X_fit, y_fit, sample_weight, mc
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
@@ -449,6 +464,7 @@ def train_and_export_isolated_domain(
         "schema_version": "1.0",
         "domain": domain_name,
         "registered_name": f"{domain_name}-fraud-model",
+        "model_version": "local-unregistered",
         "champion_alias": "champion",
         "calibration_method": calibration_method,
         "feature_count": len(feature_cols),

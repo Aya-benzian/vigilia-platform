@@ -1,7 +1,8 @@
 {
   "schema_version": "1.0",
   "domain": "purchase",
-  "registered_name": "fraud-model",
+  "registered_name": "purchase-fraud-model",
+  "model_version": "6",
   "champion_alias": "champion",
   "calibration_method": "logit_platt_sigmoid",
   "feature_count": 29,
@@ -37,33 +38,33 @@
     "days_since_first_txn"
   ],
   "performance": {
-    "optimal_threshold": 0.3352,
-    "test_pr_auc": 0.8941438100575841,
-    "test_raw_pr_auc": 0.8941528007682648,
-    "test_roc_auc": 0.9974107390295651,
-    "test_brier_calibrated": 0.000933744457173335,
+    "optimal_threshold": 0.0747,
+    "test_pr_auc": 0.9675819828963387,
+    "test_raw_pr_auc": 0.9675975718372521,
+    "test_roc_auc": 0.9990022336144084,
+    "test_brier_calibrated": 0.0004513692880922871,
     "threshold_evaluation": {
-      "threshold": 0.3352,
-      "tp": 1767,
-      "fp": 314,
-      "tn": 553260,
-      "fn": 378,
-      "precision": 0.8491,
+      "threshold": 0.0747,
+      "tp": 2028,
+      "fp": 442,
+      "tn": 553132,
+      "fn": 117,
+      "precision": 0.8211,
       "precision_wilson_95ci": [
-        0.8331,
-        0.8638
+        0.8054,
+        0.8357
       ],
-      "recall": 0.8238,
+      "recall": 0.9455,
       "recall_wilson_95ci": [
-        0.8071,
-        0.8393
+        0.935,
+        0.9543
       ],
-      "f1": 0.8363,
-      "f2": 0.8287
+      "f1": 0.8789,
+      "f2": 0.9176
     },
     "feature_count": 29,
-    "calibrated_pr_auc": 0.8941438100575841,
-    "raw_pr_auc": 0.8941528007682648
+    "calibrated_pr_auc": 0.9675819828963387,
+    "raw_pr_auc": 0.9675975718372521
   },
   "dataset": "Sparkov",
   "seed": 42,
@@ -71,25 +72,25 @@
   "conformal": {
     "method": "split_conformal",
     "alpha": 0.05,
-    "q_hat": 0.0010500475533722353,
-    "empirical_coverage": 0.957075,
+    "q_hat": 0.000122983125486531,
+    "empirical_coverage": 0.957074,
     "class_coverage": {
-      "legitimate": 0.960309,
-      "fraud": 0.122611
+      "legitimate": 0.960284,
+      "fraud": 0.128671
     },
     "mean_set_size": 0.9571,
     "mondrian": {
       "method": "class_conditional_mondrian",
-      "q_hat_legitimate": 0.0009007302616577118,
-      "q_hat_fraud": 0.9541343373029191,
-      "empirical_coverage": 0.956174,
+      "q_hat_legitimate": 0.00010586328455652882,
+      "q_hat_fraud": 0.6917661467253235,
+      "empirical_coverage": 0.95607,
       "class_coverage": {
-        "legitimate": 0.956385,
-        "fraud": 0.901632
+        "legitimate": 0.956208,
+        "fraud": 0.92028
       },
-      "mean_set_size": 0.9595,
+      "mean_set_size": 0.9564,
       "ambiguous_rate": 0.0,
-      "empty_rate": 0.040511
+      "empty_rate": 0.043632
     }
   },
   "data_splits": {

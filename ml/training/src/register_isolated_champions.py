@@ -81,6 +81,7 @@ def _register_pipeline(
     metrics: dict,
     feature_cols: list,
     domain: str,
+    write_card: bool = True,
 ) -> str:
     client = MlflowClient()
 
@@ -96,6 +97,7 @@ def _register_pipeline(
         "schema_version": "1.0",
         "domain": domain,
         "registered_name": model_name,
+        "model_version": "pending_registration",
         "champion_alias": CHAMPION_ALIAS,
         "calibration_method": metrics.get(
             "calibration_method", existing_card.get("calibration_method", "unknown")
@@ -127,8 +129,9 @@ def _register_pipeline(
         if extra_key in existing_card:
             card[extra_key] = existing_card[extra_key]
 
-    with open(card_path, "w", encoding="utf-8") as fh:
-        json.dump(card, fh, indent=2)
+    if write_card:
+        with open(card_path, "w", encoding="utf-8") as fh:
+            json.dump(card, fh, indent=2)
 
     with mlflow.start_run(run_name=f"register_{model_name}") as run:
         for k, v in metrics.items():
@@ -146,13 +149,13 @@ def _register_pipeline(
         tmp_dir = tempfile.mkdtemp()
         model_local_path = Path(tmp_dir) / "model"
         try:
-            if card_path.exists():
+            if write_card and card_path.exists():
                 mlflow.log_artifact(str(card_path), artifact_path="metadata")
             if FEATURE_SPEC.exists():
                 mlflow.log_artifact(str(FEATURE_SPEC), artifact_path="metadata")
 
             conf_file = ARTIFACTS_DIR / f"{domain}_conformal_config.json"
-            if conf_file.exists():
+            if write_card and conf_file.exists():
                 tmp_conf = Path(tmp_dir) / "conformal_config.json"
                 shutil.copyfile(conf_file, tmp_conf)
                 mlflow.log_artifact(str(tmp_conf), artifact_path="metadata")
@@ -188,6 +191,34 @@ def _register_pipeline(
         alias=CHAMPION_ALIAS,
         version=version,
     )
+
+    if write_card:
+        card["model_version"] = version
+        with open(card_path, "w", encoding="utf-8") as fh:
+            json.dump(card, fh, indent=2)
+        client.log_artifact(run_id, str(card_path), artifact_path="metadata")
+
+        conf_file = ARTIFACTS_DIR / f"{domain}_conformal_config.json"
+        if conf_file.exists():
+            conf_data = _load_bench(conf_file)
+            if conf_data.get("model_name") == model_name:
+                conf_data["model_version"] = version
+                with open(conf_file, "w", encoding="utf-8") as fh:
+                    json.dump(conf_data, fh, indent=2)
+                client.log_artifact(run_id, str(conf_file), artifact_path="metadata")
+
+        for vis_name in (
+            f"{domain}_pca_points.json",
+            f"{domain}_tsne_points.json",
+            f"{domain}_umap_points.json",
+        ):
+            vis_path = ARTIFACTS_DIR / vis_name
+            if vis_path.exists():
+                vis_data = _load_bench(vis_path)
+                vis_data["model_version"] = version
+                with open(vis_path, "w", encoding="utf-8") as fh:
+                    json.dump(vis_data, fh, indent=2)
+                client.log_artifact(run_id, str(vis_path), artifact_path="metadata")
 
     logger.info(
         f"Registered '{model_name}' v{version} with alias '@{CHAMPION_ALIAS}'"
@@ -231,6 +262,7 @@ def main():
         metrics=p_metrics,
         feature_cols=PURCHASE_COLUMNS_29,
         domain="purchase",
+        write_card=False,
     )
 
     logger.info("=" * 60)
