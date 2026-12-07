@@ -58,8 +58,7 @@ def build_purchase_dataset(full_purchase: bool = False, sample_size: int | None 
     frames.clear()
     del raw
     gc.collect()
-    df.sort_values(["_dt"], kind="stable", inplace=True)
-    df.reset_index(drop=True, inplace=True)
+    df = df.sort_values(["_dt"], kind="stable").reset_index(drop=True)
     origin = df["_dt"].min()
     feature_cols = PURCHASE_COLUMNS_29 + ["is_fraud", "customer_id", "timestamp"]
     if full_purchase:

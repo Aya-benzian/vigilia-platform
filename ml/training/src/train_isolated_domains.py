@@ -78,7 +78,7 @@ def _select_precision_constrained_threshold(
     y_val: np.ndarray, probs_val: np.ndarray, min_precision: float = 0.85
 ) -> float:
     prec, rec, thr = precision_recall_curve(y_val, probs_val)
-    valid = np.where(prec[:-1] >= min_precision)[0]
+    valid = np.nonzero(prec[:-1] >= min_precision)[0]
     if len(valid) > 0:
         best_idx = valid[np.argmax(rec[valid])]
         return float(thr[best_idx])
