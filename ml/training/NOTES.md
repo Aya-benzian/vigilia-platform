@@ -27,7 +27,7 @@
 19. [Session 4 Progress Log — Phase 2 Optuna Tuning Complete & Frozen Parameters](#19-session-4-progress-log--phase-2-optuna-tuning-complete--frozen-parameters-2026-10-18)
 20. [Session 5 Progress Log — Phases 3–7 Complete: Full Training Pipeline, Champion Elected & MLflow Registry](#20-session-5-progress-log--phases-37-complete-full-training-pipeline-champion-elected--mlflow-registry-2026-10-18)
 21. [Sparkov Feature Engineering & 22-Column Breakdown](#21-sparkov-feature-engineering--22-column-breakdown)
-22. [Dual-Domain ML Architecture & Cross-Domain Feature Benchmark](#22-dual-domain-ml-architecture--cross-domain-feature-benchmark-2026-10-26)
+22. [Archived Cross-Domain Feature Experiment](#22-archived-cross-domain-feature-experiment-2026-10-26)
 23. [Supervisor Directive: Strict Domain Isolation & Decoupled Model Architecture](#23-academic-supervisor-directive-strict-domain-isolation--decoupled-model-architecture-2026-10-29)
 24. [Session 6: Formal Bayesian Optimization, 5-Fold Stratified Cross-Validation & Statistical Validation on Isolated Domains](#24-session-6-formal-bayesian-optimization-5-fold-stratified-cross-validation--statistical-validation-on-isolated-domains-2026-11-07)
 25. [Session 7: Split Conformal Prediction, Uncertainty Quantification & Champion Pipelines Delivery](#25-session-7-split-conformal-prediction-uncertainty-quantification--champion-pipelines-delivery-2026-11-18)
@@ -792,7 +792,9 @@ From the 10 raw columns, the preprocessing pipeline (`src/preprocess.py`) constr
 
 ---
 
-## 22. Dual-Domain ML Architecture & Cross-Domain Feature Benchmark (2026-10-26)
+## 22. Archived Cross-Domain Feature Experiment (2026-10-26)
+
+> Historical experiment only. This pipeline was superseded by strict Purchase and Transfer isolation. Its 48/38-feature schemas, linked datasets, and reported model artifacts are not part of the current training or serving contract. Current feature engineering and datasets use 29 Purchase features from Sparkov and 22 Transfer features from PaySim.
 
 ### 22.1 Architecture Overview & Canonical Contracts
 To satisfy the updated Vigilia Conception architecture, the ML Training module was upgraded from single-domain purchase detection to **Dual-Domain Fraud Detection**:

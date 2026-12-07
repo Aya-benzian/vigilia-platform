@@ -39,7 +39,7 @@ from xgboost import XGBClassifier
 
 from calibrated_wrapper import CalibratedModelWrapper, LogitPlattCalibrator
 from config import DATA_INT_DIR, ARTIFACTS_DIR, SEED
-from cross_domain_features import PURCHASE_COLUMNS_29, TRANSFER_COLUMNS_22
+from isolated_features import PURCHASE_COLUMNS_29, TRANSFER_COLUMNS_22
 
 
 def _wilson_ci(k: int, n: int, z: float = 1.96) -> List[float]:
@@ -141,9 +141,9 @@ logger = logging.getLogger("train_isolated")
 PURCHASE_DATA = (
     DATA_INT_DIR / "purchase_features_full_29.parquet"
     if (DATA_INT_DIR / "purchase_features_full_29.parquet").exists()
-    else DATA_INT_DIR / "purchase_features_48.parquet"
+    else DATA_INT_DIR / "purchase_features_29.parquet"
 )
-TRANSFER_DATA = DATA_INT_DIR / "transfer_features_38.parquet"
+TRANSFER_DATA = DATA_INT_DIR / "transfer_features_22.parquet"
 
 
 def split_chronological(df: pd.DataFrame) -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:

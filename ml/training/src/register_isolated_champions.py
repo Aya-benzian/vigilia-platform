@@ -41,7 +41,7 @@ import mlflow.sklearn
 from mlflow import MlflowClient
 
 from config import MLFLOW_TRACKING_URI, ARTIFACTS_DIR, SEED
-from cross_domain_features import PURCHASE_COLUMNS_29, TRANSFER_COLUMNS_22
+from isolated_features import PURCHASE_COLUMNS_29, TRANSFER_COLUMNS_22
 
 logging.basicConfig(
     level=logging.INFO,

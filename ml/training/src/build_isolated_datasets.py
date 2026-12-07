@@ -1,0 +1,121 @@
+"""Build independent 29-feature Sparkov Purchase and 22-feature PaySim Transfer datasets."""
+import argparse
+import json
+import logging
+
+import numpy as np
+import pandas as pd
+
+from config import ARTIFACTS_DIR, DATA_INT_DIR, SEED, TEST_FILE, TRAIN_FILE, TRANSFER_FILE
+from isolated_features import (
+    PURCHASE_COLUMNS_29, TRANSFER_COLUMNS_22, PurchaseFeatureLedger,
+    TransferFeatureLedger, haversine_km,
+)
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
+logger = logging.getLogger("build_isolated_datasets")
+ANCHOR_TIMESTAMP = 1767225600.0
+N_SYNTHETIC_WALLETS = 908
+PURCHASE_COLUMNS_RAW = ["trans_date_trans_time", "cc_num", "merchant", "category", "amt", "lat", "long",
+                        "city_pop", "dob", "merch_lat", "merch_long", "is_fraud"]
+
+
+def _write_golden(frame: pd.DataFrame, cols: list[str], path) -> None:
+    rows = frame[cols].head(250).to_dict(orient="records")
+    with open(path, "w", encoding="utf-8") as stream:
+        json.dump(rows, stream, indent=2)
+
+
+def build_purchase_dataset(full_purchase: bool = False, sample_size: int | None = None,
+                           write_golden: bool = True):
+    """Read Sparkov only; optionally combine train/test while retaining source_split."""
+    DATA_INT_DIR.mkdir(parents=True, exist_ok=True)
+    ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
+    files = [(TRAIN_FILE, "train_csv")]
+    if full_purchase:
+        files.append((TEST_FILE, "test_csv"))
+    ledger = PurchaseFeatureLedger()
+    frames = []
+    for path, split in files:
+        raw = pd.read_csv(path, nrows=sample_size, usecols=PURCHASE_COLUMNS_RAW)
+        raw["source_split"] = split
+        raw["_dt"] = pd.to_datetime(raw["trans_date_trans_time"])
+        frames.append(raw)
+    df = pd.concat(frames, ignore_index=True).sort_values(["_dt"], kind="stable")
+    origin = df["_dt"].min()
+    rows = []
+    # Stable numeric ids remain purchase-domain local.
+    customers = {value: f"PUR_{i:06d}" for i, value in enumerate(df["cc_num"].drop_duplicates())}
+    for dt, cc_num, merchant, category, amt, lat, lon, city_pop, dob, merch_lat, merch_lon, fraud, split in df[
+        ["_dt", "cc_num", "merchant", "category", "amt", "lat", "long", "city_pop", "dob",
+         "merch_lat", "merch_long", "is_fraud", "source_split"]
+    ].itertuples(index=False, name=None):
+        t = ANCHOR_TIMESTAMP + (dt - origin).total_seconds()
+        age = (dt - pd.to_datetime(dob)).total_seconds() / (365.25 * 86400)
+        distance = float(haversine_km(lat, lon, merch_lat, merch_lon))
+        customer = customers[cc_num]
+        features = ledger.compute_purchase_row(customer, t, float(amt), str(category),
+            str(merchant), age, distance, float(city_pop), dt.hour, dt.dayofweek)
+        features.update(is_fraud=int(fraud), customer_id=customer, timestamp=t, source_split=split)
+        rows.append(features)
+    output = pd.DataFrame(rows)
+    feature_cols = PURCHASE_COLUMNS_29 + ["is_fraud", "customer_id", "timestamp"]
+    if full_purchase:
+        feature_cols.append("source_split")
+    out_path = DATA_INT_DIR / ("purchase_features_full_29.parquet" if full_purchase else "purchase_features_29.parquet")
+    output[feature_cols].to_parquet(out_path, index=False)
+    if write_golden:
+        _write_golden(output, PURCHASE_COLUMNS_29, ARTIFACTS_DIR / "golden_rows_purchase.json")
+    logger.info("Wrote %d isolated Purchase rows to %s", len(output), out_path)
+    return out_path
+
+
+def build_transfer_dataset(sample_size: int | None = None, write_golden: bool = True):
+    """Read PaySim only and map its sender IDs into a deterministic synthetic wallet pool."""
+    DATA_INT_DIR.mkdir(parents=True, exist_ok=True)
+    ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
+    df = pd.read_csv(TRANSFER_FILE, nrows=sample_size)
+    # Mapping depends only on PaySim sender encounter order, never on Sparkov data.
+    senders = {name: f"CUST_{i % N_SYNTHETIC_WALLETS:06d}" for i, name in enumerate(df["nameOrig"].drop_duplicates())}
+    rng = np.random.default_rng(SEED)
+    noise = rng.uniform(0, 3599, size=len(df))
+    df["_timestamp"] = ANCHOR_TIMESTAMP + (df["step"].to_numpy() - 1) * 3600.0 + noise
+    df["_sender"] = df["nameOrig"].map(senders)
+    df = df.sort_values(["_timestamp"], kind="stable")
+    ledger = TransferFeatureLedger()
+    rows = []
+    for t, sender, recipient, amount, balance, fraud in df[
+        ["_timestamp", "_sender", "nameDest", "amount", "oldbalanceOrg", "isFraud"]
+    ].itertuples(index=False, name=None):
+        t = float(t)
+        dow = int(((t // 86400) + 3) % 7)
+        features = ledger.compute_transfer_row(str(sender), str(recipient), t,
+            float(amount), float(balance), int((t // 3600) % 24), dow)
+        features.update(is_fraud=int(fraud), customer_id=str(sender), timestamp=t)
+        rows.append(features)
+    output = pd.DataFrame(rows)
+    out_path = DATA_INT_DIR / "transfer_features_22.parquet"
+    output[TRANSFER_COLUMNS_22 + ["is_fraud", "customer_id", "timestamp"]].to_parquet(out_path, index=False)
+    if write_golden:
+        _write_golden(output, TRANSFER_COLUMNS_22, ARTIFACTS_DIR / "golden_rows_transfer.json")
+    logger.info("Wrote %d isolated Transfer rows to %s", len(output), out_path)
+    return out_path
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--domain", choices=("purchase", "transfer", "all"), default="all")
+    parser.add_argument("--full-purchase", action="store_true", help="Combine Sparkov train and test splits")
+    parser.add_argument("--sample-size", type=int, default=None)
+    args = parser.parse_args()
+    # Match the prior reproducible 150k development sample by default. Full Sparkov
+    # train/test input is opt-in because it is substantially larger in memory.
+    sample_size = args.sample_size if args.sample_size is not None else (None if args.full_purchase else 150_000)
+    if args.domain in ("purchase", "all"):
+        build_purchase_dataset(args.full_purchase, sample_size)
+    if args.domain in ("transfer", "all"):
+        build_transfer_dataset(sample_size)
+
+
+if __name__ == "__main__":
+    main()

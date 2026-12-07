@@ -20,7 +20,7 @@ import java.util.UUID;
 /**
  * Computes the canonical 20 Transfer features required by ML Serving (transfer-v2).
  *
- * Feature definitions mirror cross_domain_features.py#TRANSFER_COLUMNS_20 exactly
+ * Feature definitions mirror ml/training/src/isolated_features.py#TRANSFER_COLUMNS_22 exactly
  * to avoid training-serving skew. All rolling windows are strictly point-in-time.
  *
  * Cold-start defaults from feature_spec.json are applied when no history exists:

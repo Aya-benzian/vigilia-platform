@@ -235,7 +235,7 @@ def test_artifact_rejects_unsupported_umap():
         VisualizationArtifact.model_validate(art_data)
 
 
-def test_artifact_rejects_cross_domain_spec_mismatch():
+def test_artifact_rejects_domain_spec_mismatch():
     """Guarantees purchase requires purchase-v2 and transfer requires transfer-v2."""
     art_data = make_synthetic_artifact("purchase", "pca", n_points=5)
     art_data["feature_spec_version"] = "transfer-v2"

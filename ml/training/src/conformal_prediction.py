@@ -32,7 +32,7 @@ if str(SRC_DIR) not in sys.path:
 
 import mlflow
 from config import ARTIFACTS_DIR, DATA_INT_DIR, MLFLOW_TRACKING_URI
-from cross_domain_features import PURCHASE_COLUMNS_29, TRANSFER_COLUMNS_22
+from isolated_features import PURCHASE_COLUMNS_29, TRANSFER_COLUMNS_22
 from mlflow import MlflowClient
 from train_isolated_domains import split_chronological
 
@@ -254,11 +254,11 @@ def _load_data_splits(domain: str) -> tuple[pd.DataFrame, pd.DataFrame, list[str
             d_cal_conf = train_csv_df.iloc[1_080_000:].reset_index(drop=True)
             d_test = test_csv_df.reset_index(drop=True)
             return d_cal_conf, d_test, PURCHASE_COLUMNS_29, "sparkov_purchase_full_chronological_val"
-        data_path = DATA_INT_DIR / "purchase_features_48.parquet"
+        data_path = DATA_INT_DIR / "purchase_features_29.parquet"
         feature_cols = PURCHASE_COLUMNS_29
         cal_id = "sparkov_purchase_chronological_part_c"
     elif domain == "transfer":
-        data_path = DATA_INT_DIR / "transfer_features_38.parquet"
+        data_path = DATA_INT_DIR / "transfer_features_22.parquet"
         feature_cols = TRANSFER_COLUMNS_22
         cal_id = "paysim_transfer_chronological_part_c"
     else:

@@ -24,11 +24,13 @@ if str(SRC_DIR) not in sys.path:
 
 from calibrated_wrapper import CalibratedModelWrapper
 from config import ARTIFACTS_DIR
-from cross_domain_features import (
+from isolated_features import (
     PURCHASE_COLUMNS_29,
     TRANSFER_COLUMNS_22,
     SENTINEL_TIME_S,
     SENTINEL_DAYS,
+    PurchaseFeatureLedger,
+    TransferFeatureLedger,
 )
 from schema import validate_transfer_features
 from train_isolated_domains import split_chronological, build_preprocessor
@@ -158,6 +160,33 @@ def test_transfer_columns_count_and_uniqueness():
 def test_sentinels_values():
     assert SENTINEL_TIME_S == 2_592_000.0  # 30 days in seconds
     assert SENTINEL_DAYS == 30.0
+
+
+def test_purchase_ledger_is_point_in_time_and_domain_isolated():
+    ledger = PurchaseFeatureLedger()
+    first = ledger.compute_purchase_row("p1", 100.0, 12.0, "food", "m1", 30, 1.0, 100, 12, 0)
+    second = ledger.compute_purchase_row("p1", 200.0, 24.0, "food", "m1", 30, 2.0, 100, 12, 0)
+    assert list(first) == PURCHASE_COLUMNS_29
+    assert first["history_length"] == 0
+    assert first["time_since_last_txn_s"] == SENTINEL_TIME_S
+    assert second["history_length"] == 1
+    assert second["customer_avg_amount"] == 12.0
+    assert second["txn_count_1h"] == 1
+    assert not any("transfer" in key for key in second)
+
+
+def test_transfer_ledger_is_point_in_time_and_domain_isolated():
+    ledger = TransferFeatureLedger()
+    first = ledger.compute_transfer_row("s1", "r1", 100.0, 20.0, 100.0, 12, 0)
+    second = ledger.compute_transfer_row("s1", "r1", 200.0, 30.0, 80.0, 12, 0)
+    assert list(first) == TRANSFER_COLUMNS_22
+    assert first["history_length"] == 0
+    assert first["is_new_recipient"] == 1
+    assert second["history_length"] == 1
+    assert second["sender_avg_amount"] == 20.0
+    assert second["pair_transfer_count"] == 1
+    assert second["recipient_inbound_count_24h"] == 1
+    assert not any("purchase" in key or "merchant" in key for key in second)
 
 
 # ==============================================================================
