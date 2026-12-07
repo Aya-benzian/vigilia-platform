@@ -2,7 +2,7 @@
 tune_and_validate_isolated_domains.py — Rigorous Experimentation & Validation Pipeline (Member 1).
 
 Executes the full Academic Conception & Cahier des Charges requirements for the Dual Decoupled Architecture:
-1. Optuna Hyperparameter Tuning (XGBoost, Random Forest, MLP, LogReg, LinearSVC) on isolated features (29 Purchase, 20 Transfer).
+1. Optuna Hyperparameter Tuning (XGBoost, Random Forest, MLP, LogReg, LinearSVC) on isolated features (29 Purchase, 22 Transfer).
 2. 5-Fold Stratified Cross-Validation comparison against Dummy Baseline on identical folds.
 3. Statistical Hypothesis Testing (Demšar 2006 Protocol):
    - Omnibus Friedman rank test (p < 0.05).

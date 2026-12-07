@@ -240,6 +240,22 @@ class NotificationServiceReviewTest {
         verify(processedEventRepository).save(any());
     }
 
+    @Test
+    @DisplayName("sendReviewVerificationCode delegates to BrevoEmailService when configured")
+    void sendReviewVerificationCode_delegatesToBrevo() {
+        UUID userId = UUID.randomUUID();
+        UUID txId = UUID.randomUUID();
+        assertThat(notificationService.sendReviewVerificationCode(userId, txId, "123456")).isFalse();
+
+        BrevoEmailService brevo = mock(BrevoEmailService.class);
+        when(brevo.sendReviewVerificationCode(userId, txId, "123456")).thenReturn(true);
+        NotificationService withBrevo = new NotificationService(
+                notificationRepository, preferenceRepository, objectMapper, brevo, processedEventRepository);
+
+        assertThat(withBrevo.sendReviewVerificationCode(userId, txId, "123456")).isTrue();
+        verify(brevo).sendReviewVerificationCode(userId, txId, "123456");
+    }
+
     private NotificationEntity notification(UUID userId, String eventType, String category, boolean read) {
         NotificationEntity entity = new NotificationEntity();
         entity.setId(UUID.randomUUID());

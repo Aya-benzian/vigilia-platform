@@ -159,4 +159,25 @@ class PurchaseFeatureCalculatorTest {
         assertThat(features.get("history_length")).isEqualTo(0);
         assertThat(features.get("time_since_last_txn_s")).isEqualTo(2_592_000.0);
     }
+
+    @Test
+    @DisplayName("Compatibility: null, empty, or blank merchantCategory normalizes to 'unknown' (prevents M2 HTTP 422)")
+    void normalizesNullEmptyAndBlankMerchantCategoryToUnknown() {
+        when(activityRepository.findPurchaseHistoryBefore(any(), any())).thenReturn(List.of());
+
+        for (String rawCat : new String[]{null, "", "   ", "\t\n"}) {
+            RiskEvaluationRequest req = buildRequest("M-CAT", 48.8566, 2.3522, 48.8600, 2.3500);
+            req.setMerchantCategory(rawCat);
+
+            Map<String, Object> features = calculator.compute(req);
+
+            assertThat(features.get("merchant_category")).isEqualTo("unknown");
+            assertThat(features.get("is_new_category")).isEqualTo(1);
+            assertThat(features.get("category_share")).isEqualTo(0.0);
+        }
+
+        RiskEvaluationRequest paddedReq = buildRequest("M-CAT-TRIM", 48.8566, 2.3522, 48.8600, 2.3500);
+        paddedReq.setMerchantCategory("  groceries  ");
+        assertThat(calculator.compute(paddedReq).get("merchant_category")).isEqualTo("groceries");
+    }
 }

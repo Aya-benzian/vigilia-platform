@@ -137,4 +137,5 @@ class RiskEvaluationClientImplTest {
         assertThat(resp.getEvaluatedAt()).isEqualTo(evalTime);
         server.verify();
     }
+
 }

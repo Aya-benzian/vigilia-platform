@@ -8,6 +8,28 @@ without depending on __main__.
 
 import numpy as np
 from sklearn.base import BaseEstimator, ClassifierMixin
+from sklearn.linear_model import LogisticRegression
+
+
+class LogitPlattCalibrator:
+    """Logit-space Platt calibrator used by the transfer-v2 model artifact."""
+
+    def __init__(self, c_reg: float = 1.0, min_prob: float = 5e-4):
+        self.c_reg = c_reg
+        self.min_prob = min_prob
+        self.lr = LogisticRegression(C=c_reg, max_iter=1000)
+
+    def _logit(self, raw_p):
+        lo = getattr(self, "min_prob", 5e-4)
+        p = np.clip(np.asarray(raw_p, dtype=float).ravel(), lo, 1.0 - 1e-6)
+        return np.log(p / (1.0 - p)).reshape(-1, 1)
+
+    def fit(self, raw_p, y):
+        self.lr.fit(self._logit(raw_p), y)
+        return self
+
+    def predict_proba(self, raw_p):
+        return self.lr.predict_proba(self._logit(raw_p))
 
 
 class CalibratedModelWrapper(BaseEstimator, ClassifierMixin):

@@ -7,7 +7,7 @@ Endpoints tested:
 
 Tests cover:
 1. Successful purchase prediction (200 OK) with 29 features (purchase-v2).
-2. Successful transfer prediction (200 OK) with 20 features (transfer-v2).
+2. Successful transfer prediction (200 OK) with 22 features (transfer-v2).
 3. Correct probability and inference duration measurement in response.
 4. Unresolved label and uncertainty explicitly set to None (no fabrication).
 5. Independence between Purchase and Transfer models (one loaded does not affect the other).

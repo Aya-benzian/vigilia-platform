@@ -4,9 +4,9 @@ test_explanation_engine.py — Unit tests for M2 SHAP Explainer Engine.
 Tests:
 1. Component extraction: preprocessor and underlying base estimator (including CalibratedModelWrapper unwrapping).
 2. Independent explainer initialization for Purchase and Transfer.
-3. Feature mapping: 20-feature 1:1 bijection for Transfer.
+3. Feature mapping: 22-feature 1:1 bijection for Transfer.
 4. OneHotEncoder attribution aggregation: 28 numerical + grouped merchant_category for Purchase.
-5. Exactly 29 Purchase contributions and 20 Transfer contributions.
+5. Exactly 29 Purchase contributions and 22 Transfer contributions.
 6. Descending absolute SHAP ordering.
 7. Base value and contribution finiteness.
 8. Mathematical additivity in the raw estimator output space.

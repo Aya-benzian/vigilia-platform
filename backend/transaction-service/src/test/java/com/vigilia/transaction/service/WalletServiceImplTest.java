@@ -356,4 +356,75 @@ class WalletServiceImplTest {
         verifyNoInteractions(walletRepository);
         verifyNoInteractions(walletLedgerService);
     }
+
+    @Test
+    @DisplayName("changeCurrency converts available and held balances and leaves an already matching currency unchanged")
+    void changeCurrency_convertsAndHandlesNoop() {
+        testWallet.setCurrency("USD");
+        testWallet.setHeldBalance(new BigDecimal("10.00"));
+        when(walletRepository.findByCustomerIdForUpdate(customerId)).thenReturn(Optional.of(testWallet));
+        when(walletRepository.save(any(WalletEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        WalletResponse converted = walletService.changeCurrency(customerId, " MAD ");
+
+        assertThat(converted.getCurrency()).isEqualTo("MAD");
+        assertThat(converted.getAvailableBalance()).isEqualByComparingTo("1000.00");
+        assertThat(converted.getHeldBalance()).isEqualByComparingTo("100.00");
+        verify(walletRepository).save(testWallet);
+
+        WalletResponse unchanged = walletService.changeCurrency(customerId, "mad");
+        assertThat(unchanged.getAvailableBalance()).isEqualByComparingTo("1000.00");
+        verify(walletRepository, org.mockito.Mockito.times(1)).save(testWallet);
+        assertThatThrownBy(() -> walletService.changeCurrency(customerId, "CAD"))
+                .isInstanceOf(InvalidOperationException.class);
+        assertThatThrownBy(() -> walletService.changeCurrency(customerId, "M1D"))
+                .isInstanceOf(InvalidOperationException.class);
+    }
+
+    @Test
+    @DisplayName("setCardFrozen persists the customer's requested freeze state")
+    void setCardFrozen_updatesWallet() {
+        when(walletRepository.findByCustomerIdForUpdate(customerId)).thenReturn(Optional.of(testWallet));
+        when(walletRepository.save(any(WalletEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        WalletResponse response = walletService.setCardFrozen(customerId, true);
+
+        assertThat(response.isCardFrozen()).isTrue();
+        verify(walletRepository).save(testWallet);
+    }
+
+    @Test
+    @DisplayName("getWalletEntityByCustomerId provisions a wallet and avoids an account number collision")
+    void getWalletEntityByCustomerId_autoProvisionsWallet() {
+        when(walletRepository.findByCustomerId(customerId)).thenReturn(Optional.empty());
+        when(walletRepository.findByAccountNumber(any(String.class))).thenReturn(Optional.of(testWallet));
+        when(walletRepository.save(any(WalletEntity.class))).thenAnswer(invocation -> {
+            WalletEntity saved = invocation.getArgument(0);
+            saved.setId(walletId);
+            return saved;
+        });
+
+        WalletEntity provisioned = walletService.getWalletEntityByCustomerId(customerId);
+
+        assertThat(provisioned.getId()).isEqualTo(walletId);
+        assertThat(provisioned.getCustomerId()).isEqualTo(customerId);
+        assertThat(provisioned.getCurrency()).isEqualTo("USD");
+        assertThat(provisioned.getAvailableBalance()).isEqualByComparingTo(BigDecimal.ZERO);
+        assertThat(provisioned.getAccountNumber()).matches("VGL-FR-[A-F0-9]{12}");
+    }
+
+    @Test
+    @DisplayName("getWalletEntityByCustomerId uses the customer-derived account number when it is available")
+    void getWalletEntityByCustomerId_usesAvailableAccountNumber() {
+        String normalizedCustomerId = customerId.toString().replace("-", "").toUpperCase();
+        String expectedAccountNumber = "VGL-FR-" + normalizedCustomerId.substring(0, 4) + "-"
+                + normalizedCustomerId.substring(4, 8) + "-" + normalizedCustomerId.substring(8, 12);
+        when(walletRepository.findByCustomerId(customerId)).thenReturn(Optional.empty());
+        when(walletRepository.findByAccountNumber(expectedAccountNumber)).thenReturn(Optional.empty());
+        when(walletRepository.save(any(WalletEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        WalletEntity provisioned = walletService.getWalletEntityByCustomerId(customerId);
+
+        assertThat(provisioned.getAccountNumber()).isEqualTo(expectedAccountNumber);
+    }
 }

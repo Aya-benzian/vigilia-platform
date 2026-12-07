@@ -27,7 +27,7 @@ public class ReviewCaseEntity {
     private RiskEvaluationEntity riskEvaluation;
 
     /** OPEN, CLAIMED, RESOLVED */
-    @Column(name = "status", nullable = false, length = 20)
+    @Column(name = "status", nullable = false, length = 32)
     private String status = "OPEN";
 
     /** LOW, MEDIUM, HIGH, CRITICAL */

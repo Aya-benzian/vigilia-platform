@@ -139,7 +139,7 @@ class RiskShapIntegrationTest {
         mlResponse.setModelName("purchase-fraud-model");
         mlResponse.setModelVersion("1");
         mlResponse.setFeatureSpecVersion("purchase-v2");
-        mlResponse.setInferenceMs(15);
+        mlResponse.setInferenceMs(15.0);
         mlResponse.setFeatures(Map.of("amount", 120.50, "hour_of_day", 14));
 
         MlExplanationResponse shapResponse = new MlExplanationResponse(

@@ -1,5 +1,6 @@
 package com.vigilia.transaction.service;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.vigilia.transaction.client.RiskEvaluationClient;
 import com.vigilia.transaction.dto.IdempotencyCheckResult;
 import com.vigilia.transaction.dto.LinkFundingCardRequest;
@@ -35,18 +36,25 @@ import com.vigilia.transaction.repository.TransferRepository;
 import com.vigilia.transaction.repository.WalletRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 import jakarta.persistence.criteria.Predicate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -91,6 +99,8 @@ public class TransactionServiceImpl implements TransactionService {
     private final IdempotencyService idempotencyService;
     private final RiskEvaluationClient riskEvaluationClient;
     private final TransactionOutboxService transactionOutboxService;
+    private final RestClient customerServiceClient;
+    private final String internalServiceToken;
     // A1 fix: programmatic transaction control so Risk HTTP never runs inside a DB transaction
     private final TransactionTemplate writeTx;
 
@@ -110,6 +120,49 @@ public class TransactionServiceImpl implements TransactionService {
             RiskEvaluationClient riskEvaluationClient,
             TransactionOutboxService transactionOutboxService,
             PlatformTransactionManager txManager) {
+        this(transactionRepository, paymentRepository, transferRepository, statusHistoryRepository, walletRepository,
+                merchantRepository, linkedFundingCardRepository, walletService, idempotencyService, riskEvaluationClient,
+                transactionOutboxService, txManager, null, "");
+    }
+
+    @Autowired
+    public TransactionServiceImpl(
+            TransactionRepository transactionRepository,
+            PaymentRepository paymentRepository,
+            TransferRepository transferRepository,
+            TransactionStatusHistoryRepository statusHistoryRepository,
+            WalletRepository walletRepository,
+            MerchantRepository merchantRepository,
+            LinkedFundingCardRepository linkedFundingCardRepository,
+            WalletService walletService,
+            IdempotencyService idempotencyService,
+            RiskEvaluationClient riskEvaluationClient,
+            TransactionOutboxService transactionOutboxService,
+            PlatformTransactionManager txManager,
+            RestClient.Builder restClientBuilder,
+            @Value("${customer.service.url:http://localhost:8082}") String customerServiceUrl,
+            @Value("${vigilia.internal.service-token:}") String internalServiceToken) {
+        this(transactionRepository, paymentRepository, transferRepository, statusHistoryRepository, walletRepository,
+                merchantRepository, linkedFundingCardRepository, walletService, idempotencyService, riskEvaluationClient,
+                transactionOutboxService, txManager,
+                restClientBuilder == null ? null : restClientBuilder.baseUrl(customerServiceUrl).build(), internalServiceToken);
+    }
+
+    private TransactionServiceImpl(
+            TransactionRepository transactionRepository,
+            PaymentRepository paymentRepository,
+            TransferRepository transferRepository,
+            TransactionStatusHistoryRepository statusHistoryRepository,
+            WalletRepository walletRepository,
+            MerchantRepository merchantRepository,
+            LinkedFundingCardRepository linkedFundingCardRepository,
+            WalletService walletService,
+            IdempotencyService idempotencyService,
+            RiskEvaluationClient riskEvaluationClient,
+            TransactionOutboxService transactionOutboxService,
+            PlatformTransactionManager txManager,
+            RestClient customerServiceClient,
+            String internalServiceToken) {
         this.transactionRepository = transactionRepository;
         this.paymentRepository = paymentRepository;
         this.transferRepository = transferRepository;
@@ -121,6 +174,8 @@ public class TransactionServiceImpl implements TransactionService {
         this.idempotencyService = idempotencyService;
         this.riskEvaluationClient = riskEvaluationClient;
         this.transactionOutboxService = transactionOutboxService;
+        this.customerServiceClient = customerServiceClient;
+        this.internalServiceToken = internalServiceToken == null ? "" : internalServiceToken;
         TransactionTemplate tt = new TransactionTemplate(txManager);
         tt.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
         tt.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
@@ -335,6 +390,9 @@ public class TransactionServiceImpl implements TransactionService {
             throw new InvalidOperationException("recipientIban est obligatoire pour un virement (TRANSFER)");
         }
         String recipientIban = request.getRecipientIban().replaceAll("\\s+", "").toUpperCase();
+        UUID recipientCustomerId = walletRepository.findByAccountNumber(recipientIban)
+                .map(WalletEntity::getCustomerId)
+                .orElseGet(() -> resolveRecipientCustomerId(recipientIban));
 
         final RiskEvaluationRequest[] riskReqHolder = new RiskEvaluationRequest[1];
         final UUID[] txnIdHolder = new UUID[1];
@@ -357,7 +415,8 @@ public class TransactionServiceImpl implements TransactionService {
                 throw new InvalidOperationException("Your Vigilia virtual card is frozen. Unfreeze it in My Wallet to send transfers.");
             }
             WalletEntity recipientWallet = walletRepository.findByAccountNumber(recipientIban)
-                    .orElseThrow(() -> new ResourceNotFoundException("Portefeuille destinataire introuvable pour l'IBAN: " + recipientIban));
+                    .or(() -> walletRepository.findByCustomerId(recipientCustomerId))
+                    .orElseThrow(() -> new ResourceNotFoundException("Aucun portefeuille actif n'est associé au compte destinataire: " + recipientIban));
 
             if (senderWallet.getId().equals(recipientWallet.getId())) {
                 throw new InvalidOperationException("Impossible d'effectuer un virement vers son propre compte");
@@ -629,7 +688,19 @@ public class TransactionServiceImpl implements TransactionService {
     public TransactionPageResponse listTransactions(UUID customerId, RiskStatus status, TransactionType type, Pageable pageable) {
         Specification<TransactionEntity> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
-            if (customerId != null) predicates.add(cb.equal(root.get("customerId"), customerId));
+            if (customerId != null) {
+                // Hide the legacy manual reversal test state from customer-facing
+                // history until reversals have a supported transaction workflow.
+                predicates.add(cb.notEqual(root.get("status"), "REVERSED"));
+                Subquery<UUID> incomingTransfers = query.subquery(UUID.class);
+                Root<TransferEntity> transfer = incomingTransfers.from(TransferEntity.class);
+                incomingTransfers.select(transfer.get("transactionId"))
+                        .where(cb.equal(transfer.get("transactionId"), root.get("id")),
+                                cb.equal(transfer.get("recipientCustomerId"), customerId));
+                predicates.add(cb.or(
+                        cb.equal(root.get("customerId"), customerId),
+                        cb.exists(incomingTransfers)));
+            }
             if (status != null) predicates.add(cb.equal(root.get("status"), status.name()));
             if (type != null) predicates.add(cb.equal(root.get("transactionType"), type.name()));
             query.orderBy(cb.desc(root.get("createdAt")));
@@ -640,6 +711,28 @@ public class TransactionServiceImpl implements TransactionService {
         List<TransactionResponse> content = page.getContent().stream().map(this::toResponse).toList();
         PaginationMeta meta = new PaginationMeta(page.getNumber(), page.getSize(), page.getTotalElements(), page.getTotalPages());
         return new TransactionPageResponse(content, meta);
+    }
+
+    private UUID resolveRecipientCustomerId(String recipientAccountNumber) {
+        if (customerServiceClient == null || internalServiceToken.isBlank()) {
+            throw new ResourceNotFoundException("Portefeuille destinataire introuvable pour l'IBAN: " + recipientAccountNumber);
+        }
+        try {
+            JsonNode response = customerServiceClient.get()
+                    .uri("/internal/customers/account/{accountNumber}/resolve", recipientAccountNumber)
+                    .header("X-Internal-Service-Token", internalServiceToken)
+                    .retrieve()
+                    .body(JsonNode.class);
+            String userId = response == null ? "" : response.path("data").path("userId").asText("");
+            if (userId.isBlank()) throw new ResourceNotFoundException("Compte destinataire introuvable: " + recipientAccountNumber);
+            return UUID.fromString(userId);
+        } catch (HttpClientErrorException.NotFound ex) {
+            throw new ResourceNotFoundException("Compte destinataire introuvable: " + recipientAccountNumber);
+        } catch (RestClientException ex) {
+            log.warn("Unable to resolve recipient account through customer-service [accountNumber={}]: {}",
+                    recipientAccountNumber, ex.getMessage());
+            throw new IllegalStateException("Impossible de vérifier le compte destinataire pour le moment. Réessayez.", ex);
+        }
     }
 
     private MerchantEntity resolveOrCreateMerchant(String name, String category) {

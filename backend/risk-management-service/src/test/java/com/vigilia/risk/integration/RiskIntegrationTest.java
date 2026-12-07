@@ -124,7 +124,7 @@ class RiskIntegrationTest {
         ml.setPrediction(fraudProbability >= 0.5 ? "fraud" : "legitimate");
         ml.setModel_name("purchase_xgb_v1");
         ml.setModel_version("1.0.0");
-        ml.setInference_ms(42);
+        ml.setInference_ms(42.0);
         return ml;
     }
 

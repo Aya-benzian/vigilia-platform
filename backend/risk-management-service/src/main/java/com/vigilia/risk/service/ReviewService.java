@@ -23,8 +23,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Service for the analyst review workflow.
@@ -41,6 +44,7 @@ import java.util.UUID;
 public class ReviewService {
 
     private static final Logger log = LoggerFactory.getLogger(ReviewService.class);
+    private static final Pattern LEGACY_REASON_PATTERN = Pattern.compile("^\\[([A-Za-z0-9_-]{1,50})]\\s*(.*)$", Pattern.DOTALL);
 
     private final ReviewCaseRepository caseRepository;
     private final ReviewDecisionRepository decisionRepository;
@@ -66,7 +70,7 @@ public class ReviewService {
 
     @Transactional(readOnly = true)
     public Page<ReviewCaseEntity> listOpenCases(Pageable pageable) {
-        return caseRepository.findByStatus("OPEN", pageable);
+        return caseRepository.findByStatusIn(List.of("OPEN", "WAITING_FOR_CUSTOMER", "CLAIMED"), pageable);
     }
 
     @Transactional(readOnly = true)
@@ -93,8 +97,8 @@ public class ReviewService {
         ReviewCaseEntity reviewCase = caseRepository.findByIdForUpdate(caseId)
                 .orElseThrow(() -> new ResourceNotFoundException("Review case not found: " + caseId));
 
-        if ("RESOLVED".equals(reviewCase.getStatus())) {
-            throw new IllegalStateException("Case " + caseId + " is already resolved");
+        if (isDecisionFinal(reviewCase.getStatus())) {
+            throw new IllegalStateException("Case " + caseId + " is no longer available for review");
         }
         if (analystId.equals(reviewCase.getAssignedAnalystId())) {
             log.info("[REVIEW] Case {} already claimed by analyst {}", caseId, analystId);
@@ -119,8 +123,11 @@ public class ReviewService {
         ReviewCaseEntity reviewCase = caseRepository.findByIdForUpdate(caseId)
                 .orElseThrow(() -> new ResourceNotFoundException("Review case not found: " + caseId));
 
-        if ("RESOLVED".equals(reviewCase.getStatus())) {
-            throw new IllegalStateException("Case " + caseId + " is already resolved");
+        if (isDecisionFinal(reviewCase.getStatus())) {
+            throw new IllegalStateException("Case " + caseId + " already has a decision");
+        }
+        if ("WAITING_FOR_CUSTOMER".equals(reviewCase.getStatus())) {
+            throw new IllegalStateException("This case is waiting for the customer to respond");
         }
 
         RiskStatus decision = decisionRequest.getDecision();
@@ -135,16 +142,42 @@ public class ReviewService {
         decisionEntity.setReviewCase(reviewCase);
         decisionEntity.setAnalystId(analystId);
         decisionEntity.setDecision(decision.name());
-        decisionEntity.setReasonCode(decisionRequest.getReason());
+        String reason = decisionRequest.getReason().trim();
+        String reasonCode = decisionRequest.getReasonCode();
+        if (reasonCode == null || reasonCode.isBlank()) {
+            Matcher legacyReason = LEGACY_REASON_PATTERN.matcher(reason);
+            if (legacyReason.matches()) {
+                reasonCode = legacyReason.group(1);
+                reason = legacyReason.group(2).trim();
+            } else {
+                reasonCode = "ANALYST_REVIEW";
+            }
+        }
+        decisionEntity.setReasonCode(reasonCode.trim());
+        decisionEntity.setNotes(reason);
         decisionRepository.save(decisionEntity);
 
-        reviewCase.setStatus("RESOLVED");
-        reviewCase.setResolvedAt(Instant.now());
+        // The downstream transaction and wallet changes have not happened yet.
+        // The outbox relay marks this case RESOLVED only after Transaction Service
+        // acknowledges successful, idempotent processing.
+        reviewCase.setStatus("DECISION_PENDING");
         caseRepository.save(reviewCase);
 
         publishReviewDecisionEvent(reviewCase, decisionEntity);
         log.info("[REVIEW] Case {} resolved with {} by analyst {}", caseId, decision, analystId);
         return decisionEntity;
+    }
+
+    /** Finalizes the case after Transaction Service confirms the wallet update. */
+    @Transactional
+    public void markDecisionCompleted(UUID caseId) {
+        ReviewCaseEntity reviewCase = caseRepository.findByIdForUpdate(caseId)
+                .orElseThrow(() -> new ResourceNotFoundException("Review case not found: " + caseId));
+        if ("DECISION_PENDING".equals(reviewCase.getStatus())) {
+            reviewCase.setStatus("RESOLVED");
+            reviewCase.setResolvedAt(Instant.now());
+            caseRepository.save(reviewCase);
+        }
     }
 
     /**
@@ -155,8 +188,8 @@ public class ReviewService {
         ReviewCaseEntity reviewCase = caseRepository.findById(caseId)
                 .orElseThrow(() -> new ResourceNotFoundException("Review case not found: " + caseId));
 
-        if ("RESOLVED".equals(reviewCase.getStatus())) {
-            throw new IllegalStateException("Cannot add note to resolved case " + caseId);
+        if (isDecisionFinal(reviewCase.getStatus())) {
+            throw new IllegalStateException("Cannot add note to case " + caseId + " after a decision");
         }
 
         ReviewNoteEntity noteEntity = new ReviewNoteEntity();
@@ -187,6 +220,7 @@ public class ReviewService {
         payload.put("transactionId", reviewCase.getTransactionId().toString());
         payload.put("decision", decision.getDecision());
         payload.put("reasonCode", decision.getReasonCode());
+        payload.put("reason", decision.getNotes());
         payload.put("analystId", decision.getAnalystId().toString());
         payload.put("resolvedAt", decision.getCreatedAt().toString());
 
@@ -216,5 +250,9 @@ public class ReviewService {
             // Analyst IDs may be strings (e.g., "analyst-01"); generate deterministic UUID
             return UUID.nameUUIDFromBytes(analystId.getBytes());
         }
+    }
+
+    private boolean isDecisionFinal(String status) {
+        return "RESOLVED".equals(status) || "ESCALATED".equals(status) || "DECISION_PENDING".equals(status);
     }
 }

@@ -31,6 +31,9 @@ public interface ReviewCaseRepository extends JpaRepository<ReviewCaseEntity, UU
     Page<ReviewCaseEntity> findByStatus(String status, Pageable pageable);
 
     @EntityGraph(attributePaths = {"riskEvaluation"})
+    Page<ReviewCaseEntity> findByStatusIn(List<String> statuses, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"riskEvaluation"})
     Page<ReviewCaseEntity> findByStatusAndAssignedAnalystId(String status, UUID analystId, Pageable pageable);
 
     @EntityGraph(attributePaths = {"riskEvaluation"})

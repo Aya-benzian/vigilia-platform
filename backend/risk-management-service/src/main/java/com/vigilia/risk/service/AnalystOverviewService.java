@@ -37,7 +37,7 @@ import java.util.UUID;
 @Service
 public class AnalystOverviewService {
 
-    private static final List<String> ACTIVE_CASE_STATUSES = List.of("OPEN", "CLAIMED");
+    private static final List<String> ACTIVE_CASE_STATUSES = List.of("OPEN", "WAITING_FOR_CUSTOMER", "CLAIMED");
     private static final int TREND_BUCKETS = 7;
     private static final int WORKLOAD_DAYS = 7;
 
