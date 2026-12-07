@@ -1,6 +1,6 @@
 {
   "model_name": "transfer-fraud-model",
-  "model_version": "3",
+  "model_version": "4",
   "feature_spec_version": "v2",
   "method": "split_conformal",
   "alpha": 0.05,
@@ -11,7 +11,7 @@
   "calibration_dataset_id": "paysim_transfer_chronological_part_c",
   "test_samples_count": 22500,
   "empirical_test_coverage": 0.992533,
-  "created_at": "2026-12-01T21:07:03.043904+00:00",
+  "created_at": "2026-12-07T20:16:21.833504+00:00",
   "metrics": {
     "empirical_test_coverage": 0.992533,
     "class_coverage": {
@@ -25,6 +25,41 @@
     "singleton_breakdown": {
       "legitimate_rate": 0.990622,
       "fraud_rate": 0.001956
+    }
+  },
+  "mondrian": {
+    "method": "class_conditional_mondrian",
+    "alpha": 0.05,
+    "q_hat_legitimate": 1.1081346680597015e-05,
+    "q_hat_fraud": 8.74160992841988e-05,
+    "quantiles": {
+      "legitimate": {
+        "q_hat": 1.1081346680597015e-05,
+        "rank_k": 21277,
+        "count": 22395,
+        "quantile_status": "EXACT_FINITE"
+      },
+      "fraud": {
+        "q_hat": 8.74160992841988e-05,
+        "rank_k": 101,
+        "count": 105,
+        "quantile_status": "EXACT_FINITE"
+      }
+    },
+    "metrics": {
+      "empirical_test_coverage": 0.992978,
+      "class_coverage": {
+        "legitimate": 0.993182,
+        "fraud": 0.913793
+      },
+      "mean_set_size": 0.9931,
+      "singleton_rate": 0.993067,
+      "ambiguous_rate": 0.0,
+      "empty_rate": 0.006933,
+      "singleton_breakdown": {
+        "legitimate_rate": 0.990622,
+        "fraud_rate": 0.002444
+      }
     }
   },
   "notes": "Split Conformal Prediction offline calibration. Guarantees marginal coverage >= 1 - alpha under exchangeability. Independent calibration Part C and holdout test set. No model retraining."

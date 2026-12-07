@@ -346,3 +346,32 @@ def test_real_transfer_artifact_balance_drain_and_cold_start(scenario_name, drai
     assert cal_prob > low_prob * 10.0, f"{scenario_name} ({cal_prob:.4f}) not elevated over benign ({low_prob:.4f})"
 
 
+def test_mondrian_conformal_class_coverage():
+    from conformal_prediction import (
+        compute_mondrian_conformal_quantiles,
+        evaluate_conformal_sets,
+        predict_mondrian_conformal_sets,
+    )
+
+    rng = np.random.default_rng(42)
+    n_cal = 1000
+    y_cal = np.array([0] * 950 + [1] * 50)
+    p_fraud_cal = np.concatenate([rng.uniform(0.0, 0.05, 950), rng.uniform(0.30, 0.99, 50)])
+    probs_cal = np.column_stack([1.0 - p_fraud_cal, p_fraud_cal])
+
+    mq = compute_mondrian_conformal_quantiles(probs_cal, y_cal, alpha=0.05)
+    assert mq["legitimate"]["quantile_status"] == "EXACT_FINITE"
+    assert mq["fraud"]["quantile_status"] == "EXACT_FINITE"
+
+    y_test = np.array([0] * 950 + [1] * 50)
+    p_fraud_test = np.concatenate([rng.uniform(0.0, 0.05, 950), rng.uniform(0.30, 0.99, 50)])
+    probs_test = np.column_stack([1.0 - p_fraud_test, p_fraud_test])
+
+    pred_sets = predict_mondrian_conformal_sets(
+        probs_test, mq["legitimate"]["q_hat"], mq["fraud"]["q_hat"]
+    )
+    ev = evaluate_conformal_sets(pred_sets, y_test)
+    assert ev["class_coverage"]["legitimate"] >= 0.90
+    assert ev["class_coverage"]["fraud"] >= 0.85
+
+

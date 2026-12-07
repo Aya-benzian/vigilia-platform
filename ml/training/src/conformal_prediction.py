@@ -104,6 +104,46 @@ def compute_conformal_quantile(
         return None, k, "CONSERVATIVE_INFINITE"
 
 
+def compute_mondrian_conformal_quantiles(
+    probs: np.ndarray,
+    y_true: np.ndarray,
+    alpha: float = DEFAULT_ALPHA,
+) -> dict[str, dict[str, Any]]:
+    """Compute class-conditional (Mondrian) conformal quantiles per class."""
+    y_arr = np.asarray(y_true, dtype=int)
+    scores = compute_nonconformity_scores(probs, y_arr)
+    out: dict[str, dict[str, Any]] = {}
+    for cls_idx, cls_name in ((0, "legitimate"), (1, "fraud")):
+        cls_scores = scores[y_arr == cls_idx]
+        q_c, rank_c, status_c = compute_conformal_quantile(cls_scores, alpha=alpha)
+        out[cls_name] = {
+            "q_hat": q_c,
+            "rank_k": rank_c,
+            "count": int(len(cls_scores)),
+            "quantile_status": status_c,
+        }
+    return out
+
+
+def predict_mondrian_conformal_sets(
+    probs: np.ndarray,
+    q_legitimate: float | None,
+    q_fraud: float | None,
+) -> list[list[str]]:
+    """Construct class-conditional (Mondrian) conformal prediction sets."""
+    q0 = float("inf") if q_legitimate is None else q_legitimate
+    q1 = float("inf") if q_fraud is None else q_fraud
+    sets: list[list[str]] = []
+    for p_legit, p_fraud in probs:
+        pred_set: list[str] = []
+        if (1.0 - float(p_legit)) <= q0:
+            pred_set.append("LEGITIMATE")
+        if (1.0 - float(p_fraud)) <= q1:
+            pred_set.append("FRAUD")
+        sets.append(pred_set)
+    return sets
+
+
 def predict_conformal_sets(
     probs: np.ndarray,
     q_hat: float | None,
@@ -206,6 +246,14 @@ def _load_champion_pipeline(domain: str):
 
 def _load_data_splits(domain: str) -> tuple[pd.DataFrame, pd.DataFrame, list[str], str]:
     if domain == "purchase":
+        full_purchase_path = DATA_INT_DIR / "purchase_features_full_29.parquet"
+        if full_purchase_path.exists():
+            df_full = pd.read_parquet(full_purchase_path)
+            train_csv_df = df_full[df_full["source_split"] == "train_csv"]
+            test_csv_df = df_full[df_full["source_split"] == "test_csv"]
+            d_cal_conf = train_csv_df.iloc[1_080_000:].reset_index(drop=True)
+            d_test = test_csv_df.reset_index(drop=True)
+            return d_cal_conf, d_test, PURCHASE_COLUMNS_29, "sparkov_purchase_full_chronological_val"
         data_path = DATA_INT_DIR / "purchase_features_48.parquet"
         feature_cols = PURCHASE_COLUMNS_29
         cal_id = "sparkov_purchase_chronological_part_c"
@@ -270,6 +318,14 @@ def run_conformal_calibration(
     pred_sets_test = predict_conformal_sets(probs_test, q_hat)
     eval_metrics = evaluate_conformal_sets(pred_sets_test, y_test)
 
+    mondrian_q = compute_mondrian_conformal_quantiles(probs_cal, y_cal, alpha=alpha)
+    mondrian_sets_test = predict_mondrian_conformal_sets(
+        probs_test,
+        mondrian_q["legitimate"]["q_hat"],
+        mondrian_q["fraud"]["q_hat"],
+    )
+    mondrian_metrics = evaluate_conformal_sets(mondrian_sets_test, y_test)
+
     logger.info(
         f"Test Evaluation Results: "
         f"Marginal Coverage = {eval_metrics['empirical_test_coverage']*100:.2f}% (guarantee >= {(1-alpha)*100:.1f}%) | "
@@ -309,6 +365,14 @@ def run_conformal_calibration(
         "empirical_test_coverage": eval_metrics["empirical_test_coverage"],
         "created_at": created_at,
         "metrics": eval_metrics,
+        "mondrian": {
+            "method": "class_conditional_mondrian",
+            "alpha": alpha,
+            "q_hat_legitimate": mondrian_q["legitimate"]["q_hat"],
+            "q_hat_fraud": mondrian_q["fraud"]["q_hat"],
+            "quantiles": mondrian_q,
+            "metrics": mondrian_metrics,
+        },
         "notes": (
             "Split Conformal Prediction offline calibration. "
             "Guarantees marginal coverage >= 1 - alpha under exchangeability. "
@@ -334,6 +398,16 @@ def run_conformal_calibration(
             "empirical_coverage": eval_metrics["empirical_test_coverage"],
             "class_coverage": eval_metrics["class_coverage"],
             "mean_set_size": eval_metrics["mean_set_size"],
+            "mondrian": {
+                "method": "class_conditional_mondrian",
+                "q_hat_legitimate": mondrian_q["legitimate"]["q_hat"],
+                "q_hat_fraud": mondrian_q["fraud"]["q_hat"],
+                "empirical_coverage": mondrian_metrics["empirical_test_coverage"],
+                "class_coverage": mondrian_metrics["class_coverage"],
+                "mean_set_size": mondrian_metrics["mean_set_size"],
+                "ambiguous_rate": mondrian_metrics["ambiguous_rate"],
+                "empty_rate": mondrian_metrics["empty_rate"],
+            },
         }
         with open(card_path, "w", encoding="utf-8") as fh:
             json.dump(card_data, fh, indent=2)

@@ -123,6 +123,10 @@ def _register_pipeline(
     elif "conformal" in existing_card:
         card["conformal"] = existing_card["conformal"]
 
+    for extra_key in ("data_splits", "effective_training_weights"):
+        if extra_key in existing_card:
+            card[extra_key] = existing_card[extra_key]
+
     with open(card_path, "w", encoding="utf-8") as fh:
         json.dump(card, fh, indent=2)
 
