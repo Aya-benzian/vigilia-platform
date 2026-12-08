@@ -19,7 +19,7 @@ import java.util.UUID;
 /**
  * Computes the canonical 29 Purchase features required by ML Serving (purchase-v2).
  *
- * Feature definitions mirror cross_domain_features.py#PURCHASE_COLUMNS_29 exactly
+ * Feature definitions mirror ml/training/src/isolated_features.py#PURCHASE_COLUMNS_29 exactly
  * to avoid training-serving skew. All rolling windows are strictly point-in-time:
  * history is queried using events that occurred BEFORE the current transaction timestamp.
  *
@@ -154,7 +154,7 @@ public class PurchaseFeatureCalculator {
 
     /**
      * Haversine great-circle distance in km between customer home and merchant.
-     * Mirrors cross_domain_features.py#haversine_km exactly.
+     * Mirrors isolated_features.py#haversine_km exactly.
      */
     private double computeDistanceKm(RiskEvaluationRequest req) {
         if (req.getCustomerLatitude() == null || req.getCustomerLongitude() == null
@@ -205,7 +205,7 @@ public class PurchaseFeatureCalculator {
 
     /**
      * Computes [hour_share, category_share, merchant_visit_count, avg_distance_home_km, distance_zscore].
-     * All calculations mirror cross_domain_features.py exactly to prevent training-serving skew.
+     * All calculations mirror isolated_features.py exactly to prevent training-serving skew.
      */
     private double[] computeHabitStats(List<CustomerActivityEntity> history,
                                        double amount,

@@ -2,7 +2,7 @@
 test_dual_domain_artifacts.py — Automated verification test suite for Dual-Domain artifacts.
 
 Verifies:
-1. feature_spec.json structure and completeness (48 purchase, 38 transfer features).
+1. feature_spec.json structure and completeness (29 purchase, 22 transfer features).
 2. golden_rows_purchase.json & golden_rows_transfer.json integrity and shape (250 rows each).
 3. purchase_champion_pipeline.pkl inference and probability calibration validity.
 4. transfer_champion_pipeline.pkl inference and probability calibration validity.
@@ -23,7 +23,7 @@ SRC_DIR = Path(__file__).resolve().parent.parent / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from cross_domain_features import PURCHASE_COLUMNS_29, TRANSFER_COLUMNS_22
+from isolated_features import PURCHASE_COLUMNS_29, TRANSFER_COLUMNS_22
 from calibrated_wrapper import CalibratedModelWrapper
 from config import ARTIFACTS_DIR
 

@@ -2,6 +2,7 @@
   "schema_version": "1.0",
   "domain": "transfer",
   "registered_name": "transfer-fraud-model",
+  "model_version": "2",
   "champion_alias": "champion",
   "calibration_method": "logit_platt_sigmoid",
   "feature_count": 22,
@@ -31,13 +32,32 @@
   ],
   "performance": {
     "optimal_threshold": 0.33,
-    "test_pr_auc": 0.9801876042474962,
-    "test_raw_pr_auc": 0.9801876042474962,
-    "test_roc_auc": 0.9999615868030695,
-    "test_brier_calibrated": 0.00022571948154096312,
+    "test_pr_auc": 0.9955911144176952,
+    "test_raw_pr_auc": 0.9955911144176952,
+    "test_roc_auc": 0.9999898378035272,
+    "test_brier_calibrated": 4.432114566124352e-05,
+    "threshold_evaluation": {
+      "threshold": 0.33,
+      "tp": 57,
+      "fp": 1,
+      "tn": 22442,
+      "fn": 0,
+      "precision": 0.9828,
+      "precision_wilson_95ci": [
+        0.9086,
+        0.997
+      ],
+      "recall": 1.0,
+      "recall_wilson_95ci": [
+        0.9369,
+        1.0
+      ],
+      "f1": 0.9913,
+      "f2": 0.9965
+    },
     "feature_count": 22,
-    "calibrated_pr_auc": 0.9801876042474962,
-    "raw_pr_auc": 0.9801876042474962
+    "calibrated_pr_auc": 0.9955911144176952,
+    "raw_pr_auc": 0.9955911144176952
   },
   "dataset": "PaySim",
   "seed": 42,
@@ -45,12 +65,43 @@
   "conformal": {
     "method": "split_conformal",
     "alpha": 0.05,
-    "q_hat": 1.1081346680597015e-05,
-    "empirical_coverage": 0.992533,
+    "q_hat": 9.143003389944226e-07,
+    "empirical_coverage": 0.995022,
     "class_coverage": {
-      "legitimate": 0.993182,
-      "fraud": 0.741379
+      "legitimate": 0.99746,
+      "fraud": 0.035088
     },
-    "mean_set_size": 0.9926
+    "mean_set_size": 0.995
+  },
+  "data_splits": {
+    "train": {
+      "total": 90000,
+      "frauds": 735,
+      "fraud_rate": 0.008167
+    },
+    "cal": {
+      "total": 15000,
+      "frauds": 27,
+      "fraud_rate": 0.0018
+    },
+    "val": {
+      "total": 22500,
+      "frauds": 106,
+      "fraud_rate": 0.004711
+    },
+    "test": {
+      "total": 22500,
+      "frauds": 57,
+      "fraud_rate": 0.002533
+    }
+  },
+  "effective_training_weights": {
+    "scale_pos_weight": 121.449,
+    "raw_pos": 735,
+    "raw_neg": 89265,
+    "aug_rows": 330,
+    "aug_weight_sum": 165.0,
+    "effective_weighted_pos": 109304.08,
+    "effective_weighted_neg": 89265.0
   }
 }

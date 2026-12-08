@@ -1,7 +1,7 @@
 {
   "domain": "purchase",
   "champion_model": "xgboost",
-  "calibration_method": "isotonic",
+  "calibration_method": "logit_platt_sigmoid",
   "feature_count": 29,
   "features": [
     "amount",
@@ -34,48 +34,30 @@
     "history_length",
     "days_since_first_txn"
   ],
-  "calibrated_pr_auc": 0.8665023439509577,
-  "raw_pr_auc": 0.8852422921785821,
-  "test_roc_auc": 0.9918706162995986,
-  "test_brier_calibrated": 0.0022761684376746416,
+  "calibrated_pr_auc": 0.9675819828963387,
+  "raw_pr_auc": 0.9675975718372521,
+  "test_roc_auc": 0.9990022336144084,
+  "test_brier_calibrated": 0.0004513692880922871,
   "calibration_diagnostics": {
-    "cal_total": 15000,
-    "cal_fraud_count": 154,
-    "iso_val_brier": 0.002165447222068906,
-    "platt_val_brier": 0.002110746576715217,
-    "iso_probe_0_1069": 0.14814813435077667,
-    "platt_probe_0_1069": 0.13401078329005423
+    "cal_total": 180000,
+    "cal_fraud_count": 1190,
+    "iso_val_brier": 0.0004748137143906206,
+    "platt_val_brier": 0.0004627038458522135,
+    "iso_probe_0_1069": 0.03726708143949509,
+    "platt_probe_0_1069": 0.027960264093684992
   },
   "candidates": {
     "logreg": {
-      "val_pr_auc": 0.17851987216167883,
-      "val_roc_auc": 0.9434293810589113,
-      "val_brier": 0.0861407483511396,
-      "fit_time_s": 1.2410719394683838
-    },
-    "rf": {
-      "val_pr_auc": 0.7474963935156569,
-      "val_roc_auc": 0.958771812080537,
-      "val_brier": 0.0036542844444444438,
-      "fit_time_s": 9.61204743385315
+      "val_pr_auc": 0.38369467581485717,
+      "val_roc_auc": 0.986288303548664,
+      "val_brier": 0.030759325408590478,
+      "fit_time_s": 9.527485370635986
     },
     "xgboost": {
-      "val_pr_auc": 0.8683702780267242,
-      "val_roc_auc": 0.9969577926920208,
-      "val_brier": 0.002124965423718095,
-      "fit_time_s": 3.156782865524292
-    },
-    "svm": {
-      "val_pr_auc": 0.15263622525461304,
-      "val_roc_auc": 0.919427591349739,
-      "val_brier": 0.1442740698403123,
-      "fit_time_s": 1.7536389827728271
-    },
-    "mlp": {
-      "val_pr_auc": 0.7142227375790446,
-      "val_roc_auc": 0.9385285607755405,
-      "val_brier": 0.0032320735945048328,
-      "fit_time_s": 19.827762365341187
+      "val_pr_auc": 0.9823402542168707,
+      "val_roc_auc": 0.999665723322659,
+      "val_brier": 0.0005250755930319428,
+      "fit_time_s": 54.78631043434143
     }
   }
 }

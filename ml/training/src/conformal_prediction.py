@@ -32,7 +32,7 @@ if str(SRC_DIR) not in sys.path:
 
 import mlflow
 from config import ARTIFACTS_DIR, DATA_INT_DIR, MLFLOW_TRACKING_URI
-from cross_domain_features import PURCHASE_COLUMNS_29, TRANSFER_COLUMNS_22
+from isolated_features import PURCHASE_COLUMNS_29, TRANSFER_COLUMNS_22
 from mlflow import MlflowClient
 from train_isolated_domains import split_chronological
 
@@ -102,6 +102,46 @@ def compute_conformal_quantile(
         return q_hat, k, "EXACT_FINITE"
     else:
         return None, k, "CONSERVATIVE_INFINITE"
+
+
+def compute_mondrian_conformal_quantiles(
+    probs: np.ndarray,
+    y_true: np.ndarray,
+    alpha: float = DEFAULT_ALPHA,
+) -> dict[str, dict[str, Any]]:
+    """Compute class-conditional (Mondrian) conformal quantiles per class."""
+    y_arr = np.asarray(y_true, dtype=int)
+    scores = compute_nonconformity_scores(probs, y_arr)
+    out: dict[str, dict[str, Any]] = {}
+    for cls_idx, cls_name in ((0, "legitimate"), (1, "fraud")):
+        cls_scores = scores[y_arr == cls_idx]
+        q_c, rank_c, status_c = compute_conformal_quantile(cls_scores, alpha=alpha)
+        out[cls_name] = {
+            "q_hat": q_c,
+            "rank_k": rank_c,
+            "count": int(len(cls_scores)),
+            "quantile_status": status_c,
+        }
+    return out
+
+
+def predict_mondrian_conformal_sets(
+    probs: np.ndarray,
+    q_legitimate: float | None,
+    q_fraud: float | None,
+) -> list[list[str]]:
+    """Construct class-conditional (Mondrian) conformal prediction sets."""
+    q0 = float("inf") if q_legitimate is None else q_legitimate
+    q1 = float("inf") if q_fraud is None else q_fraud
+    sets: list[list[str]] = []
+    for p_legit, p_fraud in probs:
+        pred_set: list[str] = []
+        if (1.0 - float(p_legit)) <= q0:
+            pred_set.append("LEGITIMATE")
+        if (1.0 - float(p_fraud)) <= q1:
+            pred_set.append("FRAUD")
+        sets.append(pred_set)
+    return sets
 
 
 def predict_conformal_sets(
@@ -206,11 +246,19 @@ def _load_champion_pipeline(domain: str):
 
 def _load_data_splits(domain: str) -> tuple[pd.DataFrame, pd.DataFrame, list[str], str]:
     if domain == "purchase":
-        data_path = DATA_INT_DIR / "purchase_features_48.parquet"
+        full_purchase_path = DATA_INT_DIR / "purchase_features_full_29.parquet"
+        if full_purchase_path.exists():
+            df_full = pd.read_parquet(full_purchase_path)
+            train_csv_df = df_full[df_full["source_split"] == "train_csv"]
+            test_csv_df = df_full[df_full["source_split"] == "test_csv"]
+            d_cal_conf = train_csv_df.iloc[1_080_000:].reset_index(drop=True)
+            d_test = test_csv_df.reset_index(drop=True)
+            return d_cal_conf, d_test, PURCHASE_COLUMNS_29, "sparkov_purchase_full_chronological_val"
+        data_path = DATA_INT_DIR / "purchase_features_29.parquet"
         feature_cols = PURCHASE_COLUMNS_29
         cal_id = "sparkov_purchase_chronological_part_c"
     elif domain == "transfer":
-        data_path = DATA_INT_DIR / "transfer_features_38.parquet"
+        data_path = DATA_INT_DIR / "transfer_features_22.parquet"
         feature_cols = TRANSFER_COLUMNS_22
         cal_id = "paysim_transfer_chronological_part_c"
     else:
@@ -270,6 +318,14 @@ def run_conformal_calibration(
     pred_sets_test = predict_conformal_sets(probs_test, q_hat)
     eval_metrics = evaluate_conformal_sets(pred_sets_test, y_test)
 
+    mondrian_q = compute_mondrian_conformal_quantiles(probs_cal, y_cal, alpha=alpha)
+    mondrian_sets_test = predict_mondrian_conformal_sets(
+        probs_test,
+        mondrian_q["legitimate"]["q_hat"],
+        mondrian_q["fraud"]["q_hat"],
+    )
+    mondrian_metrics = evaluate_conformal_sets(mondrian_sets_test, y_test)
+
     logger.info(
         f"Test Evaluation Results: "
         f"Marginal Coverage = {eval_metrics['empirical_test_coverage']*100:.2f}% (guarantee >= {(1-alpha)*100:.1f}%) | "
@@ -279,17 +335,30 @@ def run_conformal_calibration(
     )
 
     # 5. Fetch MLflow champion model version & run_id
-    model_version_str = "2"
+    card_path = ARTIFACTS_DIR / f"{domain}_model_card.json"
+    card_data = {}
+    if card_path.exists():
+        with open(card_path, "r", encoding="utf-8") as fh:
+            card_data = json.load(fh)
+    expected_model_version = str(card_data.get("model_version", "local-unregistered"))
+    model_version_str = expected_model_version
     champion_run_id: str | None = None
     try:
         mlflow.set_tracking_uri(MLFLOW_TRACKING_URI)
         client = MlflowClient()
         v = client.get_model_version_by_alias(model_name, CHAMPION_ALIAS)
-        model_version_str = str(v.version)
-        champion_run_id = v.run_id
-        logger.info(f"Target MLflow Champion: '{model_name}@{CHAMPION_ALIAS}' (version {model_version_str}, run_id {champion_run_id})")
-    except Exception as e:  # noqa: BLE001
-        logger.warning(f"Could not resolve champion model version from MLflow: {e}. Defaulting to v{model_version_str}")
+        registry_version = str(v.version)
+        if expected_model_version not in ("local-unregistered", "pending_registration", registry_version):
+            logger.warning(
+                "Local model-card version does not match the MLflow @champion; "
+                "the registry run will not be modified."
+            )
+        elif expected_model_version == registry_version:
+            model_version_str = registry_version
+            champion_run_id = v.run_id
+        logger.info("Resolved the MLflow champion alias.")
+    except Exception:  # noqa: BLE001
+        logger.warning("Could not resolve the MLflow champion; using the local model-card version.")
 
     created_at = datetime.now(UTC).isoformat()
 
@@ -309,6 +378,14 @@ def run_conformal_calibration(
         "empirical_test_coverage": eval_metrics["empirical_test_coverage"],
         "created_at": created_at,
         "metrics": eval_metrics,
+        "mondrian": {
+            "method": "class_conditional_mondrian",
+            "alpha": alpha,
+            "q_hat_legitimate": mondrian_q["legitimate"]["q_hat"],
+            "q_hat_fraud": mondrian_q["fraud"]["q_hat"],
+            "quantiles": mondrian_q,
+            "metrics": mondrian_metrics,
+        },
         "notes": (
             "Split Conformal Prediction offline calibration. "
             "Guarantees marginal coverage >= 1 - alpha under exchangeability. "
@@ -323,7 +400,6 @@ def run_conformal_calibration(
     logger.info(f"Saved local artifact to: {domain_artifact_path}")
 
     # Sync conformal coverage into {domain}_model_card.json when present
-    card_path = ARTIFACTS_DIR / f"{domain}_model_card.json"
     if card_path.exists():
         with open(card_path, "r", encoding="utf-8") as fh:
             card_data = json.load(fh)
@@ -334,14 +410,25 @@ def run_conformal_calibration(
             "empirical_coverage": eval_metrics["empirical_test_coverage"],
             "class_coverage": eval_metrics["class_coverage"],
             "mean_set_size": eval_metrics["mean_set_size"],
+            "mondrian": {
+                "method": "class_conditional_mondrian",
+                "q_hat_legitimate": mondrian_q["legitimate"]["q_hat"],
+                "q_hat_fraud": mondrian_q["fraud"]["q_hat"],
+                "empirical_coverage": mondrian_metrics["empirical_test_coverage"],
+                "class_coverage": mondrian_metrics["class_coverage"],
+                "mean_set_size": mondrian_metrics["mean_set_size"],
+                "ambiguous_rate": mondrian_metrics["ambiguous_rate"],
+                "empty_rate": mondrian_metrics["empty_rate"],
+            },
         }
+        card_data["model_version"] = model_version_str
         with open(card_path, "w", encoding="utf-8") as fh:
             json.dump(card_data, fh, indent=2)
 
     # 7. Publish to MLflow
     if publish_mlflow and champion_run_id:
         try:
-            logger.info(f"Publishing conformal_config.json to MLflow run: {champion_run_id} ...")
+            logger.info("Publishing conformal_config.json to the MLflow champion run.")
             # Create a file named exactly conformal_config.json for MLflow artifact logging
             temp_config_path = ARTIFACTS_DIR / "conformal_config.json"
             with open(temp_config_path, "w", encoding="utf-8") as fh:
@@ -365,9 +452,9 @@ def run_conformal_calibration(
             if temp_config_path.exists():
                 temp_config_path.unlink()
 
-            logger.info(f"Successfully published conformal_config to MLflow under run {champion_run_id}")
-        except Exception as e:  # noqa: BLE001
-            logger.error(f"Failed to publish artifact to MLflow: {e}")
+            logger.info("Successfully published conformal_config.json to MLflow.")
+        except Exception:  # noqa: BLE001
+            logger.error("Failed to publish conformal_config.json to MLflow.")
 
     return config
 

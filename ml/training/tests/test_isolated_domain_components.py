@@ -24,11 +24,13 @@ if str(SRC_DIR) not in sys.path:
 
 from calibrated_wrapper import CalibratedModelWrapper
 from config import ARTIFACTS_DIR
-from cross_domain_features import (
+from isolated_features import (
     PURCHASE_COLUMNS_29,
     TRANSFER_COLUMNS_22,
     SENTINEL_TIME_S,
     SENTINEL_DAYS,
+    PurchaseFeatureLedger,
+    TransferFeatureLedger,
 )
 from schema import validate_transfer_features
 from train_isolated_domains import split_chronological, build_preprocessor
@@ -158,6 +160,33 @@ def test_transfer_columns_count_and_uniqueness():
 def test_sentinels_values():
     assert SENTINEL_TIME_S == 2_592_000.0  # 30 days in seconds
     assert SENTINEL_DAYS == 30.0
+
+
+def test_purchase_ledger_is_point_in_time_and_domain_isolated():
+    ledger = PurchaseFeatureLedger()
+    first = ledger.compute_purchase_row("p1", 100.0, 12.0, "food", "m1", 30, 1.0, 100, 12, 0)
+    second = ledger.compute_purchase_row("p1", 200.0, 24.0, "food", "m1", 30, 2.0, 100, 12, 0)
+    assert list(first) == PURCHASE_COLUMNS_29
+    assert first["history_length"] == 0
+    assert first["time_since_last_txn_s"] == SENTINEL_TIME_S
+    assert second["history_length"] == 1
+    assert second["customer_avg_amount"] == 12.0
+    assert second["txn_count_1h"] == 1
+    assert not any("transfer" in key for key in second)
+
+
+def test_transfer_ledger_is_point_in_time_and_domain_isolated():
+    ledger = TransferFeatureLedger()
+    first = ledger.compute_transfer_row("s1", "r1", 100.0, 20.0, 100.0, 12, 0)
+    second = ledger.compute_transfer_row("s1", "r1", 200.0, 30.0, 80.0, 12, 0)
+    assert list(first) == TRANSFER_COLUMNS_22
+    assert first["history_length"] == 0
+    assert first["is_new_recipient"] == 1
+    assert second["history_length"] == 1
+    assert second["sender_avg_amount"] == 20.0
+    assert second["pair_transfer_count"] == 1
+    assert second["recipient_inbound_count_24h"] == 1
+    assert not any("purchase" in key or "merchant" in key for key in second)
 
 
 # ==============================================================================
@@ -344,5 +373,34 @@ def test_real_transfer_artifact_balance_drain_and_cold_start(scenario_name, drai
     low_row = _build_cold_start_transfer_row(amount=120.0, sender_balance=bal, history_length=10, is_new_recipient=0)
     low_prob = float(pipeline.predict_proba(pd.DataFrame([low_row])[TRANSFER_COLUMNS_22])[0, 1])
     assert cal_prob > low_prob * 10.0, f"{scenario_name} ({cal_prob:.4f}) not elevated over benign ({low_prob:.4f})"
+
+
+def test_mondrian_conformal_class_coverage():
+    from conformal_prediction import (
+        compute_mondrian_conformal_quantiles,
+        evaluate_conformal_sets,
+        predict_mondrian_conformal_sets,
+    )
+
+    rng = np.random.default_rng(42)
+    n_cal = 1000
+    y_cal = np.array([0] * 950 + [1] * 50)
+    p_fraud_cal = np.concatenate([rng.uniform(0.0, 0.05, 950), rng.uniform(0.30, 0.99, 50)])
+    probs_cal = np.column_stack([1.0 - p_fraud_cal, p_fraud_cal])
+
+    mq = compute_mondrian_conformal_quantiles(probs_cal, y_cal, alpha=0.05)
+    assert mq["legitimate"]["quantile_status"] == "EXACT_FINITE"
+    assert mq["fraud"]["quantile_status"] == "EXACT_FINITE"
+
+    y_test = np.array([0] * 950 + [1] * 50)
+    p_fraud_test = np.concatenate([rng.uniform(0.0, 0.05, 950), rng.uniform(0.30, 0.99, 50)])
+    probs_test = np.column_stack([1.0 - p_fraud_test, p_fraud_test])
+
+    pred_sets = predict_mondrian_conformal_sets(
+        probs_test, mq["legitimate"]["q_hat"], mq["fraud"]["q_hat"]
+    )
+    ev = evaluate_conformal_sets(pred_sets, y_test)
+    assert ev["class_coverage"]["legitimate"] >= 0.90
+    assert ev["class_coverage"]["fraud"] >= 0.85
 
 

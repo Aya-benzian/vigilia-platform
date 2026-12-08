@@ -10,6 +10,7 @@ Strict Domain Isolation:
 
 import json
 import logging
+import math
 import pickle
 import time
 from pathlib import Path
@@ -22,7 +23,14 @@ from sklearn.ensemble import RandomForestClassifier
 from sklearn.impute import SimpleImputer
 from sklearn.isotonic import IsotonicRegression
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import average_precision_score, brier_score_loss, f1_score, roc_auc_score
+from sklearn.metrics import (
+    average_precision_score,
+    brier_score_loss,
+    confusion_matrix,
+    f1_score,
+    precision_recall_curve,
+    roc_auc_score,
+)
 from sklearn.neural_network import MLPClassifier
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
@@ -31,7 +39,51 @@ from xgboost import XGBClassifier
 
 from calibrated_wrapper import CalibratedModelWrapper, LogitPlattCalibrator
 from config import DATA_INT_DIR, ARTIFACTS_DIR, SEED
-from cross_domain_features import PURCHASE_COLUMNS_29, TRANSFER_COLUMNS_22
+from isolated_features import PURCHASE_COLUMNS_29, TRANSFER_COLUMNS_22
+
+
+def _wilson_ci(k: int, n: int, z: float = 1.96) -> List[float]:
+    if n <= 0:
+        return [0.0, 0.0]
+    p = k / n
+    denom = 1.0 + (z * z) / n
+    center = (p + (z * z) / (2.0 * n)) / denom
+    half = (z * math.sqrt((p * (1.0 - p) + (z * z) / (4.0 * n)) / n)) / denom
+    return [round(max(0.0, center - half), 4), round(min(1.0, center + half), 4)]
+
+
+def _compute_threshold_metrics(y_true: np.ndarray, probs: np.ndarray, threshold: float) -> Dict[str, any]:
+    y_pred = (probs >= threshold).astype(int)
+    tn, fp, fn, tp = confusion_matrix(y_true, y_pred, labels=[0, 1]).ravel()
+    prec = float(tp / max(tp + fp, 1))
+    rec = float(tp / max(tp + fn, 1))
+    f1 = float(2.0 * prec * rec / max(prec + rec, 1e-12))
+    f2 = float(5.0 * prec * rec / max(4.0 * prec + rec, 1e-12))
+    return {
+        "threshold": round(float(threshold), 4),
+        "tp": int(tp),
+        "fp": int(fp),
+        "tn": int(tn),
+        "fn": int(fn),
+        "precision": round(prec, 4),
+        "precision_wilson_95ci": _wilson_ci(int(tp), int(tp + fp)),
+        "recall": round(rec, 4),
+        "recall_wilson_95ci": _wilson_ci(int(tp), int(tp + fn)),
+        "f1": round(f1, 4),
+        "f2": round(f2, 4),
+    }
+
+
+def _select_precision_constrained_threshold(
+    y_val: np.ndarray, probs_val: np.ndarray, min_precision: float = 0.85
+) -> float:
+    prec, rec, thr = precision_recall_curve(y_val, probs_val)
+    valid = np.nonzero(prec[:-1] >= min_precision)[0]
+    if len(valid) > 0:
+        best_idx = valid[np.argmax(rec[valid])]
+        return float(thr[best_idx])
+    f1s = 2.0 * prec[:-1] * rec[:-1] / np.maximum(prec[:-1] + rec[:-1], 1e-12)
+    return float(thr[int(np.argmax(f1s))])
 
 
 def _build_transfer_xgb_fit_data(
@@ -45,7 +97,7 @@ def _build_transfer_xgb_fit_data(
 
     PaySim's synthetic fraud simulator concentrates >98% of frauds at exact 100% drain.
     Monotonic constraints on balance_drain_pct & cold_start_drain_interaction plus tiny-weight
-    (0.02) cold-start partial-drain examples [0.78, 0.995] prevent trees from learning
+    weighted cold-start partial-drain examples [0.78, 0.995] prevent trees from learning
     non-monotonic step drops below 100% while leaving validation/calibration/test splits untouched.
     """
     mc = tuple(
@@ -73,6 +125,21 @@ def _build_transfer_xgb_fit_data(
         hist = rng.choice([0, 0, 1, 3, 10], size=len(sample))
         sample["history_length"] = hist
         sample["is_new_recipient"] = 1.0
+        sample["pair_transfer_count"] = 0.0
+        sample["recipient_share"] = 0.0
+        sample["days_since_last_pair_transfer"] = 30.0
+        sample["distinct_recipients_30d"] = np.minimum(sample["distinct_recipients_30d"], hist)
+        sample["sender_txn_count_1h"] = np.minimum(sample["sender_txn_count_1h"], hist)
+        sample["sender_txn_count_24h"] = np.minimum(sample["sender_txn_count_24h"], hist)
+        sample["sender_avg_amount"] = np.where(hist == 0, 0.0, sample["sender_avg_amount"])
+        sample["sender_std_amount"] = np.where(hist == 0, 0.0, sample["sender_std_amount"])
+        sample["sender_max_amount"] = np.where(hist == 0, 0.0, sample["sender_max_amount"])
+        sample["amount_to_avg_ratio"] = new_amt / np.maximum(sample["sender_avg_amount"], 1.0)
+        sample["sender_amount_zscore"] = np.where(
+            sample["sender_std_amount"] > 0,
+            (new_amt - sample["sender_avg_amount"]) / np.maximum(sample["sender_std_amount"], 1e-6),
+            0.0,
+        )
         sample["balance_drain_pct"] = ratio
         sample["cold_start_drain_interaction"] = ratio / (1.0 + hist)
         aug_rows.append(sample)
@@ -80,14 +147,18 @@ def _build_transfer_xgb_fit_data(
     aug_df = pd.concat(aug_rows, ignore_index=True)
     X_fit = np.vstack([X_train, preprocessor.transform(aug_df[feature_cols])])
     y_fit = np.concatenate([y_train, np.ones(len(aug_df), dtype=int)])
-    sample_weight = np.concatenate([np.ones(len(y_train)), np.full(len(aug_df), 0.02)])
+    sample_weight = np.concatenate([np.ones(len(y_train)), np.full(len(aug_df), 0.5)])
     return X_fit, y_fit, sample_weight, mc
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("train_isolated")
 
-PURCHASE_DATA = DATA_INT_DIR / "purchase_features_48.parquet"
-TRANSFER_DATA = DATA_INT_DIR / "transfer_features_38.parquet"
+PURCHASE_DATA = (
+    DATA_INT_DIR / "purchase_features_full_29.parquet"
+    if (DATA_INT_DIR / "purchase_features_full_29.parquet").exists()
+    else DATA_INT_DIR / "purchase_features_29.parquet"
+)
+TRANSFER_DATA = DATA_INT_DIR / "transfer_features_22.parquet"
 
 
 def split_chronological(df: pd.DataFrame) -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
@@ -132,24 +203,60 @@ def train_and_export_isolated_domain(
     df = pd.read_parquet(data_path)
     logger.info(f"Loaded {len(df):,} rows for {domain_name}. Overall fraud rate: {df['is_fraud'].mean()*100:.3f}%")
 
-    train_df, cal_df, val_df, test_df = split_chronological(df)
+    if domain_name == "purchase" and "source_split" in df.columns:
+        train_csv_df = df[df["source_split"] == "train_csv"].reset_index(drop=True)
+        test_df = df[df["source_split"] == "test_csv"].reset_index(drop=True)
+        train_df = train_csv_df.iloc[:900_000]
+        cal_df = train_csv_df.iloc[900_000:1_080_000]
+        val_df = train_csv_df.iloc[1_080_000:]
+    else:
+        train_df, cal_df, val_df, test_df = split_chronological(df)
     logger.info(
         f"Chronological Splits — Train: {len(train_df):,} | Cal: {len(cal_df):,} | "
         f"Val: {len(val_df):,} | Test: {len(test_df):,}"
     )
 
     numeric_cols = [c for c in feature_cols if c not in cat_cols]
-    pos_count = (train_df["is_fraud"] == 1).sum()
-    neg_count = (train_df["is_fraud"] == 0).sum()
+    pos_count = int((train_df["is_fraud"] == 1).sum())
+    neg_count = int((train_df["is_fraud"] == 0).sum())
     scale_pos = max(1.0, float(neg_count) / max(1.0, float(pos_count)))
 
-    models = {
-        "logreg": LogisticRegression(class_weight="balanced", max_iter=500, random_state=SEED),
-        "rf": RandomForestClassifier(n_estimators=100, class_weight="balanced_subsample", random_state=SEED, n_jobs=-1),
-        "xgboost": XGBClassifier(scale_pos_weight=scale_pos, eval_metric="logloss", random_state=SEED, n_jobs=-1),
-        "svm": LinearSVC(class_weight="balanced", random_state=SEED, max_iter=1000, dual=False),
-        "mlp": MLPClassifier(hidden_layer_sizes=(64, 32), max_iter=20, random_state=SEED),
-    }
+    if domain_name == "purchase":
+        xgb_spw = float(math.sqrt(scale_pos))
+        xgb_model = XGBClassifier(
+            scale_pos_weight=xgb_spw,
+            max_depth=6,
+            learning_rate=0.05,
+            n_estimators=400,
+            min_child_weight=5,
+            subsample=0.85,
+            colsample_bytree=0.85,
+            eval_metric="logloss",
+            random_state=SEED,
+            n_jobs=-1,
+        )
+    else:
+        xgb_spw = scale_pos
+        xgb_model = XGBClassifier(
+            scale_pos_weight=xgb_spw,
+            eval_metric="logloss",
+            random_state=SEED,
+            n_jobs=-1,
+        )
+
+    if len(train_df) > 200_000:
+        models = {
+            "logreg": LogisticRegression(class_weight="balanced", max_iter=500, random_state=SEED),
+            "xgboost": xgb_model,
+        }
+    else:
+        models = {
+            "logreg": LogisticRegression(class_weight="balanced", max_iter=500, random_state=SEED),
+            "rf": RandomForestClassifier(n_estimators=100, class_weight="balanced_subsample", random_state=SEED, n_jobs=-1),
+            "xgboost": xgb_model,
+            "svm": LinearSVC(class_weight="balanced", random_state=SEED, max_iter=1000, dual=False),
+            "mlp": MLPClassifier(hidden_layer_sizes=(64, 32), max_iter=20, random_state=SEED),
+        }
 
     preprocessor = build_preprocessor(numeric_cols, cat_cols)
     preprocessor.fit(train_df[feature_cols])
@@ -157,19 +264,21 @@ def train_and_export_isolated_domain(
     X_train = preprocessor.transform(train_df[feature_cols])
     y_train = train_df["is_fraud"].values
 
-    xgb_kwargs = {}
     X_fit_xgb, y_fit_xgb, sw_xgb = X_train, y_train, None
+    aug_rows = 0
+    aug_weight_sum = 0.0
     if domain_name == "transfer":
         X_fit_xgb, y_fit_xgb, sw_xgb, mc = _build_transfer_xgb_fit_data(
             train_df, feature_cols, preprocessor, X_train, y_train
         )
-        xgb_kwargs["monotone_constraints"] = mc
+        aug_rows = len(X_fit_xgb) - len(X_train)
+        aug_weight_sum = float(sw_xgb[len(X_train):].sum())
         models["xgboost"] = XGBClassifier(
-            scale_pos_weight=scale_pos,
+            scale_pos_weight=xgb_spw,
             eval_metric="logloss",
             random_state=SEED,
             n_jobs=-1,
-            **xgb_kwargs,
+            monotone_constraints=mc,
         )
 
     X_val = preprocessor.transform(val_df[feature_cols])
@@ -255,8 +364,8 @@ def train_and_export_isolated_domain(
         f"Logit Platt Val Brier: {platt_val_brier:.6f} (probe@0.1069={platt_probe_1069:.5f})"
     )
 
-    # Prefer Logit Platt Scaling when non-parametric Isotonic collapses elevated raw scores (<= 0.005)
-    if iso_probe_1069 <= 0.005:
+    # Prefer Logit Platt Scaling on transfer (sparse calibration) and on purchase (prevents isotonic PR-AUC step loss)
+    if domain_name == "purchase" or iso_probe_1069 <= 0.005:
         selected_calibrator = platt_calibrator
         calibration_method = "logit_platt_sigmoid"
     else:
@@ -264,7 +373,33 @@ def train_and_export_isolated_domain(
         calibration_method = "isotonic"
 
     calibrated_model = CalibratedModelWrapper(best_raw_model, selected_calibrator)
+    cal_val_probs = calibrated_model.predict_proba(X_val)[:, 1]
     cal_test_probs = calibrated_model.predict_proba(X_test)[:, 1]
+
+    optimal_thresh = (
+        round(_select_precision_constrained_threshold(y_val, cal_val_probs, min_precision=0.85), 4)
+        if domain_name == "purchase"
+        else 0.33
+    )
+    threshold_metrics = _compute_threshold_metrics(y_test, cal_test_probs, optimal_thresh)
+
+    split_rates = {
+        name: {
+            "total": int(len(split_df)),
+            "frauds": int((split_df["is_fraud"] == 1).sum()),
+            "fraud_rate": round(float(split_df["is_fraud"].mean()), 6),
+        }
+        for name, split_df in [("train", train_df), ("cal", cal_df), ("val", val_df), ("test", test_df)]
+    }
+    effective_weights = {
+        "scale_pos_weight": round(float(xgb_spw), 4),
+        "raw_pos": pos_count,
+        "raw_neg": neg_count,
+        "aug_rows": int(aug_rows),
+        "aug_weight_sum": round(float(aug_weight_sum), 4),
+        "effective_weighted_pos": round(float(xgb_spw * (pos_count + aug_weight_sum)), 2),
+        "effective_weighted_neg": float(neg_count),
+    }
 
     raw_test_pr = average_precision_score(y_test, raw_test_probs)
     cal_test_pr = average_precision_score(y_test, cal_test_probs)
@@ -325,11 +460,11 @@ def train_and_export_isolated_domain(
         json.dump(summary, f, indent=2)
 
     # Update domain model card directly so metadata stays synchronized offline & pre-registry
-    optimal_thresh = 0.12 if domain_name == "purchase" else 0.33
     card = {
         "schema_version": "1.0",
         "domain": domain_name,
         "registered_name": f"{domain_name}-fraud-model",
+        "model_version": "local-unregistered",
         "champion_alias": "champion",
         "calibration_method": calibration_method,
         "feature_count": len(feature_cols),
@@ -340,7 +475,10 @@ def train_and_export_isolated_domain(
             "test_raw_pr_auc": float(raw_test_pr),
             "test_roc_auc": float(cal_test_roc),
             "test_brier_calibrated": float(cal_test_brier),
+            "threshold_evaluation": threshold_metrics,
         },
+        "data_splits": split_rates,
+        "effective_training_weights": effective_weights,
         "dataset": "Sparkov" if domain_name == "purchase" else "PaySim",
         "seed": SEED,
         "note": "Domain-isolated — zero cross-domain features (supervisor directive).",

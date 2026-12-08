@@ -1,9 +1,10 @@
 {
   "schema_version": "1.0",
   "domain": "purchase",
-  "registered_name": "fraud-model",
+  "registered_name": "purchase-fraud-model",
+  "model_version": "2",
   "champion_alias": "champion",
-  "calibration_method": "isotonic",
+  "calibration_method": "logit_platt_sigmoid",
   "feature_count": 29,
   "feature_columns": [
     "amount",
@@ -37,14 +38,33 @@
     "days_since_first_txn"
   ],
   "performance": {
-    "optimal_threshold": 0.12,
-    "test_pr_auc": 0.8665023439509577,
-    "test_raw_pr_auc": 0.8852422921785821,
-    "test_roc_auc": 0.9918706162995986,
-    "test_brier_calibrated": 0.0022761684376746416,
+    "optimal_threshold": 0.0747,
+    "test_pr_auc": 0.9675819828963387,
+    "test_raw_pr_auc": 0.9675975718372521,
+    "test_roc_auc": 0.9990022336144084,
+    "test_brier_calibrated": 0.0004513692880922871,
+    "threshold_evaluation": {
+      "threshold": 0.0747,
+      "tp": 2028,
+      "fp": 442,
+      "tn": 553132,
+      "fn": 117,
+      "precision": 0.8211,
+      "precision_wilson_95ci": [
+        0.8054,
+        0.8357
+      ],
+      "recall": 0.9455,
+      "recall_wilson_95ci": [
+        0.935,
+        0.9543
+      ],
+      "f1": 0.8789,
+      "f2": 0.9176
+    },
     "feature_count": 29,
-    "calibrated_pr_auc": 0.8665023439509577,
-    "raw_pr_auc": 0.8852422921785821
+    "calibrated_pr_auc": 0.9675819828963387,
+    "raw_pr_auc": 0.9675975718372521
   },
   "dataset": "Sparkov",
   "seed": 42,
@@ -52,12 +72,43 @@
   "conformal": {
     "method": "split_conformal",
     "alpha": 0.05,
-    "q_hat": 0.004106760025024414,
-    "empirical_coverage": 0.954578,
+    "q_hat": 0.000122983125486531,
+    "empirical_coverage": 0.957074,
     "class_coverage": {
-      "legitimate": 0.957539,
-      "fraud": 0.619289
+      "legitimate": 0.960284,
+      "fraud": 0.128671
     },
-    "mean_set_size": 0.9549
+    "mean_set_size": 0.9571
+  },
+  "data_splits": {
+    "train": {
+      "total": 900000,
+      "frauds": 5090,
+      "fraud_rate": 0.005656
+    },
+    "cal": {
+      "total": 180000,
+      "frauds": 1190,
+      "fraud_rate": 0.006611
+    },
+    "val": {
+      "total": 216675,
+      "frauds": 1226,
+      "fraud_rate": 0.005658
+    },
+    "test": {
+      "total": 555719,
+      "frauds": 2145,
+      "fraud_rate": 0.00386
+    }
+  },
+  "effective_training_weights": {
+    "scale_pos_weight": 13.2596,
+    "raw_pos": 5090,
+    "raw_neg": 894910,
+    "aug_rows": 0,
+    "aug_weight_sum": 0.0,
+    "effective_weighted_pos": 67491.42,
+    "effective_weighted_neg": 894910.0
   }
 }

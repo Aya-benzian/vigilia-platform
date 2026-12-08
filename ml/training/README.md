@@ -150,29 +150,40 @@ print(f"Version {latest_version} promoted to @champion")
 
 ---
 
-## Dual-Domain ML Pipeline (`purchase-v2` & `transfer-v2`)
+## Isolated Domain ML Pipeline (`purchase-v2` & `transfer-v2`)
 
-Vigilia implements dual-domain fraud detection with linked cross-domain features:
-- **Purchase Domain (`purchase-v2`)**: 48 point-in-time features (evaluates POS & e-commerce card purchases).
-- **Transfer Domain (`transfer-v2`)**: 38 point-in-time features (evaluates peer-to-peer and wire transfers).
+Purchase and Transfer datasets are built independently. Purchase uses 29 point-in-time features from Sparkov; Transfer uses 22 point-in-time features from PaySim. The Transfer builder creates a deterministic PaySim-only synthetic sender pool to retain useful sender history without joining either domain.
 
 ### Running the End-to-End Pipeline
 
-1. **Prepare Transfer Dataset (PaySim extraction)**:
+1. **Prepare Transfer Dataset (only if the filtered PaySim CSV is missing)**:
    ```bash
    python src/prepare_transfer_data.py
    ```
-2. **Build Rolling Cross-Domain Parquet Datasets & Golden Rows**:
+2. **Build isolated datasets and 29/22-column golden rows**:
    ```bash
-   python src/build_cross_domain_dataset.py
+   python src/build_isolated_datasets.py --domain all
    ```
-3. **Train Dual Champion Models, Run Ablation & Probability Calibration**:
+   To combine Sparkov train and test splits for full-purchase training/calibration:
    ```bash
-   python src/train_dual_models.py
+   python src/build_isolated_datasets.py --domain purchase --full-purchase
    ```
-4. **Run Artifact Verification & Parity Test Suite**:
+3. **Train isolated domain models**:
    ```bash
+   python src/train_isolated_domains.py
+   ```
+   Optional isolated tuning and validation:
+   ```bash
+   python src/tune_and_validate_isolated_domains.py
+   ```
+4. **Run conformal calibration and artifact parity tests**:
+   ```bash
+   python src/conformal_prediction.py
    pytest tests/test_dual_domain_artifacts.py -v
+   ```
+5. **Run the Java golden dataset parity test from the repository root**:
+   ```bash
+   mvn -f backend/pom.xml -pl risk-management-service test -Dtest=GoldenDatasetValidationTest
    ```
 
 ### Output Artifacts in `artifacts/`
@@ -180,11 +191,11 @@ Vigilia implements dual-domain fraud detection with linked cross-domain features
 | Artifact | Size | Description |
 |---|:---:|---|
 | `feature_spec.json` | 6.5 KB | Canonical schema, types, and cold-start sentinels ($2,592,000$s) |
-| `golden_rows_purchase.json` | 406 KB | 250 purchase feature fixture rows for Java parity verification |
-| `golden_rows_transfer.json` | 325 KB | 250 transfer feature fixture rows for Java parity verification |
-| `purchase_champion_pipeline.pkl` | 275 KB | Calibrated XGBoost production pipeline (48 features) |
-| `transfer_champion_pipeline.pkl` | 195 KB | Calibrated XGBoost production pipeline (38 features) |
-| `purchase_benchmark_summary.json` | 1.5 KB | 5-candidate validation metrics and ablation lifts |
-| `transfer_benchmark_summary.json` | 1.5 KB | 5-candidate validation metrics and ablation lifts |
+| `golden_rows_purchase.json` | generated | 250 purchase fixture rows with exactly 29 features for Java parity |
+| `golden_rows_transfer.json` | generated | 250 transfer fixture rows with exactly 22 features for Java parity |
+| `purchase_champion_pipeline.pkl` | generated | Calibrated production pipeline trained on 29 features |
+| `transfer_champion_pipeline.pkl` | generated | Calibrated production pipeline trained on 22 features |
+| `purchase_benchmark_summary.json` | generated | Isolated purchase validation metrics |
+| `transfer_benchmark_summary.json` | generated | Isolated transfer validation metrics |
 
 
