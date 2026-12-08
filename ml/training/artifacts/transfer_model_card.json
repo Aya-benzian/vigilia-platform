@@ -2,7 +2,7 @@
   "schema_version": "1.0",
   "domain": "transfer",
   "registered_name": "transfer-fraud-model",
-  "model_version": "6",
+  "model_version": "2",
   "champion_alias": "champion",
   "calibration_method": "logit_platt_sigmoid",
   "feature_count": 22,
@@ -71,20 +71,7 @@
       "legitimate": 0.99746,
       "fraud": 0.035088
     },
-    "mean_set_size": 0.995,
-    "mondrian": {
-      "method": "class_conditional_mondrian",
-      "q_hat_legitimate": 9.143003389944226e-07,
-      "q_hat_fraud": 0.010864054498096243,
-      "empirical_coverage": 0.997467,
-      "class_coverage": {
-        "legitimate": 0.99746,
-        "fraud": 1.0
-      },
-      "mean_set_size": 0.9975,
-      "ambiguous_rate": 0.0,
-      "empty_rate": 0.002489
-    }
+    "mean_set_size": 0.995
   },
   "data_splits": {
     "train": {

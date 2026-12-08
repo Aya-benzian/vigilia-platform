@@ -2,7 +2,7 @@
   "schema_version": "1.0",
   "domain": "purchase",
   "registered_name": "purchase-fraud-model",
-  "model_version": "6",
+  "model_version": "2",
   "champion_alias": "champion",
   "calibration_method": "logit_platt_sigmoid",
   "feature_count": 29,
@@ -78,20 +78,7 @@
       "legitimate": 0.960284,
       "fraud": 0.128671
     },
-    "mean_set_size": 0.9571,
-    "mondrian": {
-      "method": "class_conditional_mondrian",
-      "q_hat_legitimate": 0.00010586328455652882,
-      "q_hat_fraud": 0.6917661467253235,
-      "empirical_coverage": 0.95607,
-      "class_coverage": {
-        "legitimate": 0.956208,
-        "fraud": 0.92028
-      },
-      "mean_set_size": 0.9564,
-      "ambiguous_rate": 0.0,
-      "empty_rate": 0.043632
-    }
+    "mean_set_size": 0.9571
   },
   "data_splits": {
     "train": {

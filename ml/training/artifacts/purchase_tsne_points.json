@@ -5,7 +5,7 @@
   "dataset_split": "test",
   "sampling_strategy": "stratified_fraud_enriched_20pct",
   "model_name": "purchase-fraud-model",
-  "model_version": "6",
+  "model_version": "2",
   "feature_spec_version": "purchase-v2",
   "preprocessing_version": "v2",
   "evaluation_threshold": 0.0747,
