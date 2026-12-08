@@ -350,15 +350,15 @@ def run_conformal_calibration(
         registry_version = str(v.version)
         if expected_model_version not in ("local-unregistered", "pending_registration", registry_version):
             logger.warning(
-                "Local %s pipeline is version %s but MLflow @champion is version %s; "
-                "the registry run will not be modified.", domain, expected_model_version, registry_version
+                "Local model-card version does not match the MLflow @champion; "
+                "the registry run will not be modified."
             )
         elif expected_model_version == registry_version:
             model_version_str = registry_version
             champion_run_id = v.run_id
-        logger.info(f"Resolved MLflow Champion: '{model_name}@{CHAMPION_ALIAS}' (version {registry_version})")
-    except Exception as e:  # noqa: BLE001
-        logger.warning(f"Could not resolve champion model version from MLflow: {e}. Defaulting to v{model_version_str}")
+        logger.info("Resolved the MLflow champion alias.")
+    except Exception:  # noqa: BLE001
+        logger.warning("Could not resolve the MLflow champion; using the local model-card version.")
 
     created_at = datetime.now(UTC).isoformat()
 
@@ -428,7 +428,7 @@ def run_conformal_calibration(
     # 7. Publish to MLflow
     if publish_mlflow and champion_run_id:
         try:
-            logger.info(f"Publishing conformal_config.json to MLflow run: {champion_run_id} ...")
+            logger.info("Publishing conformal_config.json to the MLflow champion run.")
             # Create a file named exactly conformal_config.json for MLflow artifact logging
             temp_config_path = ARTIFACTS_DIR / "conformal_config.json"
             with open(temp_config_path, "w", encoding="utf-8") as fh:
@@ -452,9 +452,9 @@ def run_conformal_calibration(
             if temp_config_path.exists():
                 temp_config_path.unlink()
 
-            logger.info(f"Successfully published conformal_config to MLflow under run {champion_run_id}")
-        except Exception as e:  # noqa: BLE001
-            logger.error(f"Failed to publish artifact to MLflow: {e}")
+            logger.info("Successfully published conformal_config.json to MLflow.")
+        except Exception:  # noqa: BLE001
+            logger.error("Failed to publish conformal_config.json to MLflow.")
 
     return config
 
