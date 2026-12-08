@@ -5,6 +5,7 @@
 
 import '../../js/components/analyst/sidebar.js';
 import '../../js/components/analyst/top-navbar.js';
+import { apiClient } from '../../js/api-client.js';
 
 document.addEventListener('DOMContentLoaded', async () => {
   const tbody = document.getElementById('dhTableBody');
@@ -24,6 +25,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   let allDecisions = [];
   let filteredDecisions = [];
   let loadError = '';
+  let hasLoaded = false;
   let currentPage = 0;
   let pageSize = Number(pageSizeSelect?.value) || 10;
   const setInitialText = (id, value) => {
@@ -41,7 +43,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   setInitialText('auditJustText', '—');
   setInitialText('auditNotesText', '—');
   const initialShapPanel = document.querySelector('.dh-shap-mini');
-  if (initialShapPanel) initialShapPanel.textContent = 'Feature attribution is not included in the persisted decision record.';
+  if (initialShapPanel) initialShapPanel.textContent = 'Select a decision to view its saved feature attribution.';
 
   const formatDateParts = value => {
     const date = new Date(value);
@@ -70,21 +72,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`;
   };
   const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
-  const token = localStorage.getItem('vigilia_token') || sessionStorage.getItem('vigilia_token');
-  const configuredApi = (window.VIGILIA_API_URL || '/api').replace(/\/+$/, '');
-  const apiUrl = `${configuredApi.endsWith('/api') ? configuredApi : `${configuredApi}/api`}/v1/risk/reviews/decisions`;
-
   try {
-    if (!token) throw new Error('Your analyst session has expired. Sign in again to view decision history.');
     const records = [];
     let page = 0;
     let lastPage = false;
     while (!lastPage) {
-      const response = await fetch(`${apiUrl}?page=${page}&size=100&sort=createdAt,desc`, {
-        headers: { Accept: 'application/json', Authorization: `Bearer ${token}` }
-      });
-      if (!response.ok) throw new Error(`Decision history request failed (${response.status}).`);
-      const payload = await response.json();
+      const payload = await apiClient.get(`/api/v1/risk/reviews/decisions?page=${page}&size=100&sort=createdAt,desc`, { cache: 'no-store' });
       const resultPage = payload?.data;
       if (!Array.isArray(resultPage?.content)) throw new Error('The risk service returned an invalid decision history response.');
       records.push(...resultPage.content);
@@ -98,9 +91,24 @@ document.addEventListener('DOMContentLoaded', async () => {
       const transactionId = record.transactionId || '';
       const caseId = record.caseId || '';
       const isPurchase = (record.transactionType || '').toUpperCase() === 'PURCHASE';
-      const decision = record.decision === 'APPROVED' ? 'Approved' : record.decision === 'REJECTED' ? 'Rejected' : record.decision;
-      const score = record.fraudProbability == null ? 'N/A' : Number(record.fraudProbability).toFixed(5);
-      const scoreDetail = record.fraudProbability != null
+      const decisionKey = String(record.decision || 'UNKNOWN').toUpperCase();
+      const decision = decisionKey.replace(/_/g, ' ').toLowerCase().replace(/(^|\s)\w/g, letter => letter.toUpperCase());
+      const predictionSet = Array.isArray(record.predictionSet) ? record.predictionSet : null;
+      const conformalStatus = String(record.conformalStatus || '').toUpperCase();
+      const conformalSetLabel = predictionSet?.length
+        ? predictionSet.map(value => String(value).toLowerCase().replace(/\b\w/g, letter => letter.toUpperCase())).join(', ')
+        : conformalStatus === 'EMPTY' ? 'Empty set' : '—';
+      const conformalStatusLabel = ({
+        SINGLETON: 'Single class · no ambiguity',
+        AMBIGUOUS: 'Ambiguous · analyst review',
+        EMPTY: 'Empty set · analyst review',
+        UNAVAILABLE: 'Not available',
+        NOT_CONFIGURED: 'Not configured',
+        FAILED: 'Not available'
+      })[conformalStatus] || (conformalStatus ? conformalStatus.replace(/_/g, ' ') : 'Not available');
+      const numericScore = record.fraudProbability == null || !Number.isFinite(Number(record.fraudProbability)) ? null : Number(record.fraudProbability);
+      const score = numericScore == null ? 'N/A' : numericScore.toFixed(5);
+      const scoreDetail = numericScore != null
         ? 'Stored fraud probability from the risk evaluation.'
         : record.mlStatus === 'FALLBACK'
           ? 'No score was produced because this evaluation used the fallback path.'
@@ -109,7 +117,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             : `No fraud probability was stored (${record.mlStatus || 'unknown ML status'}).`;
       const analystId = record.analystId || '';
       return {
-        case_id: `VG-${shortId(caseId)}`,
+        case_id: shortId(caseId),
+        case_id_value: caseId,
         transaction_id: transactionId,
         tx_short: shortId(transactionId),
         date_d: dateParts.date,
@@ -117,52 +126,138 @@ document.addEventListener('DOMContentLoaded', async () => {
         date_value: new Date(record.createdAt),
         full_time: `${dateParts.date} • ${dateParts.time} UTC`,
         analyst_initials: shortId(analystId).slice(0, 2),
-        analyst_name: analystId ? `Analyst ${shortId(analystId)}` : 'Analyst',
+        analyst_name: analystId ? shortId(analystId) : '—',
         domain: record.transactionType || '—',
         is_purchase: isPurchase,
+        amount_value: record.amount == null ? null : Number(record.amount),
+        currency: record.currency || '',
+        created_at: record.createdAt || '',
         amount: formatAmount(record.amount, record.currency),
         score,
+        score_value: numericScore,
         score_detail: scoreDetail,
         decision,
+        decision_key: record.decision || '',
+        evaluation_decision: record.evaluationDecision || '',
+        decision_id: record.id || '',
+        analyst_id: analystId,
+        ml_status: record.mlStatus || '',
         reason: record.reasonCode || '—',
-        conf_set: '—',
-        conf_level: 'Recorded analyst decision',
+        reason_value: record.reasonCode || '',
+        conf_set: conformalSetLabel,
+        conf_level: conformalStatusLabel,
+        conf_status: conformalStatus,
+        prediction_set: predictionSet,
+        is_ambiguous: record.isAmbiguous === true,
         review_duration: formatDuration(record.decisionElapsedSeconds),
+        decision_elapsed_seconds: record.decisionElapsedSeconds,
         summary: `Persisted analyst decision: ${decision}.`,
         justification: record.notes || '—',
-        notes: `Decision ID: ${record.id || '—'}; evaluation: ${record.evaluationDecision || '—'}; ML status: ${record.mlStatus || '—'}.`
+        notes: `Decision ID: ${record.id || '—'}; evaluation: ${record.evaluationDecision || '—'}; ML status: ${record.mlStatus || '—'}.`,
+        shap_values: Array.isArray(record.shapValues) ? record.shapValues : []
       };
     });
-    if (reasonSelect) {
-      const knownReasons = new Set([...reasonSelect.options].map(option => option.value));
-      [...new Set(allDecisions.map(item => item.reason))].forEach(reason => {
-        if (!reason || knownReasons.has(reason)) return;
-        const option = document.createElement('option');
-        option.value = reason;
-        option.textContent = reason;
-        reasonSelect.appendChild(option);
-      });
-    }
-    updateMetrics(records);
+    populateFilterOptions(decisionSelect, [...new Set(allDecisions.map(item => item.decision).filter(Boolean))], 'All Decisions');
+    populateFilterOptions(reasonSelect, [...new Set(allDecisions.map(item => item.reason_value).filter(Boolean))], 'All Reason Codes');
+    hasLoaded = true;
   } catch (err) {
     console.error('Error loading decision history:', err);
     loadError = err.message || 'Unable to load decision history.';
+    setInitialText('auditStatusText', 'Unavailable');
+    setInitialText('auditSummaryText', loadError);
+    if (initialShapPanel) initialShapPanel.textContent = 'Feature attribution is unavailable until decision history loads.';
   }
 
-  function updateMetrics(records) {
+  function populateFilterOptions(select, values, allLabel) {
+    if (!select) return;
+    const currentValue = select.value || 'all';
+    select.replaceChildren(new Option(allLabel, 'all'));
+    values.sort((left, right) => left.localeCompare(right)).forEach(value => {
+      select.add(new Option(value, value));
+    });
+    if ([...select.options].some(option => option.value === currentValue)) select.value = currentValue;
+  }
+
+  function updateMetrics(decisions) {
     const cards = document.querySelectorAll('.dh-kpi-card');
-    const approved = records.filter(record => record.decision === 'APPROVED').length;
-    const rejected = records.filter(record => record.decision === 'REJECTED').length;
-    const counts = [records.length, approved, rejected, records.length - approved - rejected];
-    const total = records.length || 0;
+    if (!hasLoaded) {
+      cards.forEach(card => {
+        const number = card.querySelector('.dh-kpi-num');
+        const rate = card.querySelector('.dh-kpi-rate');
+        if (number) number.textContent = '—';
+        if (rate) rate.textContent = loadError ? 'Unavailable' : 'Loading';
+      });
+      return;
+    }
+    const approved = decisions.filter(record => record.decision === 'Approved').length;
+    const rejected = decisions.filter(record => record.decision === 'Rejected').length;
+    const decisionTimes = decisions
+      .map(record => record.decision_elapsed_seconds)
+      .filter(value => value != null && Number.isFinite(Number(value)) && Number(value) >= 0)
+      .map(Number);
+    const averageDecisionTime = decisionTimes.length
+      ? formatDuration(Math.round(decisionTimes.reduce((sum, value) => sum + value, 0) / decisionTimes.length))
+      : '—';
+    const metrics = [decisions.length, approved, rejected, averageDecisionTime];
+    const total = decisions.length || 0;
     const recordsCount = document.getElementById('dhRecordsCount');
     if (recordsCount) recordsCount.textContent = `${total.toLocaleString()} ${total === 1 ? 'record' : 'records'}`;
     cards.forEach((card, index) => {
       const number = card.querySelector('.dh-kpi-num');
       const rate = card.querySelector('.dh-kpi-rate');
-      if (number) number.textContent = counts[index].toLocaleString();
-      if (rate) rate.textContent = index === 0 ? 'Persisted analyst decisions' : `${total ? Math.round(counts[index] * 100 / total) : 0}%`;
+      if (number) number.textContent = typeof metrics[index] === 'number' ? metrics[index].toLocaleString() : metrics[index];
+      if (rate) {
+        if (index === 0) rate.textContent = 'Persisted analyst decisions';
+        else if (index === 1 || index === 2) {
+          const count = index === 1 ? approved : rejected;
+          rate.textContent = `${total ? Math.round(count * 100 / total) : 0}%`;
+        } else rate.textContent = `${decisionTimes.length} ${decisionTimes.length === 1 ? 'decision' : 'decisions'}`;
+      }
     });
+  }
+
+  function renderShapContributions(container, contributions) {
+    if (!container) return;
+    const values = (Array.isArray(contributions) ? contributions : [])
+      .filter(item => item?.shap != null && Number.isFinite(Number(item.shap)))
+      .map(item => ({
+        feature: String(item.feature || 'Risk factor').replace(/[_-]+/g, ' ').replace(/\b\w/g, letter => letter.toUpperCase()),
+        shap: Number(item.shap)
+      }))
+      .sort((a, b) => Math.abs(b.shap) - Math.abs(a.shap))
+      .slice(0, 6);
+
+    if (!values.length) {
+      container.textContent = 'No feature attribution was saved for this transaction.';
+      return;
+    }
+
+    const maxMagnitude = Math.max(...values.map(item => Math.abs(item.shap)), Number.EPSILON);
+    const rows = values.map(item => {
+      const row = document.createElement('div');
+      row.className = 'dh-shap-m-row';
+
+      const feature = document.createElement('span');
+      feature.className = 'dh-shap-m-feat';
+      feature.title = item.feature;
+      feature.textContent = item.feature;
+
+      const track = document.createElement('div');
+      track.className = 'dh-shap-m-track';
+      const axis = document.createElement('div');
+      axis.className = 'dh-shap-m-axis';
+      const bar = document.createElement('div');
+      bar.className = `dh-shap-m-bar ${item.shap >= 0 ? 'dh-bar-red' : 'dh-bar-green'}`;
+      bar.style.width = `${Math.max(2, Math.abs(item.shap) / maxMagnitude * 47)}%`;
+      track.append(axis, bar);
+
+      const score = document.createElement('span');
+      score.className = `dh-shap-m-val ${item.shap >= 0 ? 'is-positive' : 'is-negative'}`;
+      score.textContent = `${item.shap > 0 ? '+' : ''}${item.shap.toFixed(3)}`;
+      row.append(feature, track, score);
+      return row;
+    });
+    container.replaceChildren(...rows);
   }
 
   // ── Render Decision Rows ──────────────────────────────────────────
@@ -171,6 +266,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     tbody.innerHTML = '';
 
     if (loadError) {
+      clearAuditDetails(loadError);
+      const recordsCount = document.getElementById('dhRecordsCount');
+      if (recordsCount) recordsCount.textContent = 'Unavailable';
       const row = document.createElement('tr');
       const cell = document.createElement('td');
       cell.colSpan = 9;
@@ -181,6 +279,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       return;
     }
     if (!filteredDecisions.length) {
+      clearAuditDetails(allDecisions.length ? 'No decisions match these filters.' : 'No analyst decisions have been recorded.');
       const row = document.createElement('tr');
       const cell = document.createElement('td');
       cell.colSpan = 9;
@@ -194,12 +293,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     filteredDecisions.slice(currentPage * pageSize, (currentPage + 1) * pageSize).forEach((d, idx) => {
       const tr = document.createElement('tr');
       Object.entries({ case: d.case_id, tx: d.tx_short, dec: d.decision, score: d.score, conf: d.conf_set, 'conf-level': d.conf_level, time: d.full_time, reason: d.reason, summary: d.summary, just: d.justification, notes: d.notes }).forEach(([key, value]) => tr.setAttribute(`data-${key}`, value));
+      tr.classList.add(d.decision === 'Approved' ? 'decision-approved' : d.decision === 'Rejected' ? 'decision-rejected' : 'decision-other');
 
       if (idx === 0) tr.classList.add('selected-row');
 
       let pillClass = 'dh-pill-app';
       if (d.decision === 'Rejected') pillClass = 'dh-pill-rej';
       else if (d.decision === 'Escalated') pillClass = 'dh-pill-esc';
+      const transactionIcon = d.is_purchase
+        ? '<svg class="dh-domain-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="9" cy="20" r="1"></circle><circle cx="19" cy="20" r="1"></circle><path d="M2 3h2l2.4 12.2a2 2 0 0 0 2 1.6h9.9a2 2 0 0 0 1.9-1.4L22 8H5"></path></svg>'
+        : '<svg class="dh-domain-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="m16 3 4 4-4 4M20 7H4M8 21l-4-4 4-4M4 17h16"></path></svg>';
 
       tr.innerHTML = `
         <td>
@@ -209,16 +312,17 @@ document.addEventListener('DOMContentLoaded', async () => {
           </div>
         </td>
         <td>
-          <span class="dh-case-code">${escapeHtml(d.case_id)}</span>
+          <span class="dh-case-code" title="${escapeHtml(d.case_id_value)}">${escapeHtml(d.case_id)}</span>
         </td>
         <td>
           <div class="dh-analyst-cell">
             <div class="dh-analyst-avatar">${escapeHtml(d.analyst_initials)}</div>
-            <span class="dh-analyst-name">${escapeHtml(d.analyst_name)}</span>
+            <span class="dh-analyst-name" title="${escapeHtml(d.analyst_id)}">${escapeHtml(d.analyst_name)}</span>
           </div>
         </td>
         <td>
           <div class="dh-domain-cell">
+            ${transactionIcon}
             <span class="dh-tag-domain ${d.is_purchase ? 'dh-tag-pur' : 'dh-tag-tra'}">${escapeHtml(d.domain)}</span>
             <span class="dh-amt-val">${escapeHtml(d.amount)}</span>
           </div>
@@ -261,6 +365,35 @@ document.addEventListener('DOMContentLoaded', async () => {
       selectRow(tbody.querySelector('tr'), filteredDecisions[currentPage * pageSize]);
     }
     renderPagination();
+  }
+
+  function clearAuditDetails(summary) {
+    setInitialText('auditCaseId', '—');
+    setInitialText('auditTxId', '—');
+    const auditCaseId = document.getElementById('auditCaseId');
+    const auditTxId = document.getElementById('auditTxId');
+    if (auditCaseId) auditCaseId.removeAttribute('title');
+    if (auditTxId) auditTxId.removeAttribute('title');
+    setInitialText('auditStatusText', '—');
+    setInitialText('auditTimeText', '—');
+    setInitialText('auditSummaryText', summary);
+    setInitialText('auditScoreVal', '—');
+    setInitialText('auditConfSet', '—');
+    setInitialText('auditConfLevel', 'Not available');
+    setInitialText('auditJustText', '—');
+    setInitialText('auditNotesText', '—');
+    setInitialText('auditJustCount', '');
+    const gaugeFill = document.getElementById('auditGaugeFill');
+    if (gaugeFill) gaugeFill.setAttribute('stroke-dashoffset', '110');
+    const statusPill = document.getElementById('auditStatusPill');
+    if (statusPill) {
+      statusPill.style.background = '#eef2f7';
+      statusPill.style.color = '#64748b';
+      const statusIcon = statusPill.querySelector('svg');
+      if (statusIcon) statusIcon.innerHTML = '<line x1="5" y1="12" x2="19" y2="12"></line>';
+    }
+    const shapPanel = document.querySelector('.dh-shap-mini');
+    if (shapPanel) shapPanel.textContent = 'No feature attribution is available for this view.';
   }
 
   function renderPagination() {
@@ -322,16 +455,25 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     setTxt('auditCaseId', d.case_id);
     setTxt('auditTxId', d.tx_short);
+    const auditCaseId = document.getElementById('auditCaseId');
+    const auditTxId = document.getElementById('auditTxId');
+    if (auditCaseId) auditCaseId.title = d.case_id_value;
+    if (auditTxId) auditTxId.title = d.transaction_id;
     setTxt('auditStatusText', d.decision);
     setTxt('auditTimeText', d.full_time);
     setTxt('auditSummaryText', d.summary);
     setTxt('auditScoreVal', d.score);
     setTxt('auditConfSet', d.conf_set);
     setTxt('auditConfLevel', d.conf_level);
+    const conformalTag = document.querySelector('.dh-conf-cov-tag');
+    if (conformalTag) {
+      conformalTag.classList.toggle('is-ambiguous', d.is_ambiguous || d.conf_status === 'AMBIGUOUS' || d.conf_status === 'EMPTY');
+      conformalTag.classList.toggle('is-unavailable', !d.conf_status || ['UNAVAILABLE', 'NOT_CONFIGURED', 'FAILED'].includes(d.conf_status));
+    }
     setTxt('auditJustText', `"${d.justification}"`);
     setTxt('auditNotesText', `"${d.notes}"`);
-    const shapPanel = document.querySelector('.dh-shap-mini');
-    if (shapPanel) shapPanel.textContent = 'Feature attribution is not included in the persisted decision record.';
+    setTxt('auditJustCount', `(${d.justification === '—' ? 0 : d.justification.length} chars)`);
+    renderShapContributions(document.querySelector('.dh-shap-mini'), d.shap_values);
 
     const statusPill = document.getElementById('auditStatusPill');
     const gaugeFill = document.getElementById('auditGaugeFill');
@@ -399,6 +541,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       return matchQuery && matchDec && matchReason && matchDate;
     });
     currentPage = 0;
+    updateMetrics(filteredDecisions);
 
     if (showingText) {
       showingText.textContent = loadError || `Showing ${Math.min(pageSize, filteredDecisions.length)} of ${filteredDecisions.length} records`;
@@ -417,10 +560,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   // ── Export CSV Handler ────────────────────────────────────────────
   if (btnExportCsv) {
     btnExportCsv.addEventListener('click', () => {
-      let csv = "Decision_Date,Case_ID,Analyst,Domain,Amount,Score,Decision,Reason_Code\n";
-      filteredDecisions.forEach(d => {
-        csv += `"${d.full_time}","${d.case_id}","${d.analyst_name}","${d.domain}","${d.amount}",${d.score},"${d.decision}","${d.reason}"\n`;
-      });
+      const csvCell = value => `"${String(value ?? '').replace(/"/g, '""')}"`;
+      const columns = ['Decision_Date_UTC', 'Decision_ID', 'Case_ID', 'Transaction_ID', 'Analyst_ID', 'Transaction_Type', 'Amount', 'Currency', 'Fraud_Probability', 'Analyst_Decision', 'Model_Decision', 'ML_Status', 'Reason_Code', 'Decision_Elapsed_Seconds', 'Analyst_Notes'];
+      const rows = filteredDecisions.map(d => [d.created_at, d.decision_id, d.case_id_value, d.transaction_id, d.analyst_id, d.domain, d.amount_value, d.currency, d.score_value, d.decision_key, d.evaluation_decision, d.ml_status, d.reason_value, d.decision_elapsed_seconds, d.justification === '—' ? '' : d.justification]);
+      const csv = [columns, ...rows].map(row => row.map(csvCell).join(',')).join('\n');
 
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
@@ -430,6 +573,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
+      URL.revokeObjectURL(url);
     });
   }
 
@@ -442,11 +586,23 @@ document.addEventListener('DOMContentLoaded', async () => {
         total_records: filteredDecisions.length,
         records: filteredDecisions.map(d => ({
           transaction_id: d.transaction_id,
-          ground_truth_label: d.decision === 'Approved' ? 'legitimate' : 'fraud',
-          annotator: d.analyst_name,
-          risk_score: Number.parseFloat(d.score),
-          reason_code: d.reason,
-          conformal_set: d.conf_set
+          decision_id: d.decision_id,
+          case_id: d.case_id_value,
+          analyst_id: d.analyst_id || null,
+          analyst_decision: d.decision_key || null,
+          model_decision: d.evaluation_decision || null,
+          fraud_probability: d.score_value,
+          transaction_type: d.domain === '—' ? null : d.domain,
+          amount: d.amount_value,
+          currency: d.currency || null,
+          decision_created_at: d.created_at || null,
+          decision_elapsed_seconds: d.decision_elapsed_seconds ?? null,
+          model_status: d.ml_status || null,
+          reason_code: d.reason_value || null,
+          analyst_notes: d.justification === '—' ? null : d.justification,
+          shap_values: d.shap_values,
+          conformal_set: d.prediction_set,
+          conformal_status: d.conf_status || null
         }))
       };
 
@@ -458,6 +614,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
+      URL.revokeObjectURL(url);
     });
   }
 

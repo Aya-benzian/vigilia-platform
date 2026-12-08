@@ -66,6 +66,16 @@ public class RiskEvaluationEntity {
     private BigDecimal uncertainty;
 
     @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "prediction_set", columnDefinition = "jsonb")
+    private List<String> predictionSet;
+
+    @Column(name = "conformal_status", length = 30)
+    private String conformalStatus;
+
+    @Column(name = "is_ambiguous")
+    private Boolean isAmbiguous;
+
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "shap_values", columnDefinition = "jsonb")
     private List<ShapContribution> shapValues;
 
@@ -138,6 +148,15 @@ public class RiskEvaluationEntity {
 
     public BigDecimal getUncertainty() { return uncertainty; }
     public void setUncertainty(BigDecimal uncertainty) { this.uncertainty = uncertainty; }
+
+    public List<String> getPredictionSet() { return predictionSet; }
+    public void setPredictionSet(List<String> predictionSet) { this.predictionSet = predictionSet; }
+
+    public String getConformalStatus() { return conformalStatus; }
+    public void setConformalStatus(String conformalStatus) { this.conformalStatus = conformalStatus; }
+
+    public Boolean getIsAmbiguous() { return isAmbiguous; }
+    public void setIsAmbiguous(Boolean isAmbiguous) { this.isAmbiguous = isAmbiguous; }
 
     public List<ShapContribution> getShapValues() { return shapValues; }
     public void setShapValues(List<ShapContribution> shapValues) { this.shapValues = shapValues; }

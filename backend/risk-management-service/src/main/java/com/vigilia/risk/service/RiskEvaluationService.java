@@ -385,6 +385,9 @@ public class RiskEvaluationService {
             e.setPredictionLabel(ml.getLabel());  // M2: label replaces prediction
             e.setFraudProbability(probability);
             e.setUncertainty(toBigDecimal(ml.getUncertainty()));
+            e.setPredictionSet(ml.getPredictionSet());
+            e.setConformalStatus(ml.getConformalStatus());
+            e.setIsAmbiguous(ml.getIsAmbiguous());
             if (ml.getInferenceMs() != null && Double.isFinite(ml.getInferenceMs()) && ml.getInferenceMs() >= 0.0) {
                 long roundedInferenceMs = Math.round(ml.getInferenceMs());
                 if (roundedInferenceMs <= Integer.MAX_VALUE) {
