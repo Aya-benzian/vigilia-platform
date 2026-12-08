@@ -11,7 +11,7 @@ import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from config import ARTIFACTS_DIR, DATA_INT_DIR, SEED, TEST_FILE, TRAIN_FILE, TRANSFER_FILE
+from config import ARTIFACTS_DIR, DATA_INT_DIR, TEST_FILE, TRAIN_FILE, TRANSFER_FILE
 from isolated_features import (
     PURCHASE_COLUMNS_29, TRANSFER_COLUMNS_22, PurchaseFeatureLedger,
     TransferFeatureLedger, haversine_km,
@@ -20,7 +20,8 @@ from isolated_features import (
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("build_isolated_datasets")
 ANCHOR_TIMESTAMP = 1767225600.0
-N_SYNTHETIC_WALLETS = 908
+N_SYNTHETIC_WALLETS = 3_000
+TRANSFER_COLUMNS_RAW = ["step", "nameOrig", "nameDest", "amount", "oldbalanceOrg", "isFraud"]
 PURCHASE_COLUMNS_RAW = ["trans_date_trans_time", "cc_num", "merchant", "category", "amt", "lat", "long",
                         "city_pop", "dob", "merch_lat", "merch_long", "is_fraud"]
 
@@ -104,35 +105,80 @@ def build_purchase_dataset(full_purchase: bool = False, sample_size: int | None 
     return out_path
 
 
-def build_transfer_dataset(sample_size: int | None = None, write_golden: bool = True):
-    """Read PaySim only and map its sender IDs into a deterministic synthetic wallet pool."""
+def build_transfer_dataset(full_transfer: bool = False, sample_size: int | None = None,
+                           write_golden: bool = True):
+    """Read PaySim only and map senders into deterministic buckets local to PaySim.
+
+    The 3,000-wallet pool keeps average daily sender velocity near six transfers for
+    the 31-day full dataset while retaining multi-day rolling history. Sender buckets
+    use a stable PaySim-only hash and never depend on Sparkov.
+    """
     DATA_INT_DIR.mkdir(parents=True, exist_ok=True)
     ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
-    df = pd.read_csv(TRANSFER_FILE, nrows=sample_size)
-    # Mapping depends only on PaySim sender encounter order, never on Sparkov data.
-    senders = {name: f"CUST_{i % N_SYNTHETIC_WALLETS:06d}" for i, name in enumerate(df["nameOrig"].drop_duplicates())}
-    rng = np.random.default_rng(SEED)
-    noise = rng.uniform(0, 3599, size=len(df))
+    df = pd.read_csv(
+        TRANSFER_FILE,
+        nrows=sample_size,
+        usecols=TRANSFER_COLUMNS_RAW,
+        dtype={
+            "step": "int16",
+            "nameOrig": "category",
+            "nameDest": "category",
+            "amount": "float64",
+            "oldbalanceOrg": "float64",
+            "isFraud": "int8",
+        },
+    )
+    sender_values = df["nameOrig"].astype("string")
+    sender_hashes = pd.util.hash_pandas_object(
+        sender_values, index=False, hash_key="vigiliaPaySimKey"
+    ).to_numpy(dtype=np.uint64)
+    df["_sender_code"] = (sender_hashes % N_SYNTHETIC_WALLETS).astype(np.uint16)
+    del sender_values, sender_hashes
+    # Place transactions monotonically within each PaySim step. This preserves
+    # source order for stable chronological splits while spreading equal-step rows
+    # across the hour for realistic rolling-window velocities.
+    step_groups = df.groupby("step", sort=False, observed=True)
+    step_rank = step_groups.cumcount().to_numpy()
+    step_size = step_groups["step"].transform("size").to_numpy()
+    noise = (step_rank / step_size) * 3599.0
     df["_timestamp"] = ANCHOR_TIMESTAMP + (df["step"].to_numpy() - 1) * 3600.0 + noise
-    df["_sender"] = df["nameOrig"].map(senders)
-    df = df.sort_values(["_timestamp"], kind="stable")
+    df = df.sort_values(["_timestamp"], kind="stable").reset_index(drop=True)
     ledger = TransferFeatureLedger()
-    rows = []
-    for t, sender, recipient, amount, balance, fraud in df[
-        ["_timestamp", "_sender", "nameDest", "amount", "oldbalanceOrg", "isFraud"]
+    feature_cols = TRANSFER_COLUMNS_22 + ["is_fraud", "customer_id", "timestamp"]
+    out_path = DATA_INT_DIR / ("transfer_features_full_22.parquet" if full_transfer else "transfer_features_22.parquet")
+    tmp_handle = tempfile.NamedTemporaryFile(prefix="transfer_features_", suffix=".tmp.parquet",
+                                             dir=DATA_INT_DIR, delete=False)
+    tmp_handle.close()
+    writer_state = {"tmp_path": tmp_handle.name, "writer": None, "row_count": 0}
+    rows: list[dict] = []
+    golden_rows: list[dict] = []
+    for t, sender_code, recipient, amount, balance, fraud in df[
+        ["_timestamp", "_sender_code", "nameDest", "amount", "oldbalanceOrg", "isFraud"]
     ].itertuples(index=False, name=None):
         t = float(t)
         dow = int(((t // 86400) + 3) % 7)
-        features = ledger.compute_transfer_row(str(sender), str(recipient), t,
+        sender = f"CUST_{int(sender_code):06d}"
+        features = ledger.compute_transfer_row(sender, str(recipient), t,
             float(amount), float(balance), int((t // 3600) % 24), dow)
-        features.update(is_fraud=int(fraud), customer_id=str(sender), timestamp=t)
+        features.update(is_fraud=int(fraud), customer_id=sender, timestamp=t)
         rows.append(features)
-    output = pd.DataFrame(rows)
-    out_path = DATA_INT_DIR / "transfer_features_22.parquet"
-    output[TRANSFER_COLUMNS_22 + ["is_fraud", "customer_id", "timestamp"]].to_parquet(out_path, index=False)
+        if write_golden and len(golden_rows) < 250:
+            golden_rows.append({col: features[col] for col in TRANSFER_COLUMNS_22})
+        if len(rows) >= 25_000:
+            _write_purchase_batch(rows, feature_cols, writer_state)
+            rows.clear()
+    if rows:
+        _write_purchase_batch(rows, feature_cols, writer_state)
+    if writer_state["writer"] is None:
+        raise ValueError("No Transfer rows were available to write.")
+    writer_state["writer"].close()
+    os.replace(writer_state["tmp_path"], out_path)
+    del df
+    gc.collect()
     if write_golden:
-        _write_golden(output, TRANSFER_COLUMNS_22, ARTIFACTS_DIR / "golden_rows_transfer.json")
-    logger.info("Wrote %d isolated Transfer rows to %s", len(output), out_path)
+        with open(ARTIFACTS_DIR / "golden_rows_transfer.json", "w", encoding="utf-8") as stream:
+            json.dump(golden_rows, stream, indent=2)
+    logger.info("Wrote %d isolated Transfer rows to %s", writer_state["row_count"], out_path)
     return out_path
 
 
@@ -140,15 +186,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--domain", choices=("purchase", "transfer", "all"), default="all")
     parser.add_argument("--full-purchase", action="store_true", help="Combine Sparkov train and test splits")
+    parser.add_argument("--full-transfer", action="store_true", help="Build all PaySim transfer rows")
     parser.add_argument("--sample-size", type=int, default=None)
     args = parser.parse_args()
-    # Match the prior reproducible 150k development sample by default. Full Sparkov
-    # train/test input is opt-in because it is substantially larger in memory.
-    sample_size = args.sample_size if args.sample_size is not None else (None if args.full_purchase else 150_000)
+    purchase_sample_size = args.sample_size if args.sample_size is not None else (None if args.full_purchase else 150_000)
+    transfer_sample_size = args.sample_size if args.sample_size is not None else (None if args.full_transfer else 150_000)
     if args.domain in ("purchase", "all"):
-        build_purchase_dataset(args.full_purchase, sample_size)
+        build_purchase_dataset(args.full_purchase, purchase_sample_size)
     if args.domain in ("transfer", "all"):
-        build_transfer_dataset(sample_size)
+        build_transfer_dataset(args.full_transfer, transfer_sample_size)
 
 
 if __name__ == "__main__":

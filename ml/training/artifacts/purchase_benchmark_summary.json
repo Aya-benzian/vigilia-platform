@@ -46,18 +46,28 @@
     "iso_probe_0_1069": 0.03726708143949509,
     "platt_probe_0_1069": 0.027960264093684992
   },
+  "xgboost_hyperparameters": {
+    "scale_pos_weight": 13.259611185912343,
+    "max_depth": 6,
+    "learning_rate": 0.05,
+    "n_estimators": 400,
+    "min_child_weight": 5,
+    "subsample": 0.85,
+    "colsample_bytree": 0.85
+  },
+  "xgboost_monotone_features": [],
   "candidates": {
     "logreg": {
       "val_pr_auc": 0.38369467581485717,
       "val_roc_auc": 0.986288303548664,
       "val_brier": 0.030759325408590478,
-      "fit_time_s": 9.527485370635986
+      "fit_time_s": 12.757412433624268
     },
     "xgboost": {
       "val_pr_auc": 0.9823402542168707,
       "val_roc_auc": 0.999665723322659,
       "val_brier": 0.0005250755930319428,
-      "fit_time_s": 54.78631043434143
+      "fit_time_s": 60.92549800872803
     }
   }
 }

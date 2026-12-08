@@ -14,6 +14,7 @@ Supervisor & ML Serving (M2) Contract:
       for each champion model version.
 """
 
+import argparse
 import json
 import logging
 import math
@@ -258,6 +259,16 @@ def _load_data_splits(domain: str) -> tuple[pd.DataFrame, pd.DataFrame, list[str
         feature_cols = PURCHASE_COLUMNS_29
         cal_id = "sparkov_purchase_chronological_part_c"
     elif domain == "transfer":
+        full_transfer_path = DATA_INT_DIR / "transfer_features_full_22.parquet"
+        if full_transfer_path.exists():
+            df_full = pd.read_parquet(full_transfer_path)
+            _, _, d_cal_conf, d_test = split_chronological(df_full)
+            return (
+                d_cal_conf,
+                d_test,
+                TRANSFER_COLUMNS_22,
+                "paysim_transfer_full_chronological_part_c",
+            )
         data_path = DATA_INT_DIR / "transfer_features_22.parquet"
         feature_cols = TRANSFER_COLUMNS_22
         cal_id = "paysim_transfer_chronological_part_c"
@@ -460,20 +471,24 @@ def run_conformal_calibration(
 
 
 def main():
-    logger.info("Initializing Split Conformal Prediction for Purchase and Transfer domains...")
-    
-    # 1. Purchase domain
-    purchase_cfg = run_conformal_calibration(domain="purchase", alpha=DEFAULT_ALPHA, publish_mlflow=True)
-    
-    # 2. Transfer domain
-    transfer_cfg = run_conformal_calibration(domain="transfer", alpha=DEFAULT_ALPHA, publish_mlflow=True)
+    parser = argparse.ArgumentParser(description="Calibrate conformal predictors by isolated domain.")
+    parser.add_argument("--domain", choices=("purchase", "transfer", "all"), default="all")
+    args = parser.parse_args()
+    logger.info("Initializing Split Conformal Prediction calibration...")
+    domains = ("purchase", "transfer") if args.domain == "all" else (args.domain,)
+    configs = {
+        domain: run_conformal_calibration(domain=domain, alpha=DEFAULT_ALPHA, publish_mlflow=True)
+        for domain in domains
+    }
 
     logger.info("=" * 70)
     logger.info("SPLIT CONFORMAL CALIBRATION COMPLETED SUCCESSFULLY!")
-    logger.info(f"Purchase ({purchase_cfg['model_name']}):")
-    logger.info(f"  q_hat = {purchase_cfg['q_hat']}, Empirical Coverage = {purchase_cfg['empirical_test_coverage']*100:.2f}%")
-    logger.info(f"Transfer ({transfer_cfg['model_name']}):")
-    logger.info(f"  q_hat = {transfer_cfg['q_hat']}, Empirical Coverage = {transfer_cfg['empirical_test_coverage']*100:.2f}%")
+    for domain, config in configs.items():
+        logger.info(f"{domain.title()} ({config['model_name']}):")
+        logger.info(
+            f"  q_hat = {config['q_hat']}, "
+            f"Empirical Coverage = {config['empirical_test_coverage']*100:.2f}%"
+        )
     logger.info("=" * 70)
 
 

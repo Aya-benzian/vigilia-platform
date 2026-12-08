@@ -25,6 +25,7 @@ Properties:
       preprocessed dimensions.
 """
 
+import argparse
 import json
 import logging
 import pickle
@@ -176,7 +177,8 @@ def generate_domain_visualizations(domain: str) -> dict[str, Any]:
         dataset_name = "Sparkov"
         dbscan_eps = 4.0
     elif domain == "transfer":
-        data_path = DATA_INT_DIR / "transfer_features_22.parquet"
+        full_path = DATA_INT_DIR / "transfer_features_full_22.parquet"
+        data_path = full_path if full_path.exists() else DATA_INT_DIR / "transfer_features_22.parquet"
         feature_cols = TRANSFER_COLUMNS_22
         model_name = TRANSFER_MODEL_NAME
         threshold, threshold_source = load_domain_threshold(domain, TRANSFER_THRESHOLD)
@@ -404,20 +406,22 @@ def generate_domain_visualizations(domain: str) -> dict[str, Any]:
 
 
 def main():
+    parser = argparse.ArgumentParser(description="Generate isolated-domain visualization artifacts.")
+    parser.add_argument("--domain", choices=("purchase", "transfer", "all"), default="all")
+    args = parser.parse_args()
     logger.info("Starting offline Data Visualization generation (PCA, t-SNE, UMAP, Clustering, Outliers)...")
-    res_p = generate_domain_visualizations("purchase")
-    res_t = generate_domain_visualizations("transfer")
+    results = {}
+    domains = ("purchase", "transfer") if args.domain == "all" else (args.domain,)
+    for domain in domains:
+        results[domain] = generate_domain_visualizations(domain)
 
     logger.info("=" * 70)
     logger.info("DATA VISUALIZATION GENERATION COMPLETED SUCCESSFULLY!")
-    logger.info(
-        f"Purchase: {res_p['points_count']} points exported to "
-        f"{res_p['pca_file'].name}, {res_p['tsne_file'].name} & {res_p['umap_file'].name}"
-    )
-    logger.info(
-        f"Transfer: {res_t['points_count']} points exported to "
-        f"{res_t['pca_file'].name}, {res_t['tsne_file'].name} & {res_t['umap_file'].name}"
-    )
+    for domain, result in results.items():
+        logger.info(
+            f"{domain.title()}: {result['points_count']} points exported to "
+            f"{result['pca_file'].name}, {result['tsne_file'].name} & {result['umap_file'].name}"
+        )
     logger.info("=" * 70)
 
 

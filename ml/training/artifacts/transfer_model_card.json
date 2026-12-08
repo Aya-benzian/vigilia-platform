@@ -2,7 +2,7 @@
   "schema_version": "1.0",
   "domain": "transfer",
   "registered_name": "transfer-fraud-model",
-  "model_version": "2",
+  "model_version": "3",
   "champion_alias": "champion",
   "calibration_method": "logit_platt_sigmoid",
   "feature_count": 22,
@@ -31,33 +31,33 @@
     "cold_start_drain_interaction"
   ],
   "performance": {
-    "optimal_threshold": 0.33,
-    "test_pr_auc": 0.9955911144176952,
-    "test_raw_pr_auc": 0.9955911144176952,
-    "test_roc_auc": 0.9999898378035272,
-    "test_brier_calibrated": 4.432114566124352e-05,
+    "optimal_threshold": 0.0003,
+    "test_pr_auc": 0.994768543132332,
+    "test_raw_pr_auc": 0.9948652274280176,
+    "test_roc_auc": 0.9996338671349866,
+    "test_brier_calibrated": 0.0007021934601532042,
     "threshold_evaluation": {
-      "threshold": 0.33,
-      "tp": 57,
-      "fp": 1,
-      "tn": 22442,
-      "fn": 0,
-      "precision": 0.9828,
+      "threshold": 0.0003,
+      "tp": 2002,
+      "fp": 137,
+      "tn": 77797,
+      "fn": 1,
+      "precision": 0.936,
       "precision_wilson_95ci": [
-        0.9086,
-        0.997
+        0.9248,
+        0.9456
       ],
-      "recall": 1.0,
+      "recall": 0.9995,
       "recall_wilson_95ci": [
-        0.9369,
-        1.0
+        0.9972,
+        0.9999
       ],
-      "f1": 0.9913,
-      "f2": 0.9965
+      "f1": 0.9667,
+      "f2": 0.9861
     },
     "feature_count": 22,
-    "calibrated_pr_auc": 0.9955911144176952,
-    "raw_pr_auc": 0.9955911144176952
+    "calibrated_pr_auc": 0.994768543132332,
+    "raw_pr_auc": 0.9948652274280176
   },
   "dataset": "PaySim",
   "seed": 42,
@@ -65,43 +65,59 @@
   "conformal": {
     "method": "split_conformal",
     "alpha": 0.05,
-    "q_hat": 9.143003389944226e-07,
-    "empirical_coverage": 0.995022,
+    "q_hat": 6.810868613205123e-06,
+    "empirical_coverage": 0.935962,
     "class_coverage": {
-      "legitimate": 0.99746,
-      "fraud": 0.035088
+      "legitimate": 0.960017,
+      "fraud": 0.0
     },
-    "mean_set_size": 0.995
+    "mean_set_size": 0.936
   },
   "data_splits": {
     "train": {
-      "total": 90000,
-      "frauds": 735,
-      "fraud_rate": 0.008167
+      "total": 319745,
+      "frauds": 1600,
+      "fraud_rate": 0.005004
     },
     "cal": {
-      "total": 15000,
-      "frauds": 27,
-      "fraud_rate": 0.0018
+      "total": 53291,
+      "frauds": 219,
+      "fraud_rate": 0.00411
     },
     "val": {
-      "total": 22500,
-      "frauds": 106,
-      "fraud_rate": 0.004711
+      "total": 79936,
+      "frauds": 275,
+      "fraud_rate": 0.00344
     },
     "test": {
-      "total": 22500,
-      "frauds": 57,
-      "fraud_rate": 0.002533
+      "total": 79937,
+      "frauds": 2003,
+      "fraud_rate": 0.025057
     }
   },
   "effective_training_weights": {
-    "scale_pos_weight": 121.449,
-    "raw_pos": 735,
-    "raw_neg": 89265,
-    "aug_rows": 330,
-    "aug_weight_sum": 165.0,
-    "effective_weighted_pos": 109304.08,
-    "effective_weighted_neg": 89265.0
-  }
+    "scale_pos_weight": 14.1011,
+    "raw_pos": 1600,
+    "raw_neg": 318145,
+    "aug_rows": 726,
+    "aug_weight_sum": 363.0,
+    "effective_weighted_pos": 27680.43,
+    "effective_weighted_neg": 318145.0
+  },
+  "xgboost_hyperparameters": {
+    "scale_pos_weight": 14.101085951089015,
+    "n_estimators": 300,
+    "learning_rate": 0.05,
+    "max_depth": 5,
+    "min_child_weight": 5,
+    "subsample": 0.85,
+    "colsample_bytree": 0.85,
+    "reg_lambda": 5.0,
+    "gamma": 0.05,
+    "tree_method": "hist"
+  },
+  "xgboost_monotone_features": [
+    "balance_drain_pct",
+    "cold_start_drain_interaction"
+  ]
 }

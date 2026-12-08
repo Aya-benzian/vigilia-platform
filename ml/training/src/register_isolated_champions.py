@@ -125,7 +125,12 @@ def _register_pipeline(
     elif "conformal" in existing_card:
         card["conformal"] = existing_card["conformal"]
 
-    for extra_key in ("data_splits", "effective_training_weights"):
+    for extra_key in (
+        "data_splits",
+        "effective_training_weights",
+        "xgboost_hyperparameters",
+        "xgboost_monotone_features",
+    ):
         if extra_key in existing_card:
             card[extra_key] = existing_card[extra_key]
 

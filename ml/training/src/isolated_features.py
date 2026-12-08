@@ -99,6 +99,7 @@ class TransferFeatureLedger:
         self.pair_counts = defaultdict(int)
         self.pair_last_time = {}
         self.recipient_sender_windows = defaultdict(deque)
+        self.recipient_sender_counts = defaultdict(dict)
         self.amount_stats = defaultdict(lambda: [0, 0.0, 0.0, 0.0])
         self.recipients_30d = defaultdict(dict)
 
@@ -121,8 +122,13 @@ class TransferFeatureLedger:
         while inbound and inbound[0][0] < t - 86400:
             inbound.popleft()
         recq = self.recipient_sender_windows[recipient_id]
+        recipient_senders = self.recipient_sender_counts[recipient_id]
         while recq and recq[0][0] < t - 86400:
-            recq.popleft()
+            expired = recq.popleft()
+            expired_sender = expired[1]
+            recipient_senders[expired_sender] -= 1
+            if recipient_senders[expired_sender] == 0:
+                del recipient_senders[expired_sender]
         pair_n = self.pair_counts[(sender_id, recipient_id)]
         drain = float(np.clip(amt / oldbalance, 0.0, 1.0)) if oldbalance > 0 else 0.0
         row = dict(zip(TRANSFER_COLUMNS_22, [
@@ -132,7 +138,7 @@ class TransferFeatureLedger:
             float(pair_n / n) if n else 0.0,
             float((t - self.pair_last_time[(sender_id, recipient_id)]) / 86400)
             if pair_n else SENTINEL_DAYS,
-            len(self.recipients_30d[sender_id]), len(inbound), len({x[1] for x in recq}),
+            len(self.recipients_30d[sender_id]), len(inbound), len(recipient_senders),
             len(q1), len(q24), float(amt / max(oldbalance, 1.0)), len(hist), drain,
             float(drain * int(pair_n == 0) / (1 + len(hist))),
         ]))
@@ -142,6 +148,7 @@ class TransferFeatureLedger:
         self.recipients_30d[sender_id][recipient_id] = self.recipients_30d[sender_id].get(recipient_id, 0) + 1
         self.inbound[recipient_id].append(event)
         self.recipient_sender_windows[recipient_id].append(event)
+        recipient_senders[sender_id] = recipient_senders.get(sender_id, 0) + 1
         self.pair_counts[(sender_id, recipient_id)] += 1
         self.pair_last_time[(sender_id, recipient_id)] = float(t)
         stats[0] += 1; stats[1] += amt; stats[2] += amt * amt; stats[3] = max(stats[3], amt)

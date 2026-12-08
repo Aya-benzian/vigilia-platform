@@ -1,6 +1,6 @@
 {
   "model_name": "purchase-fraud-model",
-  "model_version": "2",
+  "model_version": "3",
   "feature_spec_version": "v2",
   "method": "split_conformal",
   "alpha": 0.05,
@@ -11,7 +11,7 @@
   "calibration_dataset_id": "sparkov_purchase_full_chronological_val",
   "test_samples_count": 555719,
   "empirical_test_coverage": 0.957074,
-  "created_at": "2026-12-07T23:24:27.812293+00:00",
+  "created_at": "2026-12-08T11:31:55.857512+00:00",
   "metrics": {
     "empirical_test_coverage": 0.957074,
     "class_coverage": {
