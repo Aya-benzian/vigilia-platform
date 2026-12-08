@@ -4,27 +4,62 @@
   "feature_spec_version": "v2",
   "method": "split_conformal",
   "alpha": 0.05,
-  "q_hat": 1.1081346680597015e-05,
+  "q_hat": 6.810868613205123e-06,
   "quantile_status": "EXACT_FINITE",
-  "calibration_samples_count": 22500,
-  "rank_k": 21376,
-  "calibration_dataset_id": "paysim_transfer_chronological_part_c",
-  "test_samples_count": 22500,
-  "empirical_test_coverage": 0.992533,
-  "created_at": "2026-12-01T21:07:03.043904+00:00",
+  "calibration_samples_count": 79936,
+  "rank_k": 75941,
+  "calibration_dataset_id": "paysim_transfer_full_chronological_part_c",
+  "test_samples_count": 79937,
+  "empirical_test_coverage": 0.935962,
+  "created_at": "2026-12-08T11:31:57.889549+00:00",
   "metrics": {
-    "empirical_test_coverage": 0.992533,
+    "empirical_test_coverage": 0.935962,
     "class_coverage": {
-      "legitimate": 0.993182,
-      "fraud": 0.741379
+      "legitimate": 0.960017,
+      "fraud": 0.0
     },
-    "mean_set_size": 0.9926,
-    "singleton_rate": 0.992578,
+    "mean_set_size": 0.936,
+    "singleton_rate": 0.935975,
     "ambiguous_rate": 0.0,
-    "empty_rate": 0.007422,
+    "empty_rate": 0.064025,
     "singleton_breakdown": {
-      "legitimate_rate": 0.990622,
-      "fraud_rate": 0.001956
+      "legitimate_rate": 0.935975,
+      "fraud_rate": 0.0
+    }
+  },
+  "mondrian": {
+    "method": "class_conditional_mondrian",
+    "alpha": 0.05,
+    "q_hat_legitimate": 6.401571902570069e-06,
+    "q_hat_fraud": 0.5236292593273206,
+    "quantiles": {
+      "legitimate": {
+        "q_hat": 6.401571902570069e-06,
+        "rank_k": 75679,
+        "count": 79661,
+        "quantile_status": "EXACT_FINITE"
+      },
+      "fraud": {
+        "q_hat": 0.5236292593273206,
+        "rank_k": 263,
+        "count": 275,
+        "quantile_status": "EXACT_FINITE"
+      }
+    },
+    "metrics": {
+      "empirical_test_coverage": 0.957792,
+      "class_coverage": {
+        "legitimate": 0.956784,
+        "fraud": 0.997004
+      },
+      "mean_set_size": 0.9585,
+      "singleton_rate": 0.958467,
+      "ambiguous_rate": 0.0,
+      "empty_rate": 0.041533,
+      "singleton_breakdown": {
+        "legitimate_rate": 0.932822,
+        "fraud_rate": 0.025645
+      }
     }
   },
   "notes": "Split Conformal Prediction offline calibration. Guarantees marginal coverage >= 1 - alpha under exchangeability. Independent calibration Part C and holdout test set. No model retraining."

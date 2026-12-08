@@ -62,7 +62,7 @@ if str(_SRC_DIR) not in sys.path:
 
 from calibrated_wrapper import CalibratedModelWrapper
 from config import ARTIFACTS_DIR, DATA_INT_DIR, REPORTS_DIR, SEED
-from cross_domain_features import PURCHASE_COLUMNS_29, TRANSFER_COLUMNS_22
+from isolated_features import PURCHASE_COLUMNS_29, TRANSFER_COLUMNS_22
 from stats_tests import _cohen_d
 from train_isolated_domains import build_preprocessor, split_chronological
 
@@ -70,8 +70,16 @@ optuna.logging.set_verbosity(optuna.logging.WARNING)
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("tune_and_validate")
 
-PURCHASE_DATA = DATA_INT_DIR / "purchase_features_48.parquet"
-TRANSFER_DATA = DATA_INT_DIR / "transfer_features_38.parquet"
+PURCHASE_DATA = (
+    DATA_INT_DIR / "purchase_features_full_29.parquet"
+    if (DATA_INT_DIR / "purchase_features_full_29.parquet").exists()
+    else DATA_INT_DIR / "purchase_features_29.parquet"
+)
+TRANSFER_DATA = (
+    DATA_INT_DIR / "transfer_features_full_22.parquet"
+    if (DATA_INT_DIR / "transfer_features_full_22.parquet").exists()
+    else DATA_INT_DIR / "transfer_features_22.parquet"
+)
 FIGURES_DIR = REPORTS_DIR / "figures"
 TABLES_DIR = REPORTS_DIR / "tables"
 

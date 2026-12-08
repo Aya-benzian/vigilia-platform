@@ -19,7 +19,7 @@ import java.util.UUID;
 /**
  * Computes the canonical 29 Purchase features required by ML Serving (purchase-v2).
  *
- * Feature definitions mirror cross_domain_features.py#PURCHASE_COLUMNS_29 exactly
+ * Feature definitions mirror ml/training/src/isolated_features.py#PURCHASE_COLUMNS_29 exactly
  * to avoid training-serving skew. All rolling windows are strictly point-in-time:
  * history is queried using events that occurred BEFORE the current transaction timestamp.
  *
@@ -77,9 +77,8 @@ public class PurchaseFeatureCalculator {
 
         Map<String, Object> f = new HashMap<>();
 
-        String rawCategory        = req.getMerchantCategory();
-        String trimmedCategory    = (rawCategory == null || rawCategory.isBlank()) ? null : rawCategory.trim();
-        String normalizedCategory = trimmedCategory != null ? trimmedCategory : "unknown";
+        String trimmedCategory    = trimmedCategoryOrNull(req.getMerchantCategory());
+        String normalizedCategory = normalizeMerchantCategory(req.getMerchantCategory());
 
         // 1. Basics (10)
         f.put("amount",                     amount);
@@ -148,13 +147,29 @@ public class PurchaseFeatureCalculator {
         return f;
     }
 
+    /**
+     * Normalizes merchantCategory for ML Serving payloads: null, empty, or whitespace-only
+     * values become {@code "unknown"}, while non-blank categories are trimmed.
+     */
+    public static String normalizeMerchantCategory(String rawCategory) {
+        String trimmed = trimmedCategoryOrNull(rawCategory);
+        return trimmed != null ? trimmed : "unknown";
+    }
+
+    /**
+     * Returns a trimmed category string, or {@code null} if null or blank.
+     */
+    public static String trimmedCategoryOrNull(String rawCategory) {
+        return (rawCategory == null || rawCategory.isBlank()) ? null : rawCategory.trim();
+    }
+
     // -------------------------------------------------------------------------
     // Private helpers
     // -------------------------------------------------------------------------
 
     /**
      * Haversine great-circle distance in km between customer home and merchant.
-     * Mirrors cross_domain_features.py#haversine_km exactly.
+     * Mirrors isolated_features.py#haversine_km exactly.
      */
     private double computeDistanceKm(RiskEvaluationRequest req) {
         if (req.getCustomerLatitude() == null || req.getCustomerLongitude() == null
@@ -205,7 +220,7 @@ public class PurchaseFeatureCalculator {
 
     /**
      * Computes [hour_share, category_share, merchant_visit_count, avg_distance_home_km, distance_zscore].
-     * All calculations mirror cross_domain_features.py exactly to prevent training-serving skew.
+     * All calculations mirror isolated_features.py exactly to prevent training-serving skew.
      */
     private double[] computeHabitStats(List<CustomerActivityEntity> history,
                                        double amount,

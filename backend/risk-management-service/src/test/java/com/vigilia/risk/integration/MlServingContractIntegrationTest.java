@@ -48,14 +48,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * End-to-end wire contract integration test: Backend RiskEvaluationController →
  * RiskEvaluationService → Purchase/TransferFeatureCalculator → real MlPredictionClient
- * (RestClient + Jackson) → embedded HTTP/1.1 FastAPI stub server implementing M2 schemas.py.
+ * (RestClient + Jackson) → simulated embedded HTTP/1.1 FastAPI stub server implementing M2 schemas.py.
+ *
+ * Scope note: this suite validates real Backend HTTP/TCP serialization, deserialization,
+ * timeouts, and fallback handling against a simulated embedded HttpServer (not a live Python
+ * M2 FastAPI runtime container).
  *
  * Verifies real JSON serialization/deserialization without mocking MlPredictionClient:
  *  - purchase-v2 (29 features) and transfer-v2 (22 features) payloads
  *  - Blank merchantCategory normalization to "unknown" (avoids M2 HTTP 422)
  *  - Decimal inference_ms deserialization as Double & rounded DB persistence
  *  - Split Conformal Prediction fields (prediction_set, conformal_status, is_ambiguous)
- *  - RFC 7807 error responses (409, 422, 500, 503) & socket read timeouts → PENDING_REVIEW fallback
+ *  - RFC 7807 error responses (409, 422, 500, 503), malformed payloads & socket read timeouts → PENDING_REVIEW fallback
  *  - SHAP /explain failure resilience
  */
 @SpringBootTest
@@ -394,6 +398,117 @@ class MlServingContractIntegrationTest {
         }
 
         assertThat(reviewCaseRepository.count()).isEqualTo(cases.length);
+    }
+
+    @Test
+    @DisplayName("Simulated HTTP Transfer v2: Conformal SINGLETON approves low-probability transfer")
+    void transferContract_conformalSingleton_approved() throws Exception {
+        UUID txId = UUID.randomUUID();
+        ACTIVE_HANDLER.set((path, body) -> {
+            String reqId = String.valueOf(body.get("request_id"));
+            if ("/predict/transfer".equals(path)) {
+                return new StubResponse(200, "application/json", """
+                        {
+                          "request_id": "%s",
+                          "label": null,
+                          "fraud_probability": 0.000005,
+                          "uncertainty": null,
+                          "model_name": "transfer-fraud-model",
+                          "model_version": "3",
+                          "feature_spec_version": "transfer-v2",
+                          "inference_ms": 4.2,
+                          "prediction_set": ["LEGITIMATE"],
+                          "conformal_status": "SINGLETON",
+                          "is_ambiguous": false
+                        }
+                        """.formatted(reqId));
+            }
+            return new StubResponse(200, "application/json", """
+                    {
+                      "request_id": "%s",
+                      "model_name": "transfer-fraud-model",
+                      "model_version": "3",
+                      "base_value": 0.02,
+                      "contributions": [
+                        {"feature": "amount", "value": 150.0, "shap": -0.01}
+                      ]
+                    }
+                    """.formatted(reqId));
+        });
+
+        mockMvc.perform(post("/api/v1/risk/evaluate")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(transferRequest(txId))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.decision", is(RiskStatus.APPROVED.name())))
+                .andExpect(jsonPath("$.decisionReason", is("POLICY_APPROVE")))
+                .andExpect(jsonPath("$.modelVersion", is("3")));
+
+        RiskEvaluationEntity saved = evaluationRepository.findByTransactionId(txId).orElseThrow();
+        assertThat(saved.getFeatureSpecVersion()).isEqualTo("transfer-v2");
+        assertThat(saved.getInferenceMs()).isEqualTo(4);
+        assertThat(reviewCaseRepository.count()).isZero();
+    }
+
+    @Test
+    @DisplayName("Simulated HTTP Purchase v2: Conformal AMBIGUOUS routes low-probability purchase to PENDING_REVIEW")
+    void purchaseContract_conformalAmbiguous_routesToManualReview() throws Exception {
+        UUID txId = UUID.randomUUID();
+        ACTIVE_HANDLER.set((path, body) -> {
+            String reqId = String.valueOf(body.get("request_id"));
+            if ("/predict/purchase".equals(path)) {
+                return new StubResponse(200, "application/json", """
+                        {
+                          "request_id": "%s",
+                          "label": null,
+                          "fraud_probability": 0.14,
+                          "uncertainty": null,
+                          "model_name": "purchase-fraud-model",
+                          "model_version": "3",
+                          "feature_spec_version": "purchase-v2",
+                          "inference_ms": 9.8,
+                          "prediction_set": ["LEGITIMATE", "FRAUD"],
+                          "conformal_status": "AMBIGUOUS",
+                          "is_ambiguous": true
+                        }
+                        """.formatted(reqId));
+            }
+            return new StubResponse(503, "application/problem+json",
+                    "{\"code\":\"MODEL_NOT_READY\",\"status\":503,\"detail\":\"skip\"}");
+        });
+
+        mockMvc.perform(post("/api/v1/risk/evaluate")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(purchaseRequest(txId, "shopping_net"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.decision", is(RiskStatus.PENDING_REVIEW.name())))
+                .andExpect(jsonPath("$.decisionReason", is("CONFORMAL_AMBIGUOUS")));
+
+        assertThat(reviewCaseRepository.count()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("Simulated HTTP malformed responses (invalid JSON, empty body) trigger safe PENDING_REVIEW fallback")
+    void malformedResponses_triggerSafePendingReviewFallback() throws Exception {
+        StubResponse[] malformed = {
+                new StubResponse(200, "application/json", "{not-valid-json"),
+                new StubResponse(200, "application/json", ""),
+                new StubResponse(200, "text/html", "<html><body>502 Bad Gateway</body></html>")
+        };
+
+        for (StubResponse bad : malformed) {
+            UUID txId = UUID.randomUUID();
+            ACTIVE_HANDLER.set((path, body) -> bad);
+
+            mockMvc.perform(post("/api/v1/risk/evaluate")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(purchaseRequest(txId, "groceries"))))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.decision", is(RiskStatus.PENDING_REVIEW.name())))
+                    .andExpect(jsonPath("$.decisionReason", is("FALLBACK_ML_FAILURE")));
+        }
+
+        assertThat(reviewCaseRepository.count()).isEqualTo(malformed.length);
     }
 }
 

@@ -27,48 +27,46 @@
     "balance_drain_pct",
     "cold_start_drain_interaction"
   ],
-  "calibrated_pr_auc": 0.9801876042474962,
-  "raw_pr_auc": 0.9801876042474962,
-  "test_roc_auc": 0.9999615868030695,
-  "test_brier_calibrated": 0.00022571948154096312,
+  "calibrated_pr_auc": 0.994768543132332,
+  "raw_pr_auc": 0.9948652274280176,
+  "test_roc_auc": 0.9996338671349866,
+  "test_brier_calibrated": 0.0007021934601532042,
   "calibration_diagnostics": {
-    "cal_total": 15000,
-    "cal_fraud_count": 28,
-    "iso_val_brier": 0.00016226526349782944,
-    "platt_val_brier": 0.00018163964713365034,
+    "cal_total": 53291,
+    "cal_fraud_count": 219,
+    "iso_val_brier": 0.00037632390740327537,
+    "platt_val_brier": 0.0003737578391645226,
     "iso_probe_0_1069": 0.0,
-    "platt_probe_0_1069": 0.029984566636451288
+    "platt_probe_0_1069": 0.007466785734905266
   },
+  "xgboost_hyperparameters": {
+    "scale_pos_weight": 14.101085951089015,
+    "n_estimators": 300,
+    "learning_rate": 0.05,
+    "max_depth": 5,
+    "min_child_weight": 5,
+    "subsample": 0.85,
+    "colsample_bytree": 0.85,
+    "reg_lambda": 5.0,
+    "gamma": 0.05,
+    "tree_method": "hist"
+  },
+  "xgboost_monotone_features": [
+    "balance_drain_pct",
+    "cold_start_drain_interaction"
+  ],
   "candidates": {
     "logreg": {
-      "val_pr_auc": 0.20269450729714664,
-      "val_roc_auc": 0.9456511338627882,
-      "val_brier": 0.2487862406637153,
-      "fit_time_s": 0.3864421844482422
-    },
-    "rf": {
-      "val_pr_auc": 0.921371098171481,
-      "val_roc_auc": 0.9991820027854857,
-      "val_brier": 0.0031832231028890413,
-      "fit_time_s": 4.710186004638672
+      "val_pr_auc": 0.01455150112140843,
+      "val_roc_auc": 0.8624298647336268,
+      "val_brier": 0.15075657622265043,
+      "fit_time_s": 1.240565538406372
     },
     "xgboost": {
-      "val_pr_auc": 0.9913348312508566,
-      "val_roc_auc": 0.9999638524755738,
-      "val_brier": 0.00018351608014199883,
-      "fit_time_s": 1.9372332096099854
-    },
-    "svm": {
-      "val_pr_auc": 0.19420775490754805,
-      "val_roc_auc": 0.9477417365696,
-      "val_brier": 0.1735331493868919,
-      "fit_time_s": 1.9033141136169434
-    },
-    "mlp": {
-      "val_pr_auc": 0.12928555831398572,
-      "val_roc_auc": 0.9254463687685388,
-      "val_brier": 0.01033078834024876,
-      "fit_time_s": 15.017797946929932
+      "val_pr_auc": 0.974231711238547,
+      "val_roc_auc": 0.9999181075260963,
+      "val_brier": 0.00036454430664889514,
+      "fit_time_s": 15.732438325881958
     }
   }
 }

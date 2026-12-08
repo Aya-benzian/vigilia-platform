@@ -150,29 +150,51 @@ print(f"Version {latest_version} promoted to @champion")
 
 ---
 
-## Dual-Domain ML Pipeline (`purchase-v2` & `transfer-v2`)
+## Isolated Domain ML Pipeline (`purchase-v2` & `transfer-v2`)
 
-Vigilia implements dual-domain fraud detection with linked cross-domain features:
-- **Purchase Domain (`purchase-v2`)**: 48 point-in-time features (evaluates POS & e-commerce card purchases).
-- **Transfer Domain (`transfer-v2`)**: 38 point-in-time features (evaluates peer-to-peer and wire transfers).
+Purchase and Transfer datasets are built independently. Purchase uses 29 point-in-time features from Sparkov; Transfer uses 22 point-in-time features from PaySim. The full Transfer build reads all 532,909 PaySim rows and hashes sender IDs into a deterministic 3,000-wallet PaySim-only pool. The pool keeps useful multi-day history while producing about 10 prior sender transactions per row in the 24-hour window on average; it never reads Purchase data.
 
 ### Running the End-to-End Pipeline
 
-1. **Prepare Transfer Dataset (PaySim extraction)**:
+1. **Prepare Transfer Dataset (only if the filtered PaySim CSV is missing)**:
    ```bash
    python src/prepare_transfer_data.py
    ```
-2. **Build Rolling Cross-Domain Parquet Datasets & Golden Rows**:
+2. **Build development datasets and golden rows**:
    ```bash
-   python src/build_cross_domain_dataset.py
+   python src/build_isolated_datasets.py --domain all
    ```
-3. **Train Dual Champion Models, Run Ablation & Probability Calibration**:
+   Build the complete production datasets before training both domains:
    ```bash
-   python src/train_dual_models.py
+   python src/build_isolated_datasets.py --domain purchase --full-purchase
+   python src/build_isolated_datasets.py --domain transfer --full-transfer
    ```
-4. **Run Artifact Verification & Parity Test Suite**:
+   Full outputs are `purchase_features_full_29.parquet` (1,852,394 rows) and `transfer_features_full_22.parquet` (532,909 rows). The training, conformal, tuning, and visualization scripts prefer the full files when present and fall back to the 150k development datasets otherwise.
+3. **Train isolated domain models**:
    ```bash
+   python src/train_isolated_domains.py
+   ```
+   Use `--domain transfer` while iterating on PaySim, then omit the flag for the final two-domain training run. Conformal calibration and visualizations accept the same `--domain purchase|transfer|all` option.
+   Optional isolated tuning and validation:
+   ```bash
+   python src/tune_and_validate_isolated_domains.py
+   ```
+4. **Run conformal calibration and artifact parity tests**:
+   ```bash
+   python src/conformal_prediction.py
+   python src/generate_visualizations.py
+   pytest tests -v
    pytest tests/test_dual_domain_artifacts.py -v
+   ```
+   Register both champions against the Docker PostgreSQL-backed MLflow service:
+   ```bash
+   # PowerShell
+   $env:MLFLOW_TRACKING_URI = "http://localhost:5000"
+   python src/register_isolated_champions.py
+   ```
+5. **Run the Java golden dataset parity test from the repository root**:
+   ```bash
+   mvn -f backend/pom.xml -pl risk-management-service test -Dtest=GoldenDatasetValidationTest
    ```
 
 ### Output Artifacts in `artifacts/`
@@ -180,11 +202,13 @@ Vigilia implements dual-domain fraud detection with linked cross-domain features
 | Artifact | Size | Description |
 |---|:---:|---|
 | `feature_spec.json` | 6.5 KB | Canonical schema, types, and cold-start sentinels ($2,592,000$s) |
-| `golden_rows_purchase.json` | 406 KB | 250 purchase feature fixture rows for Java parity verification |
-| `golden_rows_transfer.json` | 325 KB | 250 transfer feature fixture rows for Java parity verification |
-| `purchase_champion_pipeline.pkl` | 275 KB | Calibrated XGBoost production pipeline (48 features) |
-| `transfer_champion_pipeline.pkl` | 195 KB | Calibrated XGBoost production pipeline (38 features) |
-| `purchase_benchmark_summary.json` | 1.5 KB | 5-candidate validation metrics and ablation lifts |
-| `transfer_benchmark_summary.json` | 1.5 KB | 5-candidate validation metrics and ablation lifts |
+| `golden_rows_purchase.json` | generated | 250 purchase fixture rows with exactly 29 features for Java parity |
+| `golden_rows_transfer.json` | generated | 250 transfer fixture rows with exactly 22 features for Java parity |
+| `purchase_champion_pipeline.pkl` | generated | Calibrated production pipeline trained on 29 features |
+| `transfer_champion_pipeline.pkl` | generated | Calibrated production pipeline trained on 22 features |
+| `purchase_benchmark_summary.json` | generated | Isolated purchase validation metrics |
+| `transfer_benchmark_summary.json` | generated | Isolated transfer validation metrics |
+| `purchase_conformal_config.json` / `transfer_conformal_config.json` | generated | Split and class-conditional Mondrian calibration metrics |
+| `purchase_pca/tsne/umap_points.json` / `transfer_pca/tsne/umap_points.json` | generated | 2,500 aligned points per method and domain on full datasets |
 
 

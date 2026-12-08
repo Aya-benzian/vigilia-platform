@@ -19,13 +19,13 @@ Properties:
     - t-SNE executed offline with random_state=42 and controlled perplexity.
     - UMAP executed offline with n_neighbors=15, min_dist=0.1, metric=euclidean, random_state=42.
     - Stable transaction_ids shared identically between PCA, t-SNE, and UMAP files per domain.
-    - Supervised error taxonomy (TP, TN, FP, FN) based on official champion thresholds:
-      Purchase: 0.12 | Transfer: 0.33.
+    - Supervised error taxonomy (TP, TN, FP, FN) uses model-card thresholds, with constants as fallback.
     - Conformal prediction sets and ambiguity status linked to each transaction.
     - Unsupervised clustering (DBSCAN) and anomaly detection (IsolationForest) on full 
       preprocessed dimensions.
 """
 
+import argparse
 import json
 import logging
 import pickle
@@ -47,7 +47,7 @@ if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
 from config import ARTIFACTS_DIR, DATA_INT_DIR, SEED
-from cross_domain_features import PURCHASE_COLUMNS_29, TRANSFER_COLUMNS_22
+from isolated_features import PURCHASE_COLUMNS_29, TRANSFER_COLUMNS_22
 from train_isolated_domains import split_chronological
 
 logging.basicConfig(
@@ -56,7 +56,7 @@ logging.basicConfig(
 )
 logger = logging.getLogger("generate_visualizations")
 
-# Official evaluated thresholds (F2 optimization on holdout Part C)
+# Fallback thresholds used only when a model card is unavailable.
 PURCHASE_THRESHOLD = 0.1200
 TRANSFER_THRESHOLD = 0.3300
 
@@ -74,6 +74,29 @@ def load_conformal_q_hat(domain: str) -> float:
             data = json.load(fh)
             return float(data.get("q_hat", 0.0) or 0.0)
     return 0.001654 if domain == "purchase" else 0.0
+
+
+def load_domain_threshold(domain: str, fallback: float) -> tuple[float, str]:
+    """Read the evaluation threshold recorded for the exported champion."""
+    card_path = ARTIFACTS_DIR / f"{domain}_model_card.json"
+    if card_path.exists():
+        with open(card_path, "r", encoding="utf-8") as fh:
+            threshold = json.load(fh).get("performance", {}).get("optimal_threshold")
+        if isinstance(threshold, (int, float)) and 0.0 <= float(threshold) <= 1.0:
+            return float(threshold), "model_card_optimal_threshold"
+    return fallback, "fallback_constant"
+
+
+def load_domain_model_version(domain: str) -> str:
+    """Return the version associated with the local champion artifacts, when known."""
+    for suffix in ("model_card", "conformal_config"):
+        path = ARTIFACTS_DIR / f"{domain}_{suffix}.json"
+        if path.exists():
+            with open(path, "r", encoding="utf-8") as fh:
+                version = json.load(fh).get("model_version")
+            if version:
+                return str(version)
+    return "local-unregistered"
 
 
 def compute_prediction_set(
@@ -122,23 +145,18 @@ def sample_enriched_test_data(
     domain: str,
     target_legit_ratio: int = 4,
     random_state: int = SEED,
+    max_frauds: int = 500,
 ) -> pd.DataFrame:
     """
-    Extract all test frauds and sample legitimate transactions to achieve ~20% fraud rate
-    for balanced and highly readable 2D dashboard exploration.
-    
-    Purchase: 197 frauds + 803 legit = 1,000 points (~19.7% fraud rate).
-    Transfer: 58 frauds + 442 legit = 500 points (~11.6% fraud rate) or 232 legit = 290 points (20.0%).
+    Sample test frauds and four times as many legitimate rows for a roughly 20% fraud rate.
+    Cap fraud points so t-SNE remains practical on the full Sparkov holdout.
     """
     frauds = test_df[test_df["is_fraud"] == 1]
     legits = test_df[test_df["is_fraud"] == 0]
-
-    if domain == "purchase":
-        n_legit = 803  # 197 + 803 = 1000 points
-    else:
-        n_legit = 442  # 58 + 442 = 500 points
-
-    sampled_legits = legits.sample(n=min(n_legit, len(legits)), random_state=random_state)
+    if len(frauds) > max_frauds:
+        frauds = frauds.sample(n=max_frauds, random_state=random_state)
+    n_legit = min(len(legits), target_legit_ratio * len(frauds))
+    sampled_legits = legits.sample(n=n_legit, random_state=random_state)
     combined = pd.concat([frauds, sampled_legits]).sort_index()
     return combined
 
@@ -151,17 +169,19 @@ def generate_domain_visualizations(domain: str) -> dict[str, Any]:
 
     # 1. Configuration & paths
     if domain == "purchase":
-        data_path = DATA_INT_DIR / "purchase_features_48.parquet"
+        full_path = DATA_INT_DIR / "purchase_features_full_29.parquet"
+        data_path = full_path if full_path.exists() else DATA_INT_DIR / "purchase_features_29.parquet"
         feature_cols = PURCHASE_COLUMNS_29
         model_name = PURCHASE_MODEL_NAME
-        threshold = PURCHASE_THRESHOLD
+        threshold, threshold_source = load_domain_threshold(domain, PURCHASE_THRESHOLD)
         dataset_name = "Sparkov"
         dbscan_eps = 4.0
     elif domain == "transfer":
-        data_path = DATA_INT_DIR / "transfer_features_38.parquet"
+        full_path = DATA_INT_DIR / "transfer_features_full_22.parquet"
+        data_path = full_path if full_path.exists() else DATA_INT_DIR / "transfer_features_22.parquet"
         feature_cols = TRANSFER_COLUMNS_22
         model_name = TRANSFER_MODEL_NAME
-        threshold = TRANSFER_THRESHOLD
+        threshold, threshold_source = load_domain_threshold(domain, TRANSFER_THRESHOLD)
         dataset_name = "PaySim"
         dbscan_eps = 2.5
     else:
@@ -169,7 +189,14 @@ def generate_domain_visualizations(domain: str) -> dict[str, Any]:
 
     # 2. Load dataset and champion pipeline
     df = pd.read_parquet(data_path)
-    train_df, _, _, test_df = split_chronological(df)
+    if domain == "purchase" and "source_split" in df.columns:
+        train_csv = df[df["source_split"] == "train_csv"].reset_index(drop=True)
+        test_df = df[df["source_split"] == "test_csv"].reset_index(drop=True)
+        if len(train_csv) < 1_080_000 or test_df.empty:
+            raise ValueError("Full Sparkov dataset is missing its expected chronological train/test splits.")
+        train_df = train_csv.iloc[:900_000]
+    else:
+        train_df, _, _, test_df = split_chronological(df)
 
     pipeline_path = ARTIFACTS_DIR / f"{domain}_champion_pipeline.pkl"
     with open(pipeline_path, "rb") as fh:
@@ -315,11 +342,11 @@ def generate_domain_visualizations(domain: str) -> dict[str, Any]:
         "dataset_split": "test",
         "sampling_strategy": "stratified_fraud_enriched_20pct",
         "model_name": model_name,
-        "model_version": "2",
+        "model_version": load_domain_model_version(domain),
         "feature_spec_version": f"{domain}-v2",
         "preprocessing_version": "v2",
         "evaluation_threshold": threshold,
-        "threshold_source": "cost_sensitive_f2_optimization",
+        "threshold_source": threshold_source,
         "generated_at": generated_at,
         "points_count": n_sample,
     }
@@ -379,20 +406,22 @@ def generate_domain_visualizations(domain: str) -> dict[str, Any]:
 
 
 def main():
+    parser = argparse.ArgumentParser(description="Generate isolated-domain visualization artifacts.")
+    parser.add_argument("--domain", choices=("purchase", "transfer", "all"), default="all")
+    args = parser.parse_args()
     logger.info("Starting offline Data Visualization generation (PCA, t-SNE, UMAP, Clustering, Outliers)...")
-    res_p = generate_domain_visualizations("purchase")
-    res_t = generate_domain_visualizations("transfer")
+    results = {}
+    domains = ("purchase", "transfer") if args.domain == "all" else (args.domain,)
+    for domain in domains:
+        results[domain] = generate_domain_visualizations(domain)
 
     logger.info("=" * 70)
     logger.info("DATA VISUALIZATION GENERATION COMPLETED SUCCESSFULLY!")
-    logger.info(
-        f"Purchase: {res_p['points_count']} points exported to "
-        f"{res_p['pca_file'].name}, {res_p['tsne_file'].name} & {res_p['umap_file'].name}"
-    )
-    logger.info(
-        f"Transfer: {res_t['points_count']} points exported to "
-        f"{res_t['pca_file'].name}, {res_t['tsne_file'].name} & {res_t['umap_file'].name}"
-    )
+    for domain, result in results.items():
+        logger.info(
+            f"{domain.title()}: {result['points_count']} points exported to "
+            f"{result['pca_file'].name}, {result['tsne_file'].name} & {result['umap_file'].name}"
+        )
     logger.info("=" * 70)
 
 

@@ -309,7 +309,7 @@ public class RiskEvaluationService {
                     txType,
                     req.getAmount(),
                     counterparty,
-                    req.getMerchantCategory(),
+                    PurchaseFeatureCalculator.trimmedCategoryOrNull(req.getMerchantCategory()),
                     lat,
                     lon,
                     decision.name(),
@@ -386,7 +386,13 @@ public class RiskEvaluationService {
             e.setFraudProbability(probability);
             e.setUncertainty(toBigDecimal(ml.getUncertainty()));
             if (ml.getInferenceMs() != null && Double.isFinite(ml.getInferenceMs()) && ml.getInferenceMs() >= 0.0) {
-                e.setInferenceMs((int) Math.round(ml.getInferenceMs()));
+                long roundedInferenceMs = Math.round(ml.getInferenceMs());
+                if (roundedInferenceMs <= Integer.MAX_VALUE) {
+                    e.setInferenceMs((int) roundedInferenceMs);
+                } else {
+                    log.warn("[RISK] Ignoring out-of-range inference_ms={} for transactionId={}",
+                            ml.getInferenceMs(), req.getTransactionId());
+                }
             }
         }
         return e;
@@ -408,8 +414,11 @@ public class RiskEvaluationService {
         if (req.getTimestamp() != null) {
             featureMap.put("trans_date_trans_time", req.getTimestamp().toString());
         }
-        if (req.getMerchantCategory() != null) {
-            featureMap.put("category", req.getMerchantCategory());
+        String normalizedCategory = req.getTransactionType() == TransactionType.TRANSFER
+                ? PurchaseFeatureCalculator.trimmedCategoryOrNull(req.getMerchantCategory())
+                : PurchaseFeatureCalculator.normalizeMerchantCategory(req.getMerchantCategory());
+        if (normalizedCategory != null) {
+            featureMap.put("category", normalizedCategory);
         }
         if (req.getCustomerAge() != null) {
             featureMap.put("customer_age", req.getCustomerAge());
