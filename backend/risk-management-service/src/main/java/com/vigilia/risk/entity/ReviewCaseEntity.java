@@ -1,5 +1,6 @@
 package com.vigilia.risk.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 
 import java.time.Instant;
@@ -21,6 +22,11 @@ public class ReviewCaseEntity {
 
     @Column(name = "transaction_id", nullable = false, unique = true)
     private UUID transactionId;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "transaction_id", referencedColumnName = "id", insertable = false, updatable = false)
+    @JsonIgnore
+    private TransactionHistoryEntity transaction;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "risk_evaluation_id", nullable = false)
@@ -60,6 +66,8 @@ public class ReviewCaseEntity {
 
     public UUID getTransactionId() { return transactionId; }
     public void setTransactionId(UUID transactionId) { this.transactionId = transactionId; }
+
+    public TransactionHistoryEntity getTransaction() { return transaction; }
 
     public RiskEvaluationEntity getRiskEvaluation() { return riskEvaluation; }
     public void setRiskEvaluation(RiskEvaluationEntity riskEvaluation) { this.riskEvaluation = riskEvaluation; }
