@@ -152,7 +152,7 @@ print(f"Version {latest_version} promoted to @champion")
 
 ## Isolated Domain ML Pipeline (`purchase-v2` & `transfer-v2`)
 
-Purchase and Transfer datasets are built independently. Purchase uses 29 point-in-time features from Sparkov; Transfer uses 22 point-in-time features from PaySim. The Transfer builder creates a deterministic PaySim-only synthetic sender pool to retain useful sender history without joining either domain.
+Purchase and Transfer datasets are built independently. Purchase uses 29 point-in-time features from Sparkov; Transfer uses 22 point-in-time features from PaySim. The full Transfer build reads all 532,909 PaySim rows and hashes sender IDs into a deterministic 3,000-wallet PaySim-only pool. The pool keeps useful multi-day history while producing about 10 prior sender transactions per row in the 24-hour window on average; it never reads Purchase data.
 
 ### Running the End-to-End Pipeline
 
@@ -160,18 +160,21 @@ Purchase and Transfer datasets are built independently. Purchase uses 29 point-i
    ```bash
    python src/prepare_transfer_data.py
    ```
-2. **Build isolated datasets and 29/22-column golden rows**:
+2. **Build development datasets and golden rows**:
    ```bash
    python src/build_isolated_datasets.py --domain all
    ```
-   To combine Sparkov train and test splits for full-purchase training/calibration:
+   Build the complete production datasets before training both domains:
    ```bash
    python src/build_isolated_datasets.py --domain purchase --full-purchase
+   python src/build_isolated_datasets.py --domain transfer --full-transfer
    ```
+   Full outputs are `purchase_features_full_29.parquet` (1,852,394 rows) and `transfer_features_full_22.parquet` (532,909 rows). The training, conformal, tuning, and visualization scripts prefer the full files when present and fall back to the 150k development datasets otherwise.
 3. **Train isolated domain models**:
    ```bash
    python src/train_isolated_domains.py
    ```
+   Use `--domain transfer` while iterating on PaySim, then omit the flag for the final two-domain training run. Conformal calibration and visualizations accept the same `--domain purchase|transfer|all` option.
    Optional isolated tuning and validation:
    ```bash
    python src/tune_and_validate_isolated_domains.py
@@ -179,7 +182,15 @@ Purchase and Transfer datasets are built independently. Purchase uses 29 point-i
 4. **Run conformal calibration and artifact parity tests**:
    ```bash
    python src/conformal_prediction.py
+   python src/generate_visualizations.py
+   pytest tests -v
    pytest tests/test_dual_domain_artifacts.py -v
+   ```
+   Register both champions against the Docker PostgreSQL-backed MLflow service:
+   ```bash
+   # PowerShell
+   $env:MLFLOW_TRACKING_URI = "http://localhost:5000"
+   python src/register_isolated_champions.py
    ```
 5. **Run the Java golden dataset parity test from the repository root**:
    ```bash
@@ -197,5 +208,7 @@ Purchase and Transfer datasets are built independently. Purchase uses 29 point-i
 | `transfer_champion_pipeline.pkl` | generated | Calibrated production pipeline trained on 22 features |
 | `purchase_benchmark_summary.json` | generated | Isolated purchase validation metrics |
 | `transfer_benchmark_summary.json` | generated | Isolated transfer validation metrics |
+| `purchase_conformal_config.json` / `transfer_conformal_config.json` | generated | Split and class-conditional Mondrian calibration metrics |
+| `purchase_pca/tsne/umap_points.json` / `transfer_pca/tsne/umap_points.json` | generated | 2,500 aligned points per method and domain on full datasets |
 
 

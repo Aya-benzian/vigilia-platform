@@ -8,6 +8,7 @@ Strict Domain Isolation:
 - Fully independent training, calibration, artifact export, and golden parity rows.
 """
 
+import argparse
 import json
 import logging
 import math
@@ -107,7 +108,7 @@ def _build_transfer_xgb_fit_data(
     rng = np.random.default_rng(SEED)
     frauds = train_df[train_df["is_fraud"] == 1]
     aug_rows = []
-    sample_n = min(15, len(frauds))
+    sample_n = min(max(15, round(len(frauds) * 15 / 735)), len(frauds))
     for ratio in np.linspace(0.78, 0.995, 22):
         sample = frauds.sample(n=sample_n, random_state=SEED).copy()
         inferred_bal = np.maximum(
@@ -158,7 +159,11 @@ PURCHASE_DATA = (
     if (DATA_INT_DIR / "purchase_features_full_29.parquet").exists()
     else DATA_INT_DIR / "purchase_features_29.parquet"
 )
-TRANSFER_DATA = DATA_INT_DIR / "transfer_features_22.parquet"
+TRANSFER_DATA = (
+    DATA_INT_DIR / "transfer_features_full_22.parquet"
+    if (DATA_INT_DIR / "transfer_features_full_22.parquet").exists()
+    else DATA_INT_DIR / "transfer_features_22.parquet"
+)
 
 
 def split_chronological(df: pd.DataFrame) -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
@@ -223,22 +228,39 @@ def train_and_export_isolated_domain(
 
     if domain_name == "purchase":
         xgb_spw = float(math.sqrt(scale_pos))
+        xgb_params = {
+            "scale_pos_weight": xgb_spw,
+            "max_depth": 6,
+            "learning_rate": 0.05,
+            "n_estimators": 400,
+            "min_child_weight": 5,
+            "subsample": 0.85,
+            "colsample_bytree": 0.85,
+        }
         xgb_model = XGBClassifier(
-            scale_pos_weight=xgb_spw,
-            max_depth=6,
-            learning_rate=0.05,
-            n_estimators=400,
-            min_child_weight=5,
-            subsample=0.85,
-            colsample_bytree=0.85,
+            **xgb_params,
             eval_metric="logloss",
             random_state=SEED,
             n_jobs=-1,
         )
     else:
-        xgb_spw = scale_pos
+        # Selected on the isolated chronological validation partition: sqrt class
+        # weighting gave the best PR-AUC and Brier score among full/sqrt candidates.
+        xgb_spw = float(math.sqrt(scale_pos))
+        xgb_params = {
+            "scale_pos_weight": xgb_spw,
+            "n_estimators": 300,
+            "learning_rate": 0.05,
+            "max_depth": 5,
+            "min_child_weight": 5,
+            "subsample": 0.85,
+            "colsample_bytree": 0.85,
+            "reg_lambda": 5.0,
+            "gamma": 0.05,
+            "tree_method": "hist",
+        }
         xgb_model = XGBClassifier(
-            scale_pos_weight=xgb_spw,
+            **xgb_params,
             eval_metric="logloss",
             random_state=SEED,
             n_jobs=-1,
@@ -274,7 +296,7 @@ def train_and_export_isolated_domain(
         aug_rows = len(X_fit_xgb) - len(X_train)
         aug_weight_sum = float(sw_xgb[len(X_train):].sum())
         models["xgboost"] = XGBClassifier(
-            scale_pos_weight=xgb_spw,
+            **xgb_params,
             eval_metric="logloss",
             random_state=SEED,
             n_jobs=-1,
@@ -364,8 +386,9 @@ def train_and_export_isolated_domain(
         f"Logit Platt Val Brier: {platt_val_brier:.6f} (probe@0.1069={platt_probe_1069:.5f})"
     )
 
-    # Prefer Logit Platt Scaling on transfer (sparse calibration) and on purchase (prevents isotonic PR-AUC step loss)
-    if domain_name == "purchase" or iso_probe_1069 <= 0.005:
+    # Select the calibrator by validation Brier score; calibration was fit only on
+    # the independent calibration slice, and test labels are not used for selection.
+    if platt_val_brier <= iso_val_brier:
         selected_calibrator = platt_calibrator
         calibration_method = "logit_platt_sigmoid"
     else:
@@ -376,10 +399,8 @@ def train_and_export_isolated_domain(
     cal_val_probs = calibrated_model.predict_proba(X_val)[:, 1]
     cal_test_probs = calibrated_model.predict_proba(X_test)[:, 1]
 
-    optimal_thresh = (
-        round(_select_precision_constrained_threshold(y_val, cal_val_probs, min_precision=0.85), 4)
-        if domain_name == "purchase"
-        else 0.33
+    optimal_thresh = round(
+        _select_precision_constrained_threshold(y_val, cal_val_probs, min_precision=0.85), 4
     )
     threshold_metrics = _compute_threshold_metrics(y_test, cal_test_probs, optimal_thresh)
 
@@ -453,6 +474,11 @@ def train_and_export_isolated_domain(
             "iso_probe_0_1069": iso_probe_1069,
             "platt_probe_0_1069": platt_probe_1069,
         },
+        "xgboost_hyperparameters": xgb_params,
+        "xgboost_monotone_features": (
+            ["balance_drain_pct", "cold_start_drain_interaction"]
+            if domain_name == "transfer" else []
+        ),
         "candidates": results,
     }
     summary_path = ARTIFACTS_DIR / f"{domain_name}_benchmark_summary.json"
@@ -479,6 +505,11 @@ def train_and_export_isolated_domain(
         },
         "data_splits": split_rates,
         "effective_training_weights": effective_weights,
+        "xgboost_hyperparameters": xgb_params,
+        "xgboost_monotone_features": (
+            ["balance_drain_pct", "cold_start_drain_interaction"]
+            if domain_name == "transfer" else []
+        ),
         "dataset": "Sparkov" if domain_name == "purchase" else "PaySim",
         "seed": SEED,
         "note": "Domain-isolated — zero cross-domain features (supervisor directive).",
@@ -563,29 +594,39 @@ def update_feature_spec():
 
 
 def main():
+    parser = argparse.ArgumentParser(description="Train isolated Purchase and Transfer champions.")
+    parser.add_argument("--domain", choices=("purchase", "transfer", "all"), default="all")
+    args = parser.parse_args()
     logger.info("Starting Strictly Decoupled (Isolated) Dual-Domain Model Training...")
     ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
 
     update_feature_spec()
 
-    p_summary = train_and_export_isolated_domain(
-        domain_name="purchase",
-        data_path=PURCHASE_DATA,
-        feature_cols=PURCHASE_COLUMNS_29,
-        cat_cols=["merchant_category"],
-    )
-
-    t_summary = train_and_export_isolated_domain(
-        domain_name="transfer",
-        data_path=TRANSFER_DATA,
-        feature_cols=TRANSFER_COLUMNS_22,
-        cat_cols=[],
-    )
+    summaries = {}
+    if args.domain in ("purchase", "all"):
+        summaries["purchase"] = train_and_export_isolated_domain(
+            domain_name="purchase",
+            data_path=PURCHASE_DATA,
+            feature_cols=PURCHASE_COLUMNS_29,
+            cat_cols=["merchant_category"],
+        )
+    if args.domain in ("transfer", "all"):
+        summaries["transfer"] = train_and_export_isolated_domain(
+            domain_name="transfer",
+            data_path=TRANSFER_DATA,
+            feature_cols=TRANSFER_COLUMNS_22,
+            cat_cols=[],
+        )
 
     logger.info("==================================================================")
-    logger.info("STRICTLY DECOUPLED DUAL DOMAIN TRAINING COMPLETE!")
-    logger.info(f"PURCHASE (29 Features): Champion={p_summary['champion_model'].upper()} | Calibrated PR-AUC: {p_summary['calibrated_pr_auc']:.4f} | ROC-AUC: {p_summary['test_roc_auc']:.4f}")
-    logger.info(f"TRANSFER ({len(TRANSFER_COLUMNS_22)} Features): Champion={t_summary['champion_model'].upper()} | Calibrated PR-AUC: {t_summary['calibrated_pr_auc']:.4f} | ROC-AUC: {t_summary['test_roc_auc']:.4f}")
+    logger.info("ISOLATED DOMAIN TRAINING COMPLETE!")
+    for domain, summary in summaries.items():
+        logger.info(
+            f"{domain.upper()} ({summary['feature_count']} features): "
+            f"Champion={summary['champion_model'].upper()} | "
+            f"Calibrated PR-AUC={summary['calibrated_pr_auc']:.4f} | "
+            f"ROC-AUC={summary['test_roc_auc']:.4f}"
+        )
     logger.info("==================================================================")
 
 

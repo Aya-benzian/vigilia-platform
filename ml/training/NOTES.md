@@ -1065,3 +1065,13 @@ Following Member 2 (ML Serving & Architecture) audit and request, Member 1 gener
 - Linter: `ruff check` on visualization source and tests: **0 errors / 0 warnings**.
 - Verified strict 1-to-1 alignment between PCA, t-SNE, and UMAP points.
 
+
+## Full PaySim Transfer Run (2026-12-08)
+
+The production Transfer dataset now uses all 532,909 PaySim rows and 4,097 frauds. It is chronologically divided into train 319,745 (1,600 frauds), calibration 53,291 (219), validation/conformal calibration 79,936 (275), and holdout test 79,937 (2,003). Sender histories use a stable hash into 3,000 synthetic PaySim-only wallets; Purchase data is never read by the Transfer builder. This keeps 24-hour sender activity in a useful range while retaining multi-day history.
+
+The final full-data training selected XGBoost for both domains. Purchase held-out metrics remained PR-AUC 0.9676, ROC-AUC 0.9990, Brier 0.000451. Transfer held-out metrics were PR-AUC 0.9948, ROC-AUC 0.9996, Brier 0.000702; at threshold 0.0003, TP=2,002, FP=137, TN=77,797, FN=1, precision=0.9360, recall=0.9995, F1=0.9667, F2=0.9861. The test fraud prevalence (2.506%) is much higher than train (0.500%), calibration (0.411%), and validation (0.344%), so performance and conformal coverage should be monitored under temporal distribution shift.
+
+At alpha 0.05, Transfer split conformal q-hat was 6.8109e-6 with test marginal coverage 93.60% (below nominal), legitimate coverage 96.00%, and fraud coverage 0.00%. Class-conditional Mondrian q-hats were 6.4016e-6 (legitimate) and 0.52363 (fraud); test marginal coverage was 95.78%, legitimate coverage 95.68%, and fraud coverage 99.70%. Purchase split conformal test marginal coverage was 95.71%; Purchase Mondrian marginal coverage was 95.61%, legitimate 95.62%, fraud 92.03%.
+
+Both domains generated 2,500 PCA, t-SNE, and UMAP points (500 fraud, 2,000 legitimate per domain). Docker MLflow at http://localhost:5000 registered purchase-fraud-model@champion v3 and transfer-fraud-model@champion v3; legacy fraud-model@champion is v4. Model cards, conformal configs, and visualization metadata were version-synchronized after registration. Verification and test results are recorded in the delivery report for this run.
