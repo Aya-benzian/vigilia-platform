@@ -76,7 +76,6 @@ services:
     ports:
       - "${FRONTEND_PORT:-8087}:8080"
     volumes:
-      - ./frontend/dist:/usr/share/nginx/html:ro
       - ./frontend/nginx.conf:/etc/nginx/conf.d/default.conf:ro
     environment:
       - VITE_API_BASE_URL=http://localhost:8080
@@ -174,6 +173,7 @@ services:
       RISK_SERVICE_URL: "http://risk-management-service:8084"
       TRANSACTION_OUTBOX_RELAY_DOWNSTREAM_URL: "http://notification-service:8085/api/v1/notifications"
       VIGILIA_INTERNAL_SERVICE_TOKEN: ${VIGILIA_INTERNAL_SERVICE_TOKEN:-change_me_internal_token}
+      VIGILIA_CHECKOUT_HOSTED_URL: ${VIGILIA_CHECKOUT_HOSTED_URL:-http://localhost:8087/hosted-checkout.html}
     healthcheck:
       test: ["CMD-SHELL", "wget -q --spider http://localhost:8083/actuator/health || curl -sf http://localhost:8083/actuator/health || exit 1"]
       interval: 30s

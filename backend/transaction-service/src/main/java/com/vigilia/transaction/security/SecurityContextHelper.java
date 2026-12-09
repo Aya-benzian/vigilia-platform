@@ -84,6 +84,28 @@ public class SecurityContextHelper {
         return false;
     }
 
+    public boolean hasAdminRole(HttpServletRequest request) {
+        return hasRole(request, "ADMIN");
+    }
+
+    public boolean hasRole(HttpServletRequest request, String role) {
+        if (request == null || role == null || role.isBlank()) return false;
+        String expected = role.trim().toUpperCase();
+        String singleRole = request.getHeader(USER_ROLE_HEADER);
+        if (expected.equalsIgnoreCase(stripRolePrefix(singleRole))) return true;
+        String multiRoles = request.getHeader(USER_ROLES_HEADER);
+        if (multiRoles == null || multiRoles.isBlank()) return false;
+        for (String candidate : multiRoles.split(",")) {
+            if (expected.equalsIgnoreCase(stripRolePrefix(candidate.trim()))) return true;
+        }
+        return false;
+    }
+
+    private String stripRolePrefix(String role) {
+        if (role == null) return "";
+        return role.toUpperCase().startsWith("ROLE_") ? role.substring(5) : role;
+    }
+
     /**
      * Asserts that the authenticated user either owns the resource (matches customerId)
      * or possesses a privileged role (ANALYST / ADMIN).

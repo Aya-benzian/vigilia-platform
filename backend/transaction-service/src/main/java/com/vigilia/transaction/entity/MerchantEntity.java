@@ -33,6 +33,9 @@ public class MerchantEntity {
     @Column(name = "category", nullable = false, length = 50)
     private String category;
 
+    @Column(name = "owner_user_id")
+    private UUID ownerUserId;
+
     @Column(name = "lat", precision = 9, scale = 6)
     private BigDecimal lat;
 
@@ -100,6 +103,9 @@ public class MerchantEntity {
     public void setCategory(String category) {
         this.category = category;
     }
+
+    public UUID getOwnerUserId() { return ownerUserId; }
+    public void setOwnerUserId(UUID ownerUserId) { this.ownerUserId = ownerUserId; }
 
     public BigDecimal getLat() {
         return lat;

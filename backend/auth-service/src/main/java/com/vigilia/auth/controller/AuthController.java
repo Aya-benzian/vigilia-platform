@@ -19,6 +19,7 @@ import org.slf4j.MDC;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -26,6 +27,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.server.ResponseStatusException;
@@ -156,6 +158,15 @@ public class AuthController {
         UUID userId = UUID.fromString(userIdString);
         UserSummaryDto response = authService.updateCurrentUserFullName(userId, request.getFullName());
         return ResponseEntity.ok(ApiResponse.success(response, "Full name updated successfully"));
+    }
+
+    @PostMapping("/admin/users/{userId}/merchant-role")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Grant merchant access to an existing user")
+    public ResponseEntity<ApiResponse<UserSummaryDto>> grantMerchantRole(@PathVariable UUID userId) {
+        UserSummaryDto response = authService.grantMerchantRole(userId);
+        return ResponseEntity.ok(ApiResponse.success(response,
+                "Merchant access granted. The user must sign in again to receive the updated role."));
     }
 
     @GetMapping("/internal/users/{userId}/contact")

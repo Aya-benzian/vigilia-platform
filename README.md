@@ -70,6 +70,8 @@ To shut down the platform:
 docker compose down
 ```
 
+The local demo merchant account is `merchant@vigilia.ma` with the shared seed password `Vigilia2026!`. It is intended for local presentations only. Sign in to open the merchant payments dashboard at `/merchant/dashboard.html`.
+
 ## Start Here
 
 1. Read [`CONTRIBUTING.md`](CONTRIBUTING.md) and your ownership area.

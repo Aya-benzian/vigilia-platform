@@ -420,6 +420,20 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     @Transactional
+    public UserSummaryDto grantMerchantRole(UUID userId) {
+        UserEntity user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Utilisateur introuvable"));
+        if (!Boolean.TRUE.equals(user.getIsActive())) {
+            throw new AccessDeniedException("Cannot grant merchant access to an inactive user");
+        }
+        user.setRole("MERCHANT");
+        user.setUpdatedAt(Instant.now());
+        userRepository.save(user);
+        return getCurrentUser(userId);
+    }
+
+    @Override
+    @Transactional
     public UserSummaryDto updateCurrentUserFullName(UUID userId, String fullName) {
         UserEntity user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Utilisateur introuvable"));
