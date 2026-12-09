@@ -9,7 +9,8 @@ RUN mvn clean package -DskipTests
 
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
-RUN apk update && apk upgrade --no-cache && rm -rf /var/cache/apk/* \
+ARG SECURITY_REFRESH=0
+RUN echo "OS package refresh ${SECURITY_REFRESH}" && apk update && apk upgrade --no-cache && rm -rf /var/cache/apk/* \
   && addgroup -S spring && adduser -S spring -G spring
 COPY --from=builder /app/target/*.jar app.jar
 RUN chown spring:spring app.jar
