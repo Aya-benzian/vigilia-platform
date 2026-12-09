@@ -20,7 +20,7 @@ public interface ReviewDecisionRepository extends JpaRepository<ReviewDecisionEn
     List<ReviewDecisionEntity> findByReviewCaseIdOrderByCreatedAtDesc(UUID caseId);
 
     @Override
-    @EntityGraph(attributePaths = {"reviewCase", "reviewCase.riskEvaluation", "reviewCase.transaction"})
+    @EntityGraph(attributePaths = {"reviewCase", "reviewCase.riskEvaluation"})
     Page<ReviewDecisionEntity> findAll(Pageable pageable);
 
     @EntityGraph(attributePaths = {"reviewCase", "reviewCase.riskEvaluation"})
