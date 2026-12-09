@@ -59,6 +59,16 @@ class AnalystSidebar extends HTMLElement {
           </svg>`
       },
       {
+        id: 'notifications',
+        title: 'Notifications',
+        href: 'notifications.html',
+        icon: `
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
+            <path d="M10 21h4"></path>
+          </svg>`
+      },
+      {
         id: 'profile',
         title: 'Analyst Profile',
         href: 'analyst-profile.html',

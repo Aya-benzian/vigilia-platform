@@ -20,6 +20,7 @@ public interface AuthService {
     void logout(String rawRefreshToken, String traceId);
 
     UserSummaryDto getCurrentUser(UUID userId);
+    UserSummaryDto updateCurrentUserFullName(UUID userId, String fullName);
 
     AuthResponse updateCurrentUserEmail(UUID userId, EmailUpdateRequest request);
 }

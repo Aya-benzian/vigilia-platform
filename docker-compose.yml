@@ -192,6 +192,7 @@ services:
       TRANSACTION_SERVICE_URL: "http://transaction-service:8083"
       NOTIFICATION_SERVICE_URL: "http://notification-service:8085"
       VIGILIA_INTERNAL_SERVICE_TOKEN: ${VIGILIA_INTERNAL_SERVICE_TOKEN:-change_me_internal_token}
+      RISK_REVIEW_DEFAULT_ANALYST_ID: ${RISK_REVIEW_DEFAULT_ANALYST_ID:-a0000000-0000-0000-0000-000000000002}
     healthcheck:
       test: ["CMD-SHELL", "wget -q --spider http://localhost:8084/actuator/health || curl -sf http://localhost:8084/actuator/health || exit 1"]
       interval: 30s

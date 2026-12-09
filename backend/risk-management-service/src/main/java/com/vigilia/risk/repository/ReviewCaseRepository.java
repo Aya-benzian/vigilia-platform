@@ -58,6 +58,12 @@ public interface ReviewCaseRepository extends JpaRepository<ReviewCaseEntity, UU
     @Query("SELECT COUNT(rc) FROM ReviewCaseEntity rc WHERE rc.status IN ('OPEN', 'CLAIMED') AND rc.slaDueAt < :now")
     long countOverdueCases(@Param("now") Instant now);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT rc FROM ReviewCaseEntity rc WHERE rc.status = 'CLAIMED' AND rc.assignedAnalystId IS NOT NULL "
+            + "AND rc.slaPausedAt IS NULL AND rc.slaDueAt <= :now AND rc.slaExpiredNotifiedAt IS NULL "
+            + "AND rc.slaExpiryAlertSuppressedAt IS NULL")
+    List<ReviewCaseEntity> findExpiredUnnotifiedAssignedCasesForUpdate(@Param("now") Instant now);
+
     long countByStatusAndResolvedAtGreaterThanEqual(String status, Instant start);
 
     long countByStatusAndResolvedAtGreaterThanEqualAndResolvedAtLessThan(String status, Instant start, Instant end);

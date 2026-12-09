@@ -98,6 +98,9 @@ public class AuthServiceImpl implements AuthService {
         // 3. Hasher le mot de passe avec BCrypt et forcer le rôle CUSTOMER
         String passwordHash = passwordEncoder.encode(request.getPassword());
         UserEntity user = new UserEntity(email, passwordHash, "CUSTOMER");
+        if (request.getFullName() != null && !request.getFullName().isBlank()) {
+            user.setFullName(request.getFullName().trim());
+        }
         user = userRepository.save(user);
 
         // 4. Générer le refresh token opaque et le sauvegarder
@@ -392,13 +395,27 @@ public class AuthServiceImpl implements AuthService {
         UserEntity user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Utilisateur introuvable"));
 
-        return new UserSummaryDto(
+        UserSummaryDto summary = new UserSummaryDto(
                 user.getId(),
                 user.getEmail(),
                 user.getRole(),
                 user.getIsActive(),
-                user.getCreatedAt()
+                user.getCreatedAt(),
+                user.getLastLoginAt()
         );
+        summary.setFullName(user.getFullName());
+        return summary;
+    }
+
+    @Override
+    @Transactional
+    public UserSummaryDto updateCurrentUserFullName(UUID userId, String fullName) {
+        UserEntity user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Utilisateur introuvable"));
+        user.setFullName(fullName.trim());
+        user.setUpdatedAt(Instant.now());
+        userRepository.save(user);
+        return getCurrentUser(userId);
     }
 
     @Override

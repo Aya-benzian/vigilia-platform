@@ -66,6 +66,9 @@ public class RiskEvaluationService {
     @Value("${risk.review.sla-hours:4}")
     private int reviewSlaDurationHours;
 
+    @Value("${risk.review.default-analyst-id:}")
+    private String defaultAnalystId;
+
     private final RiskEvaluationRepository evaluationRepository;
     private final DecisionPolicyRepository policyRepository;
     private final ReviewCaseRepository reviewCaseRepository;
@@ -340,10 +343,28 @@ public class RiskEvaluationService {
                                                         String priority) {
         ReviewCaseEntity reviewCase = new ReviewCaseEntity();
         reviewCase.setTransactionId(req.getTransactionId());
-        reviewCase.setStatus("OPEN");
-        reviewCase.setSlaDueAt(Instant.now().plus(Duration.ofHours(reviewSlaDurationHours)));
+        Instant openedAt = Instant.now();
+        reviewCase.setSlaDueAt(openedAt.plus(Duration.ofHours(reviewSlaDurationHours)));
+        UUID assignedAnalystId = parseDefaultAnalystId();
+        if (assignedAnalystId == null) {
+            reviewCase.setStatus("OPEN");
+        } else {
+            reviewCase.setAssignedAnalystId(assignedAnalystId);
+            reviewCase.setClaimedAt(openedAt);
+            reviewCase.setStatus("CLAIMED");
+        }
         return persist(req, policy, mlStatus, ml, probability, shapValues,
                 RiskStatus.PENDING_REVIEW, decisionReason, reviewCase, priority);
+    }
+
+    private UUID parseDefaultAnalystId() {
+        if (defaultAnalystId == null || defaultAnalystId.isBlank()) return null;
+        try {
+            return UUID.fromString(defaultAnalystId.trim());
+        } catch (IllegalArgumentException ex) {
+            log.error("Invalid risk.review.default-analyst-id; new review cases will remain unassigned");
+            return null;
+        }
     }
 
     private RiskEvaluationEntity buildEvaluationEntity(RiskEvaluationRequest req,

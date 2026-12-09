@@ -3,6 +3,7 @@ package com.vigilia.auth.controller;
 import com.vigilia.auth.dto.ApiResponse;
 import com.vigilia.auth.dto.AuthResponse;
 import com.vigilia.auth.dto.EmailUpdateRequest;
+import com.vigilia.auth.dto.FullNameUpdateRequest;
 import com.vigilia.auth.dto.LoginRequest;
 import com.vigilia.auth.dto.RefreshTokenRequest;
 import com.vigilia.auth.dto.RegisterRequest;
@@ -119,6 +120,16 @@ public class AuthController {
         UUID userId = UUID.fromString(userIdString);
         AuthResponse response = authService.updateCurrentUserEmail(userId, request);
         return ResponseEntity.ok(ApiResponse.success(response, "Email updated successfully"));
+    }
+
+    @PatchMapping("/me/name")
+    @Operation(summary = "Update the authenticated user's full name")
+    public ResponseEntity<ApiResponse<UserSummaryDto>> updateMyFullName(
+            @AuthenticationPrincipal String userIdString,
+            @Valid @RequestBody FullNameUpdateRequest request) {
+        UUID userId = UUID.fromString(userIdString);
+        UserSummaryDto response = authService.updateCurrentUserFullName(userId, request.getFullName());
+        return ResponseEntity.ok(ApiResponse.success(response, "Full name updated successfully"));
     }
 
     @GetMapping("/internal/users/{userId}/contact")

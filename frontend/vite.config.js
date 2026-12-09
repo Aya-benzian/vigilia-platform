@@ -50,6 +50,7 @@ export default defineConfig(({ mode }) => {
           analystInvestigation: 'analyst/case-investigation.html',
           analystHistory:       'analyst/decision-history.html',
           analystProfile:       'analyst/analyst-profile.html',
+          analystNotifications: 'analyst/notifications.html',
           analystCustomerReports: 'analyst/customer-reports.html',
           customerOverview:      'customer/overview.html',
           customerWallet:        'customer/wallet.html',

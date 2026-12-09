@@ -46,6 +46,15 @@ public class ReviewCaseEntity {
     @Column(name = "sla_due_at", nullable = false)
     private Instant slaDueAt;
 
+    @Column(name = "sla_paused_at")
+    private Instant slaPausedAt;
+
+    @Column(name = "sla_expired_notified_at")
+    private Instant slaExpiredNotifiedAt;
+
+    @Column(name = "sla_expiry_alert_suppressed_at")
+    private Instant slaExpiryAlertSuppressedAt;
+
     @Version
     @Column(name = "version", nullable = false)
     private Long version = 0L;
@@ -83,6 +92,12 @@ public class ReviewCaseEntity {
 
     public Instant getSlaDueAt() { return slaDueAt; }
     public void setSlaDueAt(Instant slaDueAt) { this.slaDueAt = slaDueAt; }
+    public Instant getSlaPausedAt() { return slaPausedAt; }
+    public void setSlaPausedAt(Instant slaPausedAt) { this.slaPausedAt = slaPausedAt; }
+    public Instant getSlaExpiredNotifiedAt() { return slaExpiredNotifiedAt; }
+    public void setSlaExpiredNotifiedAt(Instant slaExpiredNotifiedAt) { this.slaExpiredNotifiedAt = slaExpiredNotifiedAt; }
+    public Instant getSlaExpiryAlertSuppressedAt() { return slaExpiryAlertSuppressedAt; }
+    public void setSlaExpiryAlertSuppressedAt(Instant slaExpiryAlertSuppressedAt) { this.slaExpiryAlertSuppressedAt = slaExpiryAlertSuppressedAt; }
 
     public Long getVersion() { return version; }
     public void setVersion(Long version) { this.version = version; }

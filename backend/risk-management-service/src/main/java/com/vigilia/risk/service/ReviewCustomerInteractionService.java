@@ -13,6 +13,7 @@ import org.springframework.web.client.RestClient;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -60,6 +61,7 @@ public class ReviewCustomerInteractionService {
         i.setInteractionType("CONFIRMATION"); i.setStatus("AWAITING_CUSTOMER"); i.setAnalystMessage(message.trim());
         i.setVerificationMethod("IN_APP_AUTH");
         i.setExpiresAt(null);
+        rc.setSlaPausedAt(Instant.now());
         rc.setStatus("WAITING_FOR_CUSTOMER"); cases.save(rc);
         ReviewCustomerInteractionEntity saved = interactions.save(i);
         notifications.post().uri("/api/v1/notifications").body(java.util.Map.of(
@@ -88,9 +90,16 @@ public class ReviewCustomerInteractionService {
             throw new IllegalStateException("This request has no supported verification method");
         }
         if (!"CONFIRMED".equals(answer) && !"DISPUTED".equals(answer)) throw new IllegalArgumentException("Response must be CONFIRMED or DISPUTED");
-        i.setCustomerResponse(answer); i.setCustomerMessage(message == null ? "" : message.trim()); i.setRespondedAt(Instant.now()); i.setStatus("ANSWERED");
+        Instant respondedAt = Instant.now();
+        i.setCustomerResponse(answer); i.setCustomerMessage(message == null ? "" : message.trim()); i.setRespondedAt(respondedAt); i.setStatus("ANSWERED");
         if (i.getCaseId() != null) cases.findByIdForUpdate(i.getCaseId()).ifPresent(rc -> {
             if ("WAITING_FOR_CUSTOMER".equals(rc.getStatus())) {
+                if (rc.getSlaPausedAt() != null) {
+                    if (rc.getSlaDueAt() != null) {
+                        rc.setSlaDueAt(rc.getSlaDueAt().plus(Duration.between(rc.getSlaPausedAt(), respondedAt)));
+                    }
+                    rc.setSlaPausedAt(null);
+                }
                 UUID assignedAnalystId = rc.getAssignedAnalystId() != null ? rc.getAssignedAnalystId() : i.getAnalystId();
                 if (assignedAnalystId == null) {
                     rc.setStatus("OPEN");
@@ -182,12 +191,15 @@ public class ReviewCustomerInteractionService {
             return created;
         });
         reviewCase.setRiskEvaluation(evaluation);
-        reviewCase.setStatus("OPEN");
+        reviewCase.setStatus("CLAIMED");
         reviewCase.setPriority("HIGH");
-        reviewCase.setAssignedAnalystId(null);
-        reviewCase.setClaimedAt(null);
+        reviewCase.setAssignedAnalystId(analystId);
+        reviewCase.setClaimedAt(Instant.now());
         reviewCase.setResolvedAt(null);
         reviewCase.setSlaDueAt(Instant.now().plus(reviewSlaHours, java.time.temporal.ChronoUnit.HOURS));
+        reviewCase.setSlaPausedAt(null);
+        reviewCase.setSlaExpiredNotifiedAt(null);
+        reviewCase.setSlaExpiryAlertSuppressedAt(null);
         return cases.save(reviewCase);
     }
 

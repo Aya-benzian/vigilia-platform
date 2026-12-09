@@ -135,7 +135,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const isCriticalCase = (c) => getRiskBand(c) === 'critical';
 
   const isOverdueCase = (c) => {
-    if (!c.sla_due_at) return false;
+    if (!c.sla_due_at || c.sla_paused_at) return false;
     const dueMs = new Date(c.sla_due_at).getTime();
     return !Number.isNaN(dueMs) && dueMs < Date.now();
   };
@@ -163,6 +163,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       priority: String(rc.priority || 'MEDIUM').toUpperCase(),
       opened_at: rc.openedAt || evalObj.createdAt || null,
       sla_due_at: rc.slaDueAt || null,
+      sla_paused_at: rc.slaPausedAt || null,
       amount: initialAmount != null ? Number(initialAmount) : null,
       currency: features.currency || null,
       counterparty_name: features.merchant || features.merchantName || null,
@@ -645,8 +646,14 @@ document.addEventListener('DOMContentLoaded', async () => {
         : c.status === 'CLAIMED' ? 'rq-case-status-assigned' : 'rq-case-status-open';
 
       const slaMs = c.sla_due_at ? new Date(c.sla_due_at).getTime() : Date.now();
-      const remSecs = Number.isNaN(slaMs) ? 0 : Math.max(0, Math.floor((slaMs - Date.now()) / 1000));
+      const slaReferenceMs = c.sla_paused_at ? new Date(c.sla_paused_at).getTime() : Date.now();
+      const remSecs = Number.isNaN(slaMs) || Number.isNaN(slaReferenceMs)
+        ? 0
+        : Math.floor((slaMs - slaReferenceMs) / 1000);
       const slaClass = remSecs <= 1800 ? 'rq-sla-crit' : (remSecs <= 7200 ? 'rq-sla-warn' : 'rq-sla-ok');
+      const slaDisplay = c.sla_paused_at
+        ? `Paused${remSecs > 0 ? ` · ${formatSla(remSecs)}` : ''}`
+        : formatSla(remSecs);
 
       let scoreClass = 'rq-fill-green';
       if (prob >= 0.62) scoreClass = 'rq-fill-red';
@@ -705,7 +712,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         <td>
           <div class="rq-sla-cell ${slaClass}">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-            <span class="rq-countdown" data-sla-due="${escapeHtml(c.sla_due_at || '')}">${escapeHtml(formatSla(remSecs))}</span>
+            <span class="rq-countdown" data-sla-due="${escapeHtml(c.sla_due_at || '')}" data-sla-paused="${c.sla_paused_at ? 'true' : 'false'}" title="${c.sla_paused_at ? 'Analyst SLA paused while waiting for the customer' : ''}">${escapeHtml(slaDisplay)}</span>
           </div>
         </td>
         <td style="text-align: right;">
@@ -928,6 +935,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   // ── Live SLA Countdown Tick ───────────────────────────────────────────
   setInterval(() => {
     document.querySelectorAll('.rq-countdown').forEach((el) => {
+      if (el.getAttribute('data-sla-paused') === 'true') return;
       const dueStr = el.getAttribute('data-sla-due');
       if (!dueStr) return;
       const dueMs = new Date(dueStr).getTime();
