@@ -261,7 +261,20 @@
               <div class="ci-decision-section-heading document"><span class="ci-section-heading-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 3v4h4M8 12h8m-8 4h8"/></svg></span><strong>Document your review</strong></div>
               <div class="ci-form-group">
                 <label class="ci-form-label" for="ciSelectCode">Reason code <span>*</span></label>
-                <input class="ci-select" id="ciSelectCode" type="text" maxlength="50" required placeholder="Enter reason code" autocomplete="off">
+                <select class="ci-select" id="ciSelectCode" required>
+                  <option value="" selected disabled>Select a reason</option>
+                  <option value="CUSTOMER_CONFIRMED">Customer confirmed the transaction</option>
+                  <option value="CUSTOMER_DENIED">Customer denied the transaction</option>
+                  <option value="IDENTITY_VERIFIED">Customer identity verified</option>
+                  <option value="KNOWN_MERCHANT">Known or verified merchant</option>
+                  <option value="NORMAL_SPENDING_PATTERN">Consistent with normal spending</option>
+                  <option value="FRAUD_INDICATORS">Fraud indicators confirmed</option>
+                  <option value="SUSPICIOUS_PATTERN">Suspicious transaction pattern</option>
+                  <option value="POLICY_VIOLATION">Policy violation</option>
+                  <option value="INSUFFICIENT_EVIDENCE">Insufficient evidence</option>
+                  <option value="OTHER">Other — explain in the rationale</option>
+                </select>
+                <small class="ci-reason-hint" id="ciReasonCodeHint">Choose the reason that best supports your decision.</small>
               </div>
               <div class="ci-form-group">
                 <label class="ci-form-label" for="ciTxtJustification">Decision rationale <span>*</span></label>

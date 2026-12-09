@@ -575,8 +575,17 @@ document.addEventListener('DOMContentLoaded', async () => {
   // ── Submit ──
   const btnSubmit = document.getElementById('ciBtnSubmitDecision');
   const selectCode = document.getElementById('ciSelectCode');
+  const reasonCodeHint = document.getElementById('ciReasonCodeHint');
   const decisionGrid = document.querySelector('.ci-decision-grid');
   const decisionIntro = document.querySelector('.ci-decision-intro');
+
+  selectCode?.addEventListener('change', () => {
+    if (reasonCodeHint) {
+      reasonCodeHint.textContent = selectCode.value === 'OTHER'
+        ? 'Explain the specific reason in your decision rationale.'
+        : 'Choose the reason that best supports your decision.';
+    }
+  });
 
   const showDecisionRecorded = (decision, message) => {
     if (decisionGrid) {

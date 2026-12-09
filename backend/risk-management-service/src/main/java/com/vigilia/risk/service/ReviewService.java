@@ -3,6 +3,7 @@ package com.vigilia.risk.service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vigilia.risk.dto.AnalystDecisionRequest;
+import com.vigilia.risk.dto.AnalystDecisionReasonCode;
 import com.vigilia.risk.dto.RiskStatus;
 import com.vigilia.risk.dto.ReviewDecisionHistoryItem;
 import com.vigilia.risk.entity.OutboxEventEntity;
@@ -158,6 +159,8 @@ public class ReviewService {
             } else {
                 reasonCode = "ANALYST_REVIEW";
             }
+        } else if (!AnalystDecisionReasonCode.isAllowed(reasonCode)) {
+            throw new IllegalArgumentException("Unsupported analyst decision reason code: " + reasonCode);
         }
         decisionEntity.setReasonCode(reasonCode.trim());
         decisionEntity.setNotes(reason);
