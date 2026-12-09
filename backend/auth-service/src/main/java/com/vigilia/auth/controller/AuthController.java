@@ -8,6 +8,8 @@ import com.vigilia.auth.dto.LoginRequest;
 import com.vigilia.auth.dto.RefreshTokenRequest;
 import com.vigilia.auth.dto.RegisterRequest;
 import com.vigilia.auth.dto.UserSummaryDto;
+import com.vigilia.auth.dto.PasswordResetRequest;
+import com.vigilia.auth.dto.PasswordResetConfirmRequest;
 import com.vigilia.auth.service.AuthService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -23,11 +25,13 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.UUID;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/auth")
@@ -71,6 +75,28 @@ public class AuthController {
         AuthResponse authResponse = authService.login(request, ipAddress, traceId);
 
         return ResponseEntity.ok(ApiResponse.success(authResponse, "Authentification réussie"));
+    }
+
+    @PostMapping("/password-reset/request")
+    @Operation(summary = "Request a password reset email")
+    public ResponseEntity<ApiResponse<Void>> requestPasswordReset(@Valid @RequestBody PasswordResetRequest request) {
+        authService.requestPasswordReset(request.getEmail());
+        return ResponseEntity.ok(ApiResponse.success(null,
+                "If an account exists for this email, a secure reset link has been sent."));
+    }
+
+    @GetMapping("/password-reset/validate")
+    @Operation(summary = "Check whether a password reset link is valid")
+    public ResponseEntity<ApiResponse<Map<String, Boolean>>> validatePasswordReset(@RequestParam String token) {
+        return ResponseEntity.ok(ApiResponse.success(Map.of("valid", authService.isPasswordResetTokenValid(token)),
+                "Password reset token status"));
+    }
+
+    @PostMapping("/password-reset/confirm")
+    @Operation(summary = "Set a new password using a verified reset link")
+    public ResponseEntity<ApiResponse<Void>> confirmPasswordReset(@Valid @RequestBody PasswordResetConfirmRequest request) {
+        authService.resetPassword(request.getToken(), request.getPassword());
+        return ResponseEntity.ok(ApiResponse.success(null, "Password reset successfully."));
     }
 
     @PostMapping("/refresh")

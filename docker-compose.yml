@@ -124,6 +124,11 @@ services:
       DB_PASSWORD: ${POSTGRES_PASSWORD:-vigilia_secret}
       JWT_SECRET: ${JWT_SECRET:-change_me_with_a_long_random_base64_string}
       CUSTOMER_SERVICE_URL: "http://customer-service:8082"
+      BREVO_ENABLED: ${BREVO_ENABLED:-false}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      BREVO_SENDER_EMAIL: ${BREVO_SENDER_EMAIL:-}
+      BREVO_SENDER_NAME: ${BREVO_SENDER_NAME:-Vigilia Security}
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:8087}
     healthcheck:
       test: ["CMD-SHELL", "wget -q --spider http://localhost:8081/actuator/health || curl -sf http://localhost:8081/actuator/health || exit 1"]
       interval: 30s

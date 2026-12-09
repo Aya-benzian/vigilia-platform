@@ -23,4 +23,8 @@ public interface AuthService {
     UserSummaryDto updateCurrentUserFullName(UUID userId, String fullName);
 
     AuthResponse updateCurrentUserEmail(UUID userId, EmailUpdateRequest request);
+
+    void requestPasswordReset(String email);
+    boolean isPasswordResetTokenValid(String token);
+    void resetPassword(String token, String newPassword);
 }

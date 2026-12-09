@@ -13,6 +13,7 @@ import com.vigilia.auth.exception.AuthenticationFailedException;
 import com.vigilia.auth.exception.InvalidTokenException;
 import com.vigilia.auth.exception.UserAlreadyExistsException;
 import com.vigilia.auth.repository.LoginAttemptRepository;
+import com.vigilia.auth.repository.PasswordResetTokenRepository;
 import com.vigilia.auth.repository.RefreshTokenRepository;
 import com.vigilia.auth.repository.UserRepository;
 import com.vigilia.auth.security.JwtTokenProvider;
@@ -55,6 +56,12 @@ class AuthServiceTest {
     @Mock
     private SecurityOutboxService securityOutboxService;
 
+    @Mock
+    private PasswordResetTokenRepository passwordResetTokenRepository;
+
+    @Mock
+    private PasswordResetEmailService passwordResetEmailService;
+
     private AuthServiceImpl authService;
 
     private UserEntity sampleUser;
@@ -70,6 +77,8 @@ class AuthServiceTest {
                 passwordEncoder,
                 jwtTokenProvider,
                 securityOutboxService,
+                passwordResetTokenRepository,
+                passwordResetEmailService,
                 7
         );
 
