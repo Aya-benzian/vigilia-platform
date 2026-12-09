@@ -8,7 +8,7 @@ import java.util.UUID;
 /**
  * Append-only analyst decision for a review case.
  * Schema: risk | Table: review_decisions
- * One decision per case_id (UNIQUE).
+ * Append-only decision history; a reopened case can have multiple decisions.
  */
 @Entity
 @Table(name = "review_decisions")
@@ -19,8 +19,8 @@ public class ReviewDecisionEntity {
     @Column(name = "id", updatable = false, nullable = false)
     private UUID id;
 
-    @OneToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "case_id", nullable = false, unique = true)
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "case_id", nullable = false)
     private ReviewCaseEntity reviewCase;
 
     @Column(name = "analyst_id", nullable = false)

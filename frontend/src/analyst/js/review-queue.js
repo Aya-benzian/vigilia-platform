@@ -19,6 +19,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   // ── Elements ──────────────────────────────────────────────────────────
   const tbody = document.getElementById('rqTableBody');
   const tableCard = document.getElementById('rqTableCard');
+  const filterBar = document.getElementById('rqFilterBar');
+  const reportedRejectionsCard = document.getElementById('rqReportedRejectionsCard');
+  const reportedRejectionsList = document.getElementById('rqReportedRejectionsList');
   const emptyCard = document.getElementById('rqEmptyCard');
   const emptyTitle = document.getElementById('rqEmptyTitle');
   const emptySubtext = document.getElementById('rqEmptySubtext');
@@ -42,6 +45,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // ── State ─────────────────────────────────────────────────────────────
   let allCases = [];
+  let reportedRejections = [];
   let totalBackendCases = 0;
   let filteredCases = [];
   let currentPage = 1;
@@ -54,6 +58,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const txCache = new Map();
   const customerCache = new Map();
+  const currentUser = VigiliaAuth.getUser() || {};
 
   // ── Helpers ───────────────────────────────────────────────────────────
   const escapeHtml = (str) => {
@@ -130,7 +135,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const isCriticalCase = (c) => getRiskBand(c) === 'critical';
 
   const isOverdueCase = (c) => {
-    if (!c.sla_due_at) return false;
+    if (!c.sla_due_at || c.sla_paused_at) return false;
     const dueMs = new Date(c.sla_due_at).getTime();
     return !Number.isNaN(dueMs) && dueMs < Date.now();
   };
@@ -158,6 +163,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       priority: String(rc.priority || 'MEDIUM').toUpperCase(),
       opened_at: rc.openedAt || evalObj.createdAt || null,
       sla_due_at: rc.slaDueAt || null,
+      sla_paused_at: rc.slaPausedAt || null,
       amount: initialAmount != null ? Number(initialAmount) : null,
       currency: features.currency || null,
       counterparty_name: features.merchant || features.merchantName || null,
@@ -364,6 +370,123 @@ document.addEventListener('DOMContentLoaded', async () => {
     setEl('countUrgent', String(criticalCases.length));
     setEl('countAmbiguous', String(ambiguousCases.length));
     setEl('countHighValue', fullEnrichmentDone ? String(highValueCases.length) : '…');
+    setEl('countReportedRejections', String(reportedRejections.length));
+  }
+
+  function setReportedState(text, isError = false) {
+    if (!reportedRejectionsList) return;
+    const state = document.createElement('div');
+    state.className = isError ? 'rq-reported-state is-error' : 'rq-reported-state';
+    state.textContent = text;
+    reportedRejectionsList.replaceChildren(state);
+  }
+
+  async function loadReportedRejections() {
+    setReportedState('Loading open customer reports…');
+    try {
+      const response = await apiClient.get('/api/v1/risk/customer-interactions/reports/open');
+      const body = response?.data || response;
+      const reports = Array.isArray(body) ? body : [];
+      const transactions = await Promise.all(reports.map(async (report) => {
+        try {
+          const result = await apiClient.get(`/api/v1/transactions/${encodeURIComponent(report.transactionId)}`);
+          return { report, transaction: result?.data || result };
+        } catch {
+          return { report, transaction: null };
+        }
+      }));
+      reportedRejections = transactions
+        .filter(({ report, transaction }) => report.interactionType === 'CUSTOMER_REPORT'
+          && String(report.status).toUpperCase() === 'OPEN'
+          && String(transaction?.status).toUpperCase() === 'REJECTED')
+        .map(({ report, transaction }) => ({ ...report, transaction }));
+      updateKpisAndTabCounts();
+      renderReportedRejections();
+    } catch (error) {
+      reportedRejections = [];
+      updateKpisAndTabCounts();
+      setReportedState(error.message || 'Unable to load reported rejections.', true);
+    }
+  }
+
+  function renderReportedRejections() {
+    if (!reportedRejectionsList) return;
+    if (!reportedRejections.length) {
+      setReportedState('No open customer reports are linked to rejected transactions.');
+      return;
+    }
+    reportedRejectionsList.replaceChildren(...reportedRejections.map((item) => {
+      const tx = item.transaction || {};
+      const amount = formatAmount(tx.amount, tx.currency);
+      const date = formatDate(item.createdAt);
+
+      const article = document.createElement('article');
+      article.className = 'rq-reported-item';
+      article.dataset.reportId = String(item.id ?? '');
+
+      const main = document.createElement('div');
+      main.className = 'rq-reported-main';
+
+      const icon = document.createElement('span');
+      icon.className = 'rq-reported-icon';
+      icon.setAttribute('aria-hidden', 'true');
+      icon.textContent = '!';
+
+      const copy = document.createElement('div');
+      copy.className = 'rq-reported-copy';
+
+      const titleRow = document.createElement('div');
+      titleRow.className = 'rq-reported-title-row';
+      const title = document.createElement('strong');
+      title.textContent = 'Rejected transaction';
+      const status = document.createElement('span');
+      status.className = 'rq-reported-status';
+      status.textContent = 'Customer report open';
+      titleRow.append(title, status);
+
+      const message = document.createElement('p');
+      message.textContent = item.customerMessage || 'No message provided.';
+
+      const meta = document.createElement('div');
+      meta.className = 'rq-reported-meta';
+      const txSpan = document.createElement('span');
+      const txCode = document.createElement('code');
+      txCode.textContent = String(item.transactionId ?? '');
+      txSpan.append(document.createTextNode('Transaction ID: '), txCode);
+      const amountSpan = document.createElement('span');
+      amountSpan.textContent = amount;
+      const dateSpan = document.createElement('span');
+      dateSpan.textContent = `Reported ${date.main} ${date.sub}`;
+      meta.append(txSpan, amountSpan, dateSpan);
+
+      copy.append(titleRow, message, meta);
+
+      const reopenBtn = document.createElement('button');
+      reopenBtn.type = 'button';
+      reopenBtn.className = 'rq-reopen-button';
+      reopenBtn.dataset.reopenReport = String(item.id ?? '');
+      reopenBtn.textContent = 'Reopen for review';
+
+      main.append(icon, copy, reopenBtn);
+
+      const errorEl = document.createElement('p');
+      errorEl.className = 'rq-reported-error';
+      errorEl.setAttribute('role', 'alert');
+      errorEl.hidden = true;
+
+      article.append(main, errorEl);
+      return article;
+    }));
+  }
+
+  function setActiveView(nextTab) {
+    setActiveTab(nextTab);
+    const isReportedView = nextTab === 'reported_rejections';
+    if (filterBar) filterBar.hidden = isReportedView;
+    if (tableCard) tableCard.hidden = isReportedView;
+    if (emptyCard) emptyCard.hidden = isReportedView;
+    if (reportedRejectionsCard) reportedRejectionsCard.hidden = !isReportedView;
+    if (isReportedView) renderReportedRejections();
   }
 
   // ── Filter, Sort & Render ─────────────────────────────────────────────
@@ -523,8 +646,14 @@ document.addEventListener('DOMContentLoaded', async () => {
         : c.status === 'CLAIMED' ? 'rq-case-status-assigned' : 'rq-case-status-open';
 
       const slaMs = c.sla_due_at ? new Date(c.sla_due_at).getTime() : Date.now();
-      const remSecs = Number.isNaN(slaMs) ? 0 : Math.max(0, Math.floor((slaMs - Date.now()) / 1000));
+      const slaReferenceMs = c.sla_paused_at ? new Date(c.sla_paused_at).getTime() : Date.now();
+      const remSecs = Number.isNaN(slaMs) || Number.isNaN(slaReferenceMs)
+        ? 0
+        : Math.floor((slaMs - slaReferenceMs) / 1000);
       const slaClass = remSecs <= 1800 ? 'rq-sla-crit' : (remSecs <= 7200 ? 'rq-sla-warn' : 'rq-sla-ok');
+      const slaDisplay = c.sla_paused_at
+        ? `Paused${remSecs > 0 ? ` · ${formatSla(remSecs)}` : ''}`
+        : formatSla(remSecs);
 
       let scoreClass = 'rq-fill-green';
       if (prob >= 0.62) scoreClass = 'rq-fill-red';
@@ -583,7 +712,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         <td>
           <div class="rq-sla-cell ${slaClass}">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-            <span class="rq-countdown" data-sla-due="${escapeHtml(c.sla_due_at || '')}">${escapeHtml(formatSla(remSecs))}</span>
+            <span class="rq-countdown" data-sla-due="${escapeHtml(c.sla_due_at || '')}" data-sla-paused="${c.sla_paused_at ? 'true' : 'false'}" title="${c.sla_paused_at ? 'Analyst SLA paused while waiting for the customer' : ''}">${escapeHtml(slaDisplay)}</span>
           </div>
         </td>
         <td style="text-align: right;">
@@ -730,13 +859,46 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   btnRefresh?.addEventListener('click', () => {
-    void loadQueueData();
+    void Promise.all([loadQueueData(), loadReportedRejections()]);
+  });
+
+  reportedRejectionsList?.addEventListener('click', async (event) => {
+    const button = event.target.closest('[data-reopen-report]');
+    if (!button) return;
+    const reportId = button.dataset.reopenReport;
+    const item = button.closest('.rq-reported-item');
+    const error = item?.querySelector('.rq-reported-error');
+    const analystId = currentUser.userId || currentUser.id;
+    if (!analystId) {
+      if (error) {
+        error.textContent = 'Your analyst identity is unavailable. Please sign in again.';
+        error.hidden = false;
+      }
+      return;
+    }
+    button.disabled = true;
+    button.textContent = 'Reopening…';
+    if (error) error.hidden = true;
+    try {
+      await apiClient.post(`/api/v1/risk/customer-interactions/reports/${encodeURIComponent(reportId)}/reopen-review`, {});
+      await Promise.all([loadQueueData(), loadReportedRejections()]);
+      setActiveView('all');
+      await applyFilters();
+    } catch (requestError) {
+      if (error) {
+        error.textContent = requestError.message || 'Could not reopen this transaction. Check that the customer has enough available funds.';
+        error.hidden = false;
+      }
+      button.disabled = false;
+      button.textContent = 'Reopen for review';
+    }
   });
 
   tabButtons.forEach((btn) => {
     btn.addEventListener('click', () => {
       const nextTab = btn.dataset.tab || 'all';
-      setActiveTab(nextTab);
+      setActiveView(nextTab);
+      if (nextTab === 'reported_rejections') return;
       if (toggleAmbiguous) {
         toggleAmbiguous.checked = nextTab === 'ambiguous';
       }
@@ -773,6 +935,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   // ── Live SLA Countdown Tick ───────────────────────────────────────────
   setInterval(() => {
     document.querySelectorAll('.rq-countdown').forEach((el) => {
+      if (el.getAttribute('data-sla-paused') === 'true') return;
       const dueStr = el.getAttribute('data-sla-due');
       if (!dueStr) return;
       const dueMs = new Date(dueStr).getTime();
@@ -788,5 +951,5 @@ document.addEventListener('DOMContentLoaded', async () => {
   }, 1000);
 
   // Initial load
-  await loadQueueData();
+  await Promise.all([loadQueueData(), loadReportedRejections()]);
 });

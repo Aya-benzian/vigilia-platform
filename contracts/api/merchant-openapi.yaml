@@ -1,0 +1,98 @@
+openapi: 3.1.0
+info:
+  title: Vigilia Merchant Account API
+  version: 1.0.0
+  description: Merchant profile provisioning and read-only merchant account views. Merchant funds are simulated internal balances, not bank payouts.
+servers:
+  - url: http://localhost:8080
+    description: Local API Gateway
+paths:
+  /api/v1/merchants:
+    post:
+      summary: Provision a merchant profile and settlement balance
+      description: ADMIN-only. Grant the owner the MERCHANT role through auth-service first.
+      operationId: createMerchant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateMerchantRequest'
+      responses:
+        '201':
+          description: Merchant profile provisioned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MerchantProfileResponse'
+        '403':
+          description: Caller is not an administrator.
+  /api/v1/merchant/me:
+    get:
+      summary: Get the authenticated merchant profile and current balance
+      operationId: getMyMerchantProfile
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Merchant profile and simulated balance.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MerchantProfileResponse'
+        '403':
+          description: Caller does not have the MERCHANT role.
+  /api/v1/merchant/me/payments:
+    get:
+      summary: List recent payments for the authenticated merchant
+      operationId: listMyMerchantPayments
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Up to 100 most recent merchant payments.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MerchantPaymentResponse'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    CreateMerchantRequest:
+      type: object
+      required: [ownerUserId, merchantCode, name, category, country, currency]
+      properties:
+        ownerUserId: { type: string, format: uuid }
+        merchantCode: { type: string, maxLength: 50 }
+        name: { type: string, maxLength: 200 }
+        category: { type: string, maxLength: 50 }
+        country: { type: string, minLength: 2, maxLength: 2 }
+        currency: { type: string, minLength: 3, maxLength: 3 }
+    MerchantProfileResponse:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        ownerUserId: { type: string, format: uuid }
+        merchantCode: { type: string }
+        name: { type: string }
+        category: { type: string }
+        country: { type: string }
+        status: { type: string }
+        currency: { type: string }
+        availableBalance: { type: number, format: double }
+        updatedAt: { type: string, format: date-time }
+    MerchantPaymentResponse:
+      type: object
+      properties:
+        transactionId: { type: string, format: uuid }
+        productName: { type: string }
+        amount: { type: number, format: double }
+        currency: { type: string }
+        status: { type: string }
+        createdAt: { type: string, format: date-time }

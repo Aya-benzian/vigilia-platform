@@ -1,5 +1,6 @@
 package com.vigilia.risk.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 
 import java.time.Instant;
@@ -22,6 +23,11 @@ public class ReviewCaseEntity {
     @Column(name = "transaction_id", nullable = false, unique = true)
     private UUID transactionId;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "transaction_id", referencedColumnName = "id", insertable = false, updatable = false)
+    @JsonIgnore
+    private TransactionHistoryEntity transaction;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "risk_evaluation_id", nullable = false)
     private RiskEvaluationEntity riskEvaluation;
@@ -39,6 +45,15 @@ public class ReviewCaseEntity {
 
     @Column(name = "sla_due_at", nullable = false)
     private Instant slaDueAt;
+
+    @Column(name = "sla_paused_at")
+    private Instant slaPausedAt;
+
+    @Column(name = "sla_expired_notified_at")
+    private Instant slaExpiredNotifiedAt;
+
+    @Column(name = "sla_expiry_alert_suppressed_at")
+    private Instant slaExpiryAlertSuppressedAt;
 
     @Version
     @Column(name = "version", nullable = false)
@@ -61,6 +76,8 @@ public class ReviewCaseEntity {
     public UUID getTransactionId() { return transactionId; }
     public void setTransactionId(UUID transactionId) { this.transactionId = transactionId; }
 
+    public TransactionHistoryEntity getTransaction() { return transaction; }
+
     public RiskEvaluationEntity getRiskEvaluation() { return riskEvaluation; }
     public void setRiskEvaluation(RiskEvaluationEntity riskEvaluation) { this.riskEvaluation = riskEvaluation; }
 
@@ -75,6 +92,12 @@ public class ReviewCaseEntity {
 
     public Instant getSlaDueAt() { return slaDueAt; }
     public void setSlaDueAt(Instant slaDueAt) { this.slaDueAt = slaDueAt; }
+    public Instant getSlaPausedAt() { return slaPausedAt; }
+    public void setSlaPausedAt(Instant slaPausedAt) { this.slaPausedAt = slaPausedAt; }
+    public Instant getSlaExpiredNotifiedAt() { return slaExpiredNotifiedAt; }
+    public void setSlaExpiredNotifiedAt(Instant slaExpiredNotifiedAt) { this.slaExpiredNotifiedAt = slaExpiredNotifiedAt; }
+    public Instant getSlaExpiryAlertSuppressedAt() { return slaExpiryAlertSuppressedAt; }
+    public void setSlaExpiryAlertSuppressedAt(Instant slaExpiryAlertSuppressedAt) { this.slaExpiryAlertSuppressedAt = slaExpiryAlertSuppressedAt; }
 
     public Long getVersion() { return version; }
     public void setVersion(Long version) { this.version = version; }

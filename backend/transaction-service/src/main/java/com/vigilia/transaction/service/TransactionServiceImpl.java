@@ -96,6 +96,7 @@ public class TransactionServiceImpl implements TransactionService {
     private final MerchantRepository merchantRepository;
     private final LinkedFundingCardRepository linkedFundingCardRepository;
     private final WalletService walletService;
+    private final MerchantAccountService merchantAccountService;
     private final IdempotencyService idempotencyService;
     private final RiskEvaluationClient riskEvaluationClient;
     private final TransactionOutboxService transactionOutboxService;
@@ -122,7 +123,30 @@ public class TransactionServiceImpl implements TransactionService {
             PlatformTransactionManager txManager) {
         this(transactionRepository, paymentRepository, transferRepository, statusHistoryRepository, walletRepository,
                 merchantRepository, linkedFundingCardRepository, walletService, idempotencyService, riskEvaluationClient,
-                transactionOutboxService, txManager, null, "");
+                transactionOutboxService, txManager, (RestClient) null, "", null);
+    }
+
+    public TransactionServiceImpl(
+            TransactionRepository transactionRepository,
+            PaymentRepository paymentRepository,
+            TransferRepository transferRepository,
+            TransactionStatusHistoryRepository statusHistoryRepository,
+            WalletRepository walletRepository,
+            MerchantRepository merchantRepository,
+            LinkedFundingCardRepository linkedFundingCardRepository,
+            WalletService walletService,
+            IdempotencyService idempotencyService,
+            RiskEvaluationClient riskEvaluationClient,
+            TransactionOutboxService transactionOutboxService,
+            PlatformTransactionManager txManager,
+            RestClient.Builder restClientBuilder,
+            String customerServiceUrl,
+            String internalServiceToken) {
+        this(transactionRepository, paymentRepository, transferRepository, statusHistoryRepository, walletRepository,
+                merchantRepository, linkedFundingCardRepository, walletService, idempotencyService, riskEvaluationClient,
+                transactionOutboxService, txManager,
+                restClientBuilder == null ? null : restClientBuilder.baseUrl(customerServiceUrl).build(),
+                internalServiceToken, null);
     }
 
     @Autowired
@@ -141,11 +165,13 @@ public class TransactionServiceImpl implements TransactionService {
             PlatformTransactionManager txManager,
             RestClient.Builder restClientBuilder,
             @Value("${customer.service.url:http://localhost:8082}") String customerServiceUrl,
-            @Value("${vigilia.internal.service-token:}") String internalServiceToken) {
+            @Value("${vigilia.internal.service-token:}") String internalServiceToken,
+            MerchantAccountService merchantAccountService) {
         this(transactionRepository, paymentRepository, transferRepository, statusHistoryRepository, walletRepository,
                 merchantRepository, linkedFundingCardRepository, walletService, idempotencyService, riskEvaluationClient,
                 transactionOutboxService, txManager,
-                restClientBuilder == null ? null : restClientBuilder.baseUrl(customerServiceUrl).build(), internalServiceToken);
+                restClientBuilder == null ? null : restClientBuilder.baseUrl(customerServiceUrl).build(), internalServiceToken,
+                merchantAccountService);
     }
 
     private TransactionServiceImpl(
@@ -162,7 +188,8 @@ public class TransactionServiceImpl implements TransactionService {
             TransactionOutboxService transactionOutboxService,
             PlatformTransactionManager txManager,
             RestClient customerServiceClient,
-            String internalServiceToken) {
+            String internalServiceToken,
+            MerchantAccountService merchantAccountService) {
         this.transactionRepository = transactionRepository;
         this.paymentRepository = paymentRepository;
         this.transferRepository = transferRepository;
@@ -171,6 +198,7 @@ public class TransactionServiceImpl implements TransactionService {
         this.merchantRepository = merchantRepository;
         this.linkedFundingCardRepository = linkedFundingCardRepository;
         this.walletService = walletService;
+        this.merchantAccountService = merchantAccountService;
         this.idempotencyService = idempotencyService;
         this.riskEvaluationClient = riskEvaluationClient;
         this.transactionOutboxService = transactionOutboxService;
@@ -298,12 +326,27 @@ public class TransactionServiceImpl implements TransactionService {
             }
             validateCurrency(customerWallet.getCurrency(), request.getCurrency());
 
-            String merchantName = (request.getMerchantName() != null && !request.getMerchantName().isBlank())
-                    ? request.getMerchantName().trim() : "Default Merchant";
-            String merchantCategory = (request.getCategory() != null && !request.getCategory().isBlank())
-                    ? request.getCategory().trim().toUpperCase() : "RETAIL";
+            MerchantEntity merchant;
+            if (request.getMerchantId() != null) {
+                merchant = merchantRepository.findById(request.getMerchantId())
+                        .orElseThrow(() -> new ResourceNotFoundException("Merchant not found"));
+                if (!"ACTIVE".equalsIgnoreCase(merchant.getStatus())) {
+                    throw new InvalidOperationException("This merchant is not active");
+                }
+                if (merchantAccountService == null) {
+                    throw new InvalidOperationException("Merchant settlement is not configured");
+                }
+                merchantAccountService.requireAccount(merchant.getId(), request.getCurrency());
+            } else {
+                String legacyMerchantName = (request.getMerchantName() != null && !request.getMerchantName().isBlank())
+                        ? request.getMerchantName().trim() : "Default Merchant";
+                String legacyMerchantCategory = (request.getCategory() != null && !request.getCategory().isBlank())
+                        ? request.getCategory().trim().toUpperCase() : "RETAIL";
+                merchant = resolveOrCreateMerchant(legacyMerchantName, legacyMerchantCategory);
+            }
 
-            MerchantEntity merchant = resolveOrCreateMerchant(merchantName, merchantCategory);
+            String merchantName = merchant.getName();
+            String merchantCategory = merchant.getCategory();
 
             // A1 partial fix: save transaction FIRST to get a real UUID, then hold with that ID
             TransactionEntity txn = new TransactionEntity(
@@ -321,7 +364,9 @@ public class TransactionServiceImpl implements TransactionService {
 
             PaymentEntity payment = new PaymentEntity(savedTxn.getId(), merchant.getId());
             payment.setMerchantCategory(merchantCategory);
-            payment.setProductName(merchantName);
+            payment.setProductId(request.getProductId());
+            payment.setProductName(request.getProductName() != null && !request.getProductName().isBlank()
+                    ? request.getProductName().trim() : merchantName);
             if (request.getMerchantLatitude() != null)
                 payment.setCustomerLat(BigDecimal.valueOf(request.getMerchantLatitude()));
             if (request.getMerchantLongitude() != null)
@@ -540,6 +585,8 @@ public class TransactionServiceImpl implements TransactionService {
                 walletService.settleHold(senderWalletId, txn.getId(), amount);
                 if (recipientWalletId != null) {
                     walletService.creditFunds(recipientWalletId, txn.getId(), amount);
+                } else if (TransactionType.PURCHASE.name().equalsIgnoreCase(txn.getTransactionType())) {
+                    creditMerchantForPurchase(txn);
                 }
                 txn.setStatus(RiskStatus.APPROVED.name());
                 txn.setFinalizedAt(Instant.now());
@@ -595,6 +642,7 @@ public class TransactionServiceImpl implements TransactionService {
             WalletEntity wallet = walletService.getWalletEntityByCustomerId(txn.getCustomerId());
             if (decision == RiskStatus.APPROVED) {
                 walletService.settleHold(wallet.getId(), txn.getId(), amount);
+                creditMerchantForPurchase(txn);
             } else {
                 walletService.releaseFunds(wallet.getId(), txn.getId(), amount);
             }
@@ -618,6 +666,45 @@ public class TransactionServiceImpl implements TransactionService {
         log.info("Décision analyste appliquée [txnId={}, fromStatus={}, toStatus={}, analyst={}]",
                 txn.getId(), fromStatus, decision.name(), analystId);
 
+        return toResponse(saved);
+    }
+
+    private void creditMerchantForPurchase(TransactionEntity txn) {
+        if (merchantAccountService == null) return;
+        paymentRepository.findByTransactionId(txn.getId()).ifPresent(payment ->
+                merchantAccountService.creditApprovedPayment(payment.getMerchantId(), txn.getId(),
+                        txn.getCurrency(), txn.getAmount()));
+    }
+
+    @Override
+    @Transactional
+    public TransactionResponse reopenRejectedForCustomerReport(UUID transactionId, String analystId, String reason) {
+        if (transactionId == null) throw new InvalidOperationException("transactionId ne doit pas être null");
+        TransactionEntity txn = transactionRepository.findByIdForUpdate(transactionId)
+                .orElseThrow(() -> new ResourceNotFoundException("Transaction introuvable: " + transactionId));
+        if (!RiskStatus.REJECTED.name().equalsIgnoreCase(txn.getStatus())) {
+            throw new InvalidOperationException("Seules les transactions REJECTED peuvent être rouvertes pour examen");
+        }
+
+        BigDecimal amount = txn.getAmount();
+        if (TransactionType.PURCHASE.name().equalsIgnoreCase(txn.getTransactionType())) {
+            WalletEntity wallet = walletService.getWalletEntityByCustomerId(txn.getCustomerId());
+            walletService.holdFunds(wallet.getId(), txn.getId(), amount);
+        } else if (TransactionType.TRANSFER.name().equalsIgnoreCase(txn.getTransactionType())) {
+            TransferEntity transfer = transferRepository.findByTransactionId(txn.getId())
+                    .orElseThrow(() -> new IllegalStateException("Détail de transfert introuvable pour la transaction: " + txn.getId()));
+            walletService.holdFunds(transfer.getSenderWalletId(), txn.getId(), amount);
+        } else {
+            throw new InvalidOperationException("Ce type de transaction ne peut pas être rouvert pour examen");
+        }
+
+        String fromStatus = txn.getStatus();
+        txn.setStatus(RiskStatus.PENDING_REVIEW.name());
+        txn.setFinalizedAt(null);
+        TransactionEntity saved = transactionRepository.save(txn);
+        recordStatusHistory(txn.getId(), fromStatus, RiskStatus.PENDING_REVIEW.name(),
+                reason == null || reason.isBlank() ? "CUSTOMER_REPORT_REOPENED" : reason,
+                "ANALYST", analystId == null ? "analyst" : analystId);
         return toResponse(saved);
     }
 

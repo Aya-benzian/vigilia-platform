@@ -2,7 +2,7 @@ package com.vigilia.risk.controller;
 
 import com.vigilia.risk.dto.AnalystOverviewResponse;
 import com.vigilia.risk.dto.ApiResponse;
-import com.vigilia.risk.entity.ReviewDecisionEntity;
+import com.vigilia.risk.dto.ReviewDecisionHistoryItem;
 import com.vigilia.risk.service.AnalystOverviewService;
 import com.vigilia.risk.service.ReviewService;
 import org.springframework.data.domain.Page;
@@ -46,9 +46,9 @@ public class AnalystOverviewController {
     }
 
     @GetMapping("/decisions")
-    public ResponseEntity<ApiResponse<Page<ReviewDecisionEntity>>> listDecisions(
+    public ResponseEntity<ApiResponse<Page<ReviewDecisionHistoryItem>>> listDecisions(
             @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
-        Page<ReviewDecisionEntity> page = reviewService.listDecisions(pageable);
+        Page<ReviewDecisionHistoryItem> page = reviewService.listDecisionHistory(pageable);
         return ResponseEntity.ok(ApiResponse.of(page));
     }
 

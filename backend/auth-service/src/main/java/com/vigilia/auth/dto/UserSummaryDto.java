@@ -9,10 +9,12 @@ import java.util.UUID;
 public class UserSummaryDto {
 
     private UUID userId;
+    private String fullName;
     private String email;
     private String role;
     private Boolean isActive;
     private Instant createdAt;
+    private Instant lastLoginAt;
 
     public UserSummaryDto() {
     }
@@ -25,12 +27,25 @@ public class UserSummaryDto {
         this.createdAt = createdAt;
     }
 
+    public UserSummaryDto(UUID userId, String email, String role, Boolean isActive, Instant createdAt, Instant lastLoginAt) {
+        this(userId, email, role, isActive, createdAt);
+        this.lastLoginAt = lastLoginAt;
+    }
+
     public UUID getUserId() {
         return userId;
     }
 
     public void setUserId(UUID userId) {
         this.userId = userId;
+    }
+
+    public String getFullName() {
+        return fullName;
+    }
+
+    public void setFullName(String fullName) {
+        this.fullName = fullName;
     }
 
     public String getEmail() {
@@ -63,5 +78,13 @@ public class UserSummaryDto {
 
     public void setCreatedAt(Instant createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public Instant getLastLoginAt() {
+        return lastLoginAt;
+    }
+
+    public void setLastLoginAt(Instant lastLoginAt) {
+        this.lastLoginAt = lastLoginAt;
     }
 }

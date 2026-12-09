@@ -1,3 +1,143 @@
 <!doctype html>
-<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Vigilia — Review requests & reports</title><link rel="stylesheet" href="/css/variables.css"/><link rel="stylesheet" href="/css/layout.css"/><link rel="stylesheet" href="css/customer-pages.css"/></head>
-<body><div class="app-shell"><customer-sidebar active="review-center" workspace="CUSTOMER WORKSPACE"></customer-sidebar><div class="app-main-wrapper"><customer-navbar></customer-navbar><main class="main-stage"><div class="pg-content-wrap" style="max-width:1100px;margin:auto;padding:28px"><h1>Review requests & reports</h1><p>Respond to a transfer confirmation request or follow up on a transaction report.</p><section id="reviewItems" style="display:grid;gap:14px;margin-top:24px"></section><p id="reviewEmpty" hidden>No confirmation requests or reports yet.</p></div></main></div></div><script type="module" src="js/review-center.js"></script></body></html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vigilia — Review requests &amp; reports</title>
+  <link rel="icon" type="image/png" href="../favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/variables.css" />
+  <link rel="stylesheet" href="/css/layout.css" />
+  <link rel="stylesheet" href="css/customer-pages.css" />
+  <link rel="stylesheet" href="css/review-center.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <customer-sidebar active="review-center" workspace="CUSTOMER WORKSPACE"></customer-sidebar>
+    <div class="app-main-wrapper">
+      <customer-navbar></customer-navbar>
+      <main class="main-stage">
+        <div class="pg-content-wrap review-page-wrap">
+          <header class="pg-header review-header">
+            <div class="pg-header-left">
+              <span class="review-page-icon" aria-hidden="true">
+                <svg viewBox="0 0 48 48" fill="none"><path d="M13 5h15l10 10v27H13a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3Z" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/><path d="M28 5v11h10M17 23h15M17 29h9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><circle cx="33" cy="35" r="9" fill="#fff"/><circle cx="33" cy="35" r="8" fill="#B96842"/><path d="m29.5 35 2.2 2.2 4.2-4.5" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </span>
+              <div>
+              <h1 class="pg-title review-title">Review requests &amp; reports</h1>
+              <p class="pg-subtitle">Respond to transfer checks and keep track of issues you’ve reported.</p>
+              </div>
+            </div>
+            <div class="pg-header-actions">
+              <button type="button" class="btn btn-primary review-report-btn" id="openReportBtn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                Report a problem
+              </button>
+            </div>
+          </header>
+
+          <div class="review-sections-grid">
+          <section class="review-section review-section-reports" aria-labelledby="reportsSectionTitle">
+            <div class="review-section-heading">
+              <span class="review-section-icon report" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20h17M6 17V9m5 8V4m5 13v-6m5 6V7"/></svg></span>
+              <div>
+                <h2 id="reportsSectionTitle">Reports you submitted</h2>
+                <p>Track the status of your submitted reports.</p>
+              </div>
+              <span class="review-count" id="reportsCount" aria-live="polite"><svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M2 16h3V9H2v7Zm5 0h3V4H7v12Zm5 0h3V7h-3v9Zm5 0h2V2h-2v14Z"/></svg><span data-count-label>Loading…</span></span>
+              <button type="button" class="review-view-all" id="viewAllReports" hidden>View all <span aria-hidden="true">→</span></button>
+            </div>
+            <div id="reportsList" class="review-list review-list-reports" aria-live="polite"></div>
+            <div id="reportsEmpty" class="review-empty-inline" hidden>
+              <span class="review-empty-inline-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 4h16v13H7l-3 3V4Z"/><path d="M8 9h8M8 13h5"/></svg>
+              </span>
+              <div><strong>No reports yet</strong><p>Reports you submit will appear here with updates from our team.</p></div>
+              <button type="button" class="btn btn-outline" id="emptyReportBtn">Report a problem</button>
+            </div>
+          </section>
+
+          <section class="review-section review-section-confirmations" aria-labelledby="confirmationsSectionTitle">
+            <div class="review-section-heading">
+              <span class="review-section-icon confirmation" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg></span>
+              <div>
+                <h2 id="confirmationsSectionTitle">Transfer confirmations</h2>
+                <p>Requests from our team to confirm a transfer</p>
+              </div>
+              <span class="review-count" id="confirmationsCount" aria-live="polite"><svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M2 16h3V9H2v7Zm5 0h3V4H7v12Zm5 0h3V7h-3v9Zm5 0h2V2h-2v14Z"/></svg><span data-count-label>Loading…</span></span>
+              <button type="button" class="review-view-all" id="viewAllConfirmations" hidden>View all <span aria-hidden="true">→</span></button>
+            </div>
+            <div id="confirmationsList" class="review-list review-list-confirmations" aria-live="polite"></div>
+            <div id="confirmationsEmpty" class="review-empty-inline" hidden>
+              <span class="review-empty-inline-icon confirmation" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>
+              </span>
+              <div><strong>No confirmation requests</strong><p>If our team needs you to verify a transfer, the request will appear here.</p></div>
+            </div>
+          </section>
+          </div>
+
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div class="review-modal-backdrop" id="reportModal" hidden>
+    <section class="review-modal" role="dialog" aria-modal="true" aria-labelledby="reportModalTitle" aria-describedby="reportModalDescription">
+      <div class="review-modal-header">
+        <div>
+          <span class="review-modal-eyebrow">CUSTOMER SUPPORT</span>
+          <h2 id="reportModalTitle">Report a transaction problem</h2>
+          <p id="reportModalDescription">Choose the transaction and tell us what happened. Our team will follow up here.</p>
+        </div>
+        <button type="button" class="review-modal-close" id="closeReportBtn" aria-label="Close report form">×</button>
+      </div>
+      <form id="reportForm" class="review-report-form">
+        <div class="review-field">
+          <label for="reportTransaction">Transaction</label>
+          <div class="review-transaction-tools">
+            <label class="review-transaction-search" for="transactionSearch">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+              <input id="transactionSearch" type="search" placeholder="Search merchant or transaction ID" autocomplete="off" />
+            </label>
+            <label class="review-status-filter" for="transactionStatusFilter">
+              <span class="sr-only">Filter transactions by status</span>
+              <select id="transactionStatusFilter" aria-label="Filter transactions by status">
+                <option value="all">All statuses</option>
+                <option value="approved">Completed</option>
+                <option value="review">Under review</option>
+                <option value="declined">Declined / failed</option>
+              </select>
+            </label>
+          </div>
+          <select id="reportTransaction" name="transactionId">
+            <option value="">Choose a transaction</option>
+          </select>
+          <small id="transactionResultsHint">Search or filter the list, then select the payment or transfer you need help with.</small>
+        </div>
+        <div class="review-manual-id">
+          <span class="review-or-divider"><span>or enter a transaction ID</span></span>
+          <label class="review-field" for="manualTransactionId">
+            <span>Transaction ID <em>Optional</em></span>
+            <input id="manualTransactionId" name="manualTransactionId" type="text" maxlength="36" pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" title="Enter a valid transaction ID" placeholder="Paste the transaction ID" autocomplete="off" spellcheck="false" />
+            <small>Use the ID shown in your transaction details. The ID must belong to your account.</small>
+          </label>
+        </div>
+        <label class="review-field" for="reportMessage">
+          <span>What happened?</span>
+          <textarea id="reportMessage" name="message" rows="5" minlength="5" maxlength="2000" placeholder="Describe the issue and any details that might help us investigate…" required></textarea>
+          <small class="review-message-hint">At least 5 characters. Please don’t include your password or full card details.</small>
+        </label>
+        <p id="reportFeedback" class="review-form-feedback" role="status" aria-live="polite"></p>
+        <div class="review-form-actions">
+          <button type="button" class="btn btn-outline" id="cancelReportBtn">Cancel</button>
+          <button type="submit" class="btn btn-primary review-report-btn" id="submitReportBtn">Submit report</button>
+        </div>
+      </form>
+    </section>
+  </div>
+  <script type="module" src="js/review-center.js"></script>
+</body>
+</html>

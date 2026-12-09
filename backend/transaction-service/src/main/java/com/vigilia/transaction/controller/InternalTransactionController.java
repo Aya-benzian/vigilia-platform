@@ -28,6 +28,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.PathVariable;
 
 import java.util.UUID;
 
@@ -164,5 +165,30 @@ public class InternalTransactionController {
                 eventId, transactionId, payload.getDecision());
 
         return ResponseEntity.ok(ApiResponse.of(resolved));
+    }
+
+    /** Re-reserves funds before returning a rejected transaction to analyst review. */
+    @PostMapping("/{transactionId}/reopen-review")
+    public ResponseEntity<ApiResponse<TransactionResponse>> reopenRejectedForCustomerReport(
+            @PathVariable UUID transactionId,
+            @Valid @RequestBody ReopenReviewRequest payload,
+            @RequestHeader(value = SERVICE_TOKEN_HEADER, required = false) String serviceToken,
+            HttpServletRequest httpRequest) {
+        boolean tokenConfigured = expectedServiceToken != null && !expectedServiceToken.isBlank();
+        if ((!tokenConfigured && !isDevOrTestProfile()) || (tokenConfigured && !expectedServiceToken.equals(serviceToken))) {
+            log.warn("[SECURITY] Rejected unauthenticated call to reopen transaction review from {}",
+                    httpRequest != null ? httpRequest.getRemoteAddr() : "unknown");
+            throw new ForbiddenException("Accès non autorisé à l'API interne");
+        }
+        TransactionResponse reopened = transactionService.reopenRejectedForCustomerReport(
+                transactionId, payload.analystId, payload.reason);
+        return ResponseEntity.ok(ApiResponse.of(reopened));
+    }
+
+    public static class ReopenReviewRequest {
+        @jakarta.validation.constraints.NotBlank
+        public String analystId;
+        @jakarta.validation.constraints.NotBlank
+        public String reason;
     }
 }

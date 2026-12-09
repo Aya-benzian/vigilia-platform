@@ -9,6 +9,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+import jakarta.servlet.http.HttpServletRequest;
 
 import java.util.UUID;
 
@@ -55,10 +58,23 @@ public class RiskEvaluationController {
      */
     @GetMapping("/{transactionId}")
     public ResponseEntity<ApiResponse<RiskEvaluationResponse>> getByTransactionId(
-            @PathVariable UUID transactionId) {
+            @PathVariable UUID transactionId, HttpServletRequest request) {
 
         log.debug("[RISK] Fetch evaluation for transactionId={}", transactionId);
-        RiskEvaluationResponse response = evaluationService.findByTransactionId(transactionId);
+        String role = request.getHeader("X-User-Role");
+        boolean privileged = "ANALYST".equalsIgnoreCase(role) || "ADMIN".equalsIgnoreCase(role);
+        UUID customerId = null;
+        if (!privileged) {
+            try {
+                customerId = UUID.fromString(request.getHeader("X-User-Id"));
+            } catch (Exception ex) {
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authenticated user is required");
+            }
+            if (!"CUSTOMER".equalsIgnoreCase(role)) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Insufficient role");
+            }
+        }
+        RiskEvaluationResponse response = evaluationService.findByTransactionId(transactionId, customerId, privileged);
         return ResponseEntity.ok(ApiResponse.of(response));
     }
 }

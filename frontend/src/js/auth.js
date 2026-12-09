@@ -49,6 +49,11 @@ export const VigiliaAuth = {
     if (user) primaryStorage.setItem(USER_KEY, typeof user === 'string' ? user : JSON.stringify(user));
   },
 
+  updateAccessToken(token) {
+    const storage = localStorage.getItem(TOKEN_KEY) ? localStorage : sessionStorage;
+    storage.setItem(TOKEN_KEY, token);
+  },
+
   clearSession() {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(REFRESH_KEY);

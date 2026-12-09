@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="no-referrer" />
+  <title>Secure checkout — Vigilia</title>
+  <meta name="description" content="Review and authorize your payment with Vigilia." />
+  <link rel="icon" type="image/png" href="assets/favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="checkout/checkout.css" />
+</head>
+<body class="checkout-page">
+  <header class="checkout-header">
+    <a class="checkout-brand" href="/" aria-label="Vigilia home">
+      <img src="assets/vigilia-logo-mark.png" alt="" />
+      <span>Vigilia</span>
+    </a>
+    <div class="checkout-header-right">
+      <a class="help-link" href="mailto:support@vigilia.example" aria-label="Contact support">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13v-2a8 8 0 0 1 16 0v2M4 13a2 2 0 0 0 2 2h1v-5H6a2 2 0 0 0-2 2Zm16 0a2 2 0 0 1-2 2h-1v-5h1a2 2 0 0 1 2 2ZM16 19a4 4 0 0 1-4 2h-1"/></svg>
+        <span>Need help?</span>
+      </a>
+      <span class="header-divider" aria-hidden="true"></span>
+      <span class="checkout-secure-label"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg> Secure checkout</span>
+    </div>
+  </header>
+
+  <main class="checkout-shell">
+    <aside class="checkout-intro">
+      <p class="eyebrow"><span></span> Hosted checkout</p>
+      <h1>Secure payment<br /><em>with Vigilia.</em></h1>
+      <p class="intro-copy">Review your order and authorize payment from your Vigilia wallet. Your payment is protected by real-time fraud detection.</p>
+      <div class="trust-list" aria-label="Payment protections">
+        <div class="trust-item"><span class="trust-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg></span><span>Fraud<br />detection</span></div>
+        <div class="trust-item"><span class="trust-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span><span>Secure<br />payments</span></div>
+        <div class="trust-item"><span class="trust-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 3 14h8l-1 8 11-12h-8l1-8Z"/></svg></span><span>Real-time<br />decisions</span></div>
+      </div>
+      <p class="intro-footer">Safer payments. A smarter future.</p>
+    </aside>
+
+    <section class="checkout-card" aria-labelledby="checkout-title">
+      <nav class="checkout-steps" aria-label="Checkout progress">
+        <div class="step active" aria-current="step"><span>1</span><b>Payment details</b></div>
+        <i></i><div class="step"><span>2</span><b>Authentication</b></div>
+        <i></i><div class="step"><span>3</span><b>Confirmation</b></div>
+        <i></i><div class="step"><span>4</span><b>Result</b></div>
+      </nav>
+
+      <div class="checkout-content">
+        <section class="order-column">
+          <div class="section-heading">
+            <p class="eyebrow">Vigilia hosted checkout</p>
+            <h2 id="checkout-title">Review your payment</h2>
+            <p>Confirm the details before continuing.</p>
+          </div>
+
+          <article class="merchant-card">
+            <div class="merchant-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 8h14l1 13H4L5 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2M10 13v3l2 1 2-1v-3"/></svg></div>
+            <div class="merchant-copy"><strong id="merchant-name">TechStore</strong><span id="merchant-category">Electronics &amp; Gadgets</span></div>
+            <div class="merchant-meta"><span>Merchant</span><b id="merchant-name-small">TechStore</b></div>
+          </article>
+
+          <div class="checkout-items" id="checkout-items" aria-label="Items in your order"></div>
+
+          <article class="summary-card">
+            <h3>Payment summary</h3>
+            <div class="summary-row"><span>Product price</span><span id="summary-subtotal">$120.00</span></div>
+            <div class="summary-row"><span>Shipping</span><span id="shipping-price">Free</span></div>
+            <div class="summary-row summary-total"><strong>Total amount</strong><strong id="summary-total">$120.00 <small>USD</small></strong></div>
+          </article>
+
+          <div class="privacy-note"><span class="privacy-shield"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg></span><p><strong>Your payment is protected.</strong><span>Vigilia checks each payment for fraud before it is completed.</span></p></div>
+        </section>
+
+        <form class="payment-panel" id="checkout-form">
+          <div class="panel-heading"><span class="panel-step-number">1</span><div><h3>Pay with Vigilia</h3><p>Use your available wallet balance</p></div><span class="wallet-symbol" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="3"/><path d="M3 9h18M16 14h2"/></svg></span></div>
+          <div class="wallet-choice">
+            <span class="radio-selected" aria-hidden="true"><i></i></span>
+            <span class="wallet-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H20v14H5.5A2.5 2.5 0 0 1 3 16.5v-9Z"/><path d="M3 8h17M16 13h4"/><circle cx="16" cy="13" r=".5"/></svg></span>
+            <span class="wallet-choice-copy"><strong>Vigilia Wallet</strong><small>•••• •••• 2841</small></span>
+            <span class="wallet-balance"><small>Available</small><strong id="wallet-balance">$2,250.00</strong></span>
+          </div>
+          <div class="auth-block">
+            <div class="auth-heading"><span class="panel-step-number muted">2</span><div><h3>Confirm your identity</h3><p>Sign in to authorize this payment securely.</p></div></div>
+            <div class="account-confirmation"><span class="account-avatar" id="account-initials">AB</span><span><strong id="account-name">Aya Belk</strong><small>Signed in to Vigilia</small></span><svg class="account-check" viewBox="0 0 24 24" aria-label="Verified"><path d="m5 12 4 4L19 6"/></svg></div>
+            <p class="auth-hint"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg> Your wallet credentials are never shared with the merchant.</p>
+          </div>
+          <div class="payment-error" id="checkout-error" role="alert" hidden></div>
+          <button class="primary-action" type="submit">Continue to payment <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
+          <a class="secondary-action" id="cancel-checkout" href="#">Cancel and return to merchant</a>
+          <p class="panel-disclaimer">By continuing, you authorize this payment from your Vigilia wallet.</p>
+        </form>
+      </div>
+    </section>
+  </main>
+  <footer class="checkout-footer"><span><b>Vigilia</b><span>Safer payments. A smarter future.</span></span><span class="footer-secure"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg> Secured by Vigilia</span></footer>
+  <script type="module" src="checkout/checkout.js"></script>
+</body>
+</html>

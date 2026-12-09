@@ -10,6 +10,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.client.RestClient;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -20,10 +24,27 @@ public class ReviewCustomerInteractionService {
     private final ReviewCaseRepository cases;
     private final RiskEvaluationRepository evaluations;
     private final RestClient notifications;
+    private final RestClient transactions;
+    private final String internalServiceToken;
+    private final int reviewSlaHours;
+
     public ReviewCustomerInteractionService(ReviewCustomerInteractionRepository interactions, ReviewCaseRepository cases, RiskEvaluationRepository evaluations,
                                             RestClient.Builder builder, @Value("${notification.service.url:http://localhost:8085}") String notificationUrl) {
+        this(interactions, cases, evaluations, builder, notificationUrl, "http://localhost:8083", "", 4);
+    }
+
+    @Autowired
+    public ReviewCustomerInteractionService(ReviewCustomerInteractionRepository interactions, ReviewCaseRepository cases, RiskEvaluationRepository evaluations,
+                                            RestClient.Builder builder,
+                                            @Value("${notification.service.url:http://localhost:8085}") String notificationUrl,
+                                            @Value("${vigilia.transaction-service.url:http://localhost:8083}") String transactionUrl,
+                                            @Value("${vigilia.internal.service-token:}") String internalServiceToken,
+                                            @Value("${risk.review.sla-hours:4}") int reviewSlaHours) {
         this.interactions = interactions; this.cases = cases; this.evaluations = evaluations;
         this.notifications = builder.clone().baseUrl(notificationUrl).build();
+        this.transactions = builder.clone().baseUrl(transactionUrl).build();
+        this.internalServiceToken = internalServiceToken;
+        this.reviewSlaHours = reviewSlaHours;
     }
 
     @Transactional
@@ -40,6 +61,7 @@ public class ReviewCustomerInteractionService {
         i.setInteractionType("CONFIRMATION"); i.setStatus("AWAITING_CUSTOMER"); i.setAnalystMessage(message.trim());
         i.setVerificationMethod("IN_APP_AUTH");
         i.setExpiresAt(null);
+        rc.setSlaPausedAt(Instant.now());
         rc.setStatus("WAITING_FOR_CUSTOMER"); cases.save(rc);
         ReviewCustomerInteractionEntity saved = interactions.save(i);
         notifications.post().uri("/api/v1/notifications").body(java.util.Map.of(
@@ -68,9 +90,16 @@ public class ReviewCustomerInteractionService {
             throw new IllegalStateException("This request has no supported verification method");
         }
         if (!"CONFIRMED".equals(answer) && !"DISPUTED".equals(answer)) throw new IllegalArgumentException("Response must be CONFIRMED or DISPUTED");
-        i.setCustomerResponse(answer); i.setCustomerMessage(message == null ? "" : message.trim()); i.setRespondedAt(Instant.now()); i.setStatus("ANSWERED");
+        Instant respondedAt = Instant.now();
+        i.setCustomerResponse(answer); i.setCustomerMessage(message == null ? "" : message.trim()); i.setRespondedAt(respondedAt); i.setStatus("ANSWERED");
         if (i.getCaseId() != null) cases.findByIdForUpdate(i.getCaseId()).ifPresent(rc -> {
             if ("WAITING_FOR_CUSTOMER".equals(rc.getStatus())) {
+                if (rc.getSlaPausedAt() != null) {
+                    if (rc.getSlaDueAt() != null) {
+                        rc.setSlaDueAt(rc.getSlaDueAt().plus(Duration.between(rc.getSlaPausedAt(), respondedAt)));
+                    }
+                    rc.setSlaPausedAt(null);
+                }
                 UUID assignedAnalystId = rc.getAssignedAnalystId() != null ? rc.getAssignedAnalystId() : i.getAnalystId();
                 if (assignedAnalystId == null) {
                     rc.setStatus("OPEN");
@@ -106,6 +135,9 @@ public class ReviewCustomerInteractionService {
     @Transactional(readOnly = true)
     public List<ReviewCustomerInteractionEntity> analystItems() { return interactions.findByInteractionTypeAndStatusOrderByCreatedAtDesc("CUSTOMER_REPORT", "OPEN"); }
 
+    @Transactional(readOnly = true)
+    public List<ReviewCustomerInteractionEntity> analystAllReportItems() { return interactions.findByInteractionTypeOrderByCreatedAtDesc("CUSTOMER_REPORT"); }
+
     @Transactional
     public ReviewCustomerInteractionEntity resolveReport(UUID id, UUID analystId, String response) {
         ReviewCustomerInteractionEntity i = interactions.findById(id).orElseThrow(() -> new ResourceNotFoundException("Report not found"));
@@ -120,6 +152,55 @@ public class ReviewCustomerInteractionService {
                     .retrieve().toBodilessEntity();
         } catch (Exception ex) { org.slf4j.LoggerFactory.getLogger(getClass()).warn("Could not create customer report resolution notification: {}", ex.getMessage()); }
         return saved;
+    }
+
+    @Transactional
+    public ReviewCaseEntity reopenRejectedReport(UUID reportId, UUID analystId) {
+        ReviewCustomerInteractionEntity report = interactions.findByIdForUpdate(reportId)
+                .orElseThrow(() -> new ResourceNotFoundException("Report not found"));
+        if (!"CUSTOMER_REPORT".equals(report.getInteractionType()) || !"OPEN".equals(report.getStatus())) {
+            throw new IllegalStateException("Only open customer reports can reopen a transaction");
+        }
+        if (internalServiceToken == null || internalServiceToken.isBlank()) {
+            throw new IllegalStateException("Internal transaction service token is not configured");
+        }
+
+        try {
+            transactions.post()
+                    .uri("/internal/transactions/{transactionId}/reopen-review", report.getTransactionId())
+                    .header("X-Internal-Service-Token", internalServiceToken)
+                    .body(java.util.Map.of("analystId", analystId.toString(), "reason", "CUSTOMER_REPORT_REOPENED"))
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (org.springframework.web.client.HttpStatusCodeException ex) {
+            String detail = ex.getResponseBodyAsString();
+            if (detail == null || detail.isBlank()) detail = "Unable to reserve funds and reopen this transaction.";
+            throw new ResponseStatusException(HttpStatus.valueOf(ex.getStatusCode().value()), detail);
+        }
+
+        var evaluation = evaluations.findByTransactionId(report.getTransactionId())
+                .orElseThrow(() -> new ResourceNotFoundException("Risk evaluation not found for transaction"));
+        evaluation.setDecision("PENDING_REVIEW");
+        evaluation.setDecisionReason("CUSTOMER_REPORT_REVIEW");
+        evaluations.save(evaluation);
+
+        ReviewCaseEntity reviewCase = cases.findByTransactionIdForUpdate(report.getTransactionId()).orElseGet(() -> {
+            ReviewCaseEntity created = new ReviewCaseEntity();
+            created.setTransactionId(report.getTransactionId());
+            created.setRiskEvaluation(evaluation);
+            return created;
+        });
+        reviewCase.setRiskEvaluation(evaluation);
+        reviewCase.setStatus("CLAIMED");
+        reviewCase.setPriority("HIGH");
+        reviewCase.setAssignedAnalystId(analystId);
+        reviewCase.setClaimedAt(Instant.now());
+        reviewCase.setResolvedAt(null);
+        reviewCase.setSlaDueAt(Instant.now().plus(reviewSlaHours, java.time.temporal.ChronoUnit.HOURS));
+        reviewCase.setSlaPausedAt(null);
+        reviewCase.setSlaExpiredNotifiedAt(null);
+        reviewCase.setSlaExpiryAlertSuppressedAt(null);
+        return cases.save(reviewCase);
     }
 
 }

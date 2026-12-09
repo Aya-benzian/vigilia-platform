@@ -1,6 +1,7 @@
 package com.vigilia.risk.dto;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 public class RiskEvaluationResponse {
@@ -13,6 +14,7 @@ public class RiskEvaluationResponse {
     private String modelVersion;
     private String decisionReason;
     private Instant evaluatedAt;
+    private List<ShapContribution> shapValues;
 
     public RiskEvaluationResponse() {}
 
@@ -50,4 +52,7 @@ public class RiskEvaluationResponse {
 
     public Instant getEvaluatedAt() { return evaluatedAt; }
     public void setEvaluatedAt(Instant evaluatedAt) { this.evaluatedAt = evaluatedAt; }
+
+    public List<ShapContribution> getShapValues() { return shapValues; }
+    public void setShapValues(List<ShapContribution> shapValues) { this.shapValues = shapValues; }
 }

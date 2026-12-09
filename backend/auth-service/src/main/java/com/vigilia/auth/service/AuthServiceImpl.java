@@ -1,11 +1,13 @@
 package com.vigilia.auth.service;
 
 import com.vigilia.auth.dto.AuthResponse;
+import com.vigilia.auth.dto.EmailUpdateRequest;
 import com.vigilia.auth.dto.LoginRequest;
 import com.vigilia.auth.dto.RefreshTokenRequest;
 import com.vigilia.auth.dto.RegisterRequest;
 import com.vigilia.auth.dto.UserSummaryDto;
 import com.vigilia.auth.entity.LoginAttemptEntity;
+import com.vigilia.auth.entity.PasswordResetTokenEntity;
 import com.vigilia.auth.entity.RefreshTokenEntity;
 import com.vigilia.auth.entity.UserEntity;
 import com.vigilia.auth.exception.AccountLockedException;
@@ -15,6 +17,7 @@ import com.vigilia.auth.exception.ResourceNotFoundException;
 import com.vigilia.auth.exception.TokenExpiredException;
 import com.vigilia.auth.exception.UserAlreadyExistsException;
 import com.vigilia.auth.repository.LoginAttemptRepository;
+import com.vigilia.auth.repository.PasswordResetTokenRepository;
 import com.vigilia.auth.repository.RefreshTokenRepository;
 import com.vigilia.auth.repository.UserRepository;
 import com.vigilia.auth.security.JwtTokenProvider;
@@ -25,6 +28,8 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -37,6 +42,7 @@ import java.util.HexFormat;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.Base64;
 
 @Service
 public class AuthServiceImpl implements AuthService {
@@ -54,6 +60,8 @@ public class AuthServiceImpl implements AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenProvider jwtTokenProvider;
     private final SecurityOutboxService securityOutboxService;
+    private final PasswordResetTokenRepository passwordResetTokenRepository;
+    private final PasswordResetEmailService passwordResetEmailService;
     private final long refreshTokenValidityDays;
 
     public AuthServiceImpl(
@@ -63,6 +71,8 @@ public class AuthServiceImpl implements AuthService {
             PasswordEncoder passwordEncoder,
             JwtTokenProvider jwtTokenProvider,
             SecurityOutboxService securityOutboxService,
+            PasswordResetTokenRepository passwordResetTokenRepository,
+            PasswordResetEmailService passwordResetEmailService,
             @Value("${jwt.refresh-expiration-days:7}") long refreshTokenValidityDays) {
         this.userRepository = userRepository;
         this.refreshTokenRepository = refreshTokenRepository;
@@ -70,6 +80,8 @@ public class AuthServiceImpl implements AuthService {
         this.passwordEncoder = passwordEncoder;
         this.jwtTokenProvider = jwtTokenProvider;
         this.securityOutboxService = securityOutboxService;
+        this.passwordResetTokenRepository = passwordResetTokenRepository;
+        this.passwordResetEmailService = passwordResetEmailService;
         this.refreshTokenValidityDays = refreshTokenValidityDays;
     }
 
@@ -97,6 +109,9 @@ public class AuthServiceImpl implements AuthService {
         // 3. Hasher le mot de passe avec BCrypt et forcer le rôle CUSTOMER
         String passwordHash = passwordEncoder.encode(request.getPassword());
         UserEntity user = new UserEntity(email, passwordHash, "CUSTOMER");
+        if (request.getFullName() != null && !request.getFullName().isBlank()) {
+            user.setFullName(request.getFullName().trim());
+        }
         user = userRepository.save(user);
 
         // 4. Générer le refresh token opaque et le sauvegarder
@@ -391,13 +406,120 @@ public class AuthServiceImpl implements AuthService {
         UserEntity user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Utilisateur introuvable"));
 
-        return new UserSummaryDto(
+        UserSummaryDto summary = new UserSummaryDto(
                 user.getId(),
                 user.getEmail(),
                 user.getRole(),
                 user.getIsActive(),
-                user.getCreatedAt()
+                user.getCreatedAt(),
+                user.getLastLoginAt()
         );
+        summary.setFullName(user.getFullName());
+        return summary;
+    }
+
+    @Override
+    @Transactional
+    public UserSummaryDto grantMerchantRole(UUID userId) {
+        UserEntity user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Utilisateur introuvable"));
+        if (!Boolean.TRUE.equals(user.getIsActive())) {
+            throw new AccessDeniedException("Cannot grant merchant access to an inactive user");
+        }
+        user.setRole("MERCHANT");
+        user.setUpdatedAt(Instant.now());
+        userRepository.save(user);
+        return getCurrentUser(userId);
+    }
+
+    @Override
+    @Transactional
+    public UserSummaryDto updateCurrentUserFullName(UUID userId, String fullName) {
+        UserEntity user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Utilisateur introuvable"));
+        user.setFullName(fullName.trim());
+        user.setUpdatedAt(Instant.now());
+        userRepository.save(user);
+        return getCurrentUser(userId);
+    }
+
+    @Override
+    @Transactional
+    public AuthResponse updateCurrentUserEmail(UUID userId, EmailUpdateRequest request) {
+        String email = request.getEmail().trim().toLowerCase();
+        UserEntity user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Utilisateur introuvable"));
+
+        if (!email.equalsIgnoreCase(user.getEmail()) && userRepository.existsByEmailIgnoreCase(email)) {
+            throw new UserAlreadyExistsException("An account is already registered with this email address");
+        }
+
+        user.setEmail(email);
+        user.setUpdatedAt(Instant.now());
+        userRepository.save(user);
+        String accessToken = jwtTokenProvider.generateAccessToken(user.getId(), user.getEmail(), user.getRole());
+        return new AuthResponse(
+                accessToken,
+                null,
+                jwtTokenProvider.getExpirationSeconds(),
+                user.getId(),
+                user.getEmail(),
+                user.getRole()
+        );
+    }
+
+    @Override
+    @Transactional
+    public void requestPasswordReset(String emailAddress) {
+        String email = emailAddress.trim().toLowerCase();
+        Optional<UserEntity> user = userRepository.findByEmailIgnoreCase(email);
+        if (user.isEmpty() || !Boolean.TRUE.equals(user.get().getIsActive())) return;
+
+        Instant now = Instant.now();
+        if (passwordResetTokenRepository.existsByUserIdAndCreatedAtAfter(user.get().getId(), now.minus(60, ChronoUnit.SECONDS))) {
+            return;
+        }
+        passwordResetTokenRepository.invalidateActiveForUser(user.get().getId(), now);
+        byte[] random = new byte[32];
+        SECURE_RANDOM.nextBytes(random);
+        String token = Base64.getUrlEncoder().withoutPadding().encodeToString(random);
+        passwordResetTokenRepository.save(new PasswordResetTokenEntity(
+                user.get().getId(), hashToken(token), now.plus(30, ChronoUnit.MINUTES)));
+        String recipient = user.get().getEmail();
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                passwordResetEmailService.sendAsync(recipient, token);
+            }
+        });
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean isPasswordResetTokenValid(String token) {
+        if (token == null || token.isBlank()) return false;
+        String hash = hashToken(token);
+        return passwordResetTokenRepository.findByTokenHash(hash)
+                .filter(t -> t.getUsedAt() == null && t.getExpiresAt().isAfter(Instant.now()))
+                .isPresent();
+    }
+
+    @Override
+    @Transactional
+    public void resetPassword(String token, String newPassword) {
+        if (token == null || token.isBlank()) throw new InvalidTokenException("Password reset link is invalid or expired");
+        PasswordResetTokenEntity resetToken = passwordResetTokenRepository.findForUpdateByTokenHash(hashToken(token))
+                .filter(t -> t.getUsedAt() == null && t.getExpiresAt().isAfter(Instant.now()))
+                .orElseThrow(() -> new InvalidTokenException("Password reset link is invalid or expired"));
+
+        UserEntity user = userRepository.findById(resetToken.getUserId())
+                .orElseThrow(() -> new InvalidTokenException("Password reset link is invalid or expired"));
+        user.setPasswordHash(passwordEncoder.encode(newPassword));
+        user.setUpdatedAt(Instant.now());
+        userRepository.save(user);
+        resetToken.setUsedAt(Instant.now());
+        passwordResetTokenRepository.invalidateActiveForUser(user.getId(), Instant.now());
+        refreshTokenRepository.revokeAllByUserId(user.getId());
     }
 
     private void recordLoginAttempt(String email, String ipAddress, boolean wasSuccessful, String failureReason) {

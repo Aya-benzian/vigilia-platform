@@ -66,6 +66,9 @@ public class RiskEvaluationService {
     @Value("${risk.review.sla-hours:4}")
     private int reviewSlaDurationHours;
 
+    @Value("${risk.review.default-analyst-id:}")
+    private String defaultAnalystId;
+
     private final RiskEvaluationRepository evaluationRepository;
     private final DecisionPolicyRepository policyRepository;
     private final ReviewCaseRepository reviewCaseRepository;
@@ -237,6 +240,25 @@ public class RiskEvaluationService {
         return toResponse(entity);
     }
 
+    @Transactional(readOnly = true)
+    public RiskEvaluationResponse findByTransactionId(UUID transactionId, UUID requestingCustomerId, boolean privileged) {
+        RiskEvaluationEntity entity = evaluationRepository.findByTransactionId(transactionId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "No risk evaluation found for transactionId: " + transactionId));
+        if (!privileged && (requestingCustomerId == null || !requestingCustomerId.equals(entity.getCustomerId()))) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.FORBIDDEN, "Risk explanation is not available for this transaction");
+        }
+        RiskEvaluationResponse response = toResponse(entity);
+        if (!privileged && response.getShapValues() != null) {
+            // Customer-facing explanations need attribution direction, not raw model inputs.
+            response.setShapValues(response.getShapValues().stream()
+                    .map(item -> new ShapContribution(item.getFeature(), null, item.getShap()))
+                    .toList());
+        }
+        return response;
+    }
+
     // -------------------------------------------------------------------------
     // Private helpers
     // -------------------------------------------------------------------------
@@ -321,10 +343,28 @@ public class RiskEvaluationService {
                                                         String priority) {
         ReviewCaseEntity reviewCase = new ReviewCaseEntity();
         reviewCase.setTransactionId(req.getTransactionId());
-        reviewCase.setStatus("OPEN");
-        reviewCase.setSlaDueAt(Instant.now().plus(Duration.ofHours(reviewSlaDurationHours)));
+        Instant openedAt = Instant.now();
+        reviewCase.setSlaDueAt(openedAt.plus(Duration.ofHours(reviewSlaDurationHours)));
+        UUID assignedAnalystId = parseDefaultAnalystId();
+        if (assignedAnalystId == null) {
+            reviewCase.setStatus("OPEN");
+        } else {
+            reviewCase.setAssignedAnalystId(assignedAnalystId);
+            reviewCase.setClaimedAt(openedAt);
+            reviewCase.setStatus("CLAIMED");
+        }
         return persist(req, policy, mlStatus, ml, probability, shapValues,
                 RiskStatus.PENDING_REVIEW, decisionReason, reviewCase, priority);
+    }
+
+    private UUID parseDefaultAnalystId() {
+        if (defaultAnalystId == null || defaultAnalystId.isBlank()) return null;
+        try {
+            return UUID.fromString(defaultAnalystId.trim());
+        } catch (IllegalArgumentException ex) {
+            log.error("Invalid risk.review.default-analyst-id; new review cases will remain unassigned");
+            return null;
+        }
     }
 
     private RiskEvaluationEntity buildEvaluationEntity(RiskEvaluationRequest req,
@@ -366,6 +406,9 @@ public class RiskEvaluationService {
             e.setPredictionLabel(ml.getLabel());  // M2: label replaces prediction
             e.setFraudProbability(probability);
             e.setUncertainty(toBigDecimal(ml.getUncertainty()));
+            e.setPredictionSet(ml.getPredictionSet());
+            e.setConformalStatus(ml.getConformalStatus());
+            e.setIsAmbiguous(ml.getIsAmbiguous());
             if (ml.getInferenceMs() != null && Double.isFinite(ml.getInferenceMs()) && ml.getInferenceMs() >= 0.0) {
                 long roundedInferenceMs = Math.round(ml.getInferenceMs());
                 if (roundedInferenceMs <= Integer.MAX_VALUE) {
@@ -470,7 +513,7 @@ public class RiskEvaluationService {
     }
 
     private RiskEvaluationResponse toResponse(RiskEvaluationEntity entity) {
-        return new RiskEvaluationResponse(
+        RiskEvaluationResponse response = new RiskEvaluationResponse(
                 entity.getId(),
                 entity.getTransactionId(),
                 RiskStatus.valueOf(entity.getDecision()),
@@ -480,6 +523,8 @@ public class RiskEvaluationService {
                 entity.getDecisionReason(),
                 entity.getCreatedAt()
         );
+        response.setShapValues(entity.getShapValues());
+        return response;
     }
 
     private boolean isConformalAmbiguous(MlPredictionResponse ml) {
