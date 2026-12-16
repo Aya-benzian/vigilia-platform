@@ -28,7 +28,7 @@ def synthetic_artifacts():
     Skipped entirely when real artifacts exist (local dev).
     """
     if not _artifacts_missing():
-        return
+        return False
     ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
     for domain, cols in [
         ("purchase", PURCHASE_COLUMNS_29),
@@ -42,3 +42,4 @@ def synthetic_artifacts():
             pickle.dump(pipe, f)
         with open(ARTIFACTS_DIR / f"golden_rows_{domain}.json", "w") as f:
             json.dump(X.to_dict(orient="records"), f)
+    return True
