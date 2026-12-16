@@ -26,6 +26,9 @@ public class UserEntity {
     @Column(name = "email", nullable = false, unique = true, length = 255)
     private String email;
 
+    @Column(name = "full_name", length = 200)
+    private String fullName;
+
     @Column(name = "password_hash", nullable = false, columnDefinition = "text")
     private String passwordHash;
 
@@ -73,6 +76,14 @@ public class UserEntity {
 
     public void setEmail(String email) {
         this.email = email;
+    }
+
+    public String getFullName() {
+        return fullName;
+    }
+
+    public void setFullName(String fullName) {
+        this.fullName = fullName;
     }
 
     public String getPasswordHash() {

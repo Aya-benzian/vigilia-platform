@@ -71,6 +71,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     return `${d.toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' })} • ${d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'UTC' })} UTC`;
   };
 
+  const getHistoryTransactionId = (tx) => tx?._historyTransactionId || tx?.id || tx?.transactionId || tx?.transaction_id ||
+    tx?.transactionID || tx?.transactionUuid || tx?.transactionUUID || tx?.transferId || tx?.transfer_id ||
+    tx?.txId || tx?.txnId || tx?.uuid || tx?.transaction?.id || tx?.transaction?.transactionId ||
+    tx?.transfer?.transactionId || tx?.transfer?.transaction_id || tx?.transfer?.id || tx?.riskEvaluation?.transactionId || '';
+
   const formatRelativeAgo = (isoStr) => {
     if (!isoStr) return '—';
     const ts = new Date(isoStr).getTime();
@@ -148,6 +153,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   let customerId = evalObj.customerId || null;
 
   let txData = null, customerData = null, recipientData = null, customerTxHistory = [];
+  let historyLoadState = customerId ? 'loading' : 'unavailable';
 
   if (transactionId) {
     try {
@@ -172,7 +178,21 @@ document.addEventListener('DOMContentLoaded', async () => {
       apiClient.get(`/api/v1/transactions?customerId=${encodeURIComponent(customerId)}&size=10`).then(r => {
         const b = r?.data || r;
         customerTxHistory = (Array.isArray(b?.content) ? b.content : (Array.isArray(b) ? b : []));
-      })
+        historyLoadState = 'loaded';
+        return Promise.allSettled(customerTxHistory.map(async tx => {
+          const txId = getHistoryTransactionId(tx);
+          if (txId) tx._historyTransactionId = String(txId);
+          if (tx.riskScore != null || !txId) return;
+          try {
+            const riskRes = await apiClient.get(`/api/v1/risk/${encodeURIComponent(txId)}`);
+            const riskData = riskRes?.data?.data || riskRes?.data || riskRes;
+            const score = riskData?.fraudProbability ?? riskData?.fraud_probability ?? riskData?.riskScore;
+            if (score != null && Number.isFinite(Number(score))) tx.riskScore = Number(score);
+          } catch (_) {
+            // Risk details may be unavailable for older transactions.
+          }
+        }));
+      }).catch(error => { historyLoadState = 'error'; throw error; })
     );
   }
   if (txData?.recipientCustomerId) {
@@ -180,9 +200,19 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
   await Promise.allSettled(secondary);
 
+  const historyTypes = [...new Set(customerTxHistory.map(tx => String(tx.type || '').toUpperCase()).filter(type => type && type !== txType))];
+  const historyPolicies = new Map();
+  await Promise.allSettled(historyTypes.map(async type => {
+    const response = await apiClient.get(`/api/v1/risk/policies/active?type=${encodeURIComponent(type)}`);
+    const body = response?.data || response;
+    const policy = Array.isArray(body) ? body.find(item => String(item.transactionType || item.type).toUpperCase() === type) : body;
+    if (policy) historyPolicies.set(type, policy);
+  }));
+
   const caseCode = `VG-${String(reviewCase.id).slice(0, 4).toUpperCase()}`;
-  const txShort = transactionId ? `TXN-${String(transactionId).slice(0, 8).toUpperCase()}` : 'TXN';
+  const txShort = transactionId ? `TXN-${String(transactionId).slice(0, 8).toUpperCase()}` : 'Unavailable';
   const isPurchase = txType === 'PURCHASE';
+  const isTransfer = txType === 'TRANSFER';
   const amount = txData?.amount != null ? Number(txData.amount) : (features.amt != null ? Number(features.amt) : null);
   const currency = txData?.currency || features.currency || null;
   const openedAt = txData?.timestamp || reviewCase.openedAt || evalObj.createdAt;
@@ -191,6 +221,24 @@ document.addEventListener('DOMContentLoaded', async () => {
   const reason = String(evalObj.decisionReason || '');
   const tauThreshold = policyData?.rejectThreshold != null ? Number(policyData.rejectThreshold) : null;
   const counterpartyName = txData?.merchantName || recipientData?.fullName || txData?.memo || '—';
+  const featureIndex = Object.fromEntries(Object.entries(features || {}).map(([key, value]) => [key.toLowerCase().replace(/[^a-z0-9]/g, ''), value]));
+  const featureValue = (...keys) => {
+    for (const key of keys) {
+      const normalized = key.toLowerCase().replace(/[^a-z0-9]/g, '');
+      if (Object.prototype.hasOwnProperty.call(featureIndex, normalized)) return featureIndex[normalized];
+      if (txData && Object.prototype.hasOwnProperty.call(txData, key)) return txData[key];
+    }
+    return null;
+  };
+  const displayIndicator = value => {
+    if (value == null || value === '') return '—';
+    if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+    if (typeof value === 'number') return value.toLocaleString('en-US', { maximumFractionDigits: 2 });
+    const normalized = String(value).trim().toLowerCase();
+    if (['true', 'yes', '1'].includes(normalized)) return 'Yes';
+    if (['false', 'no', '0'].includes(normalized)) return 'No';
+    return toEnglishLabel(value);
+  };
 
   // ── Populate Header ──
   document.title = `Vigilia — Investigation (${caseCode})`;
@@ -203,18 +251,20 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const elDomain = document.getElementById('ciDomainBadge');
   if (elDomain) {
-    elDomain.style.background = isPurchase ? '#f3dfd2' : '#e4edf6';
-    elDomain.style.color = isPurchase ? '#783c22' : '#244968';
+    elDomain.style.background = isPurchase ? '#f3dfd2' : isTransfer ? '#e4edf6' : '';
+    elDomain.style.color = isPurchase ? '#783c22' : isTransfer ? '#244968' : '';
     elDomain.innerHTML = isPurchase
       ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg> <span>Purchase</span>'
-      : '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m17 2 4 4-4 4"></path><path d="M3 11v-1a4 4 0 0 1 4-4h14"></path><path d="m7 22-4-4 4-4"></path><path d="M21 13v1a4 4 0 0 1-4 4H3"></path></svg> <span>Transfer</span>';
+      : isTransfer
+        ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m17 2 4 4-4 4"></path><path d="M3 11v-1a4 4 0 0 1 4-4h14"></path><path d="m7 22-4-4 4-4"></path><path d="M21 13v1a4 4 0 0 1-4 4H3"></path></svg> <span>Transfer</span>'
+        : '<span>Unavailable</span>';
   }
 
   const elStatus = document.getElementById('ciStatusBadge');
   if (elStatus) {
     const isResolved = ['RESOLVED', 'RESOLU', 'RÉSOLU'].includes(String(reviewCase.status || '').toUpperCase());
     const isCritical = ['CRITICAL', 'CRITIQUE'].includes(String(reviewCase.priority || '').toUpperCase());
-    const statusText = isResolved ? 'Resolved' : (isCritical ? 'Critical Review' : toEnglishLabel(evalObj.decision || reviewCase.status || 'OPEN'));
+    const statusText = isResolved ? 'Resolved' : (isCritical ? 'Critical Review' : toEnglishLabel(evalObj.decision || reviewCase.status || 'Unavailable'));
     const dotColor = isResolved ? '#10b981' : (isCritical ? '#dc2626' : '#f59e0b');
     elStatus.innerHTML = `<span class="ci-badge dot" style="background:${dotColor};"></span> <span>${escapeHtml(statusText)}</span>`;
   }
@@ -250,17 +300,17 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // ── Tab 1: Transaction details ──
   set('ciDetailTxId', transactionId || '—');
-  set('ciDetailTxType', txType);
+  set('ciDetailTxType', txType || 'Unavailable');
   set('ciDetailTxAmount', formatAmount(amount, currency));
   set('ciDetailCounterparty', escapeHtml(counterpartyName));
   set('ciDetailRiskReason', [evalObj.modelName, evalObj.modelVersion, reason].filter(Boolean).map(escapeHtml).join(' · ') || '—');
   set('ciDetailTxDate', formatDate(openedAt));
   const elDetailStatus = document.getElementById('ciDetailStatusTag');
   if (elDetailStatus) {
-    const st = String(reviewCase.status || 'OPEN').toUpperCase();
+    const st = String(reviewCase.status || '').toUpperCase();
     const statusLabel = toEnglishLabel(st);
     elDetailStatus.className = 'ci-tag ' + (statusLabel === 'Approved' ? 'approved' : statusLabel === 'Rejected' ? 'rejected' : 'review');
-    elDetailStatus.textContent = statusLabel === 'Open' || statusLabel === 'Pending' ? 'In review' : statusLabel;
+    elDetailStatus.textContent = !st ? 'Unavailable' : statusLabel === 'Open' || statusLabel === 'Pending' ? 'In review' : statusLabel;
   }
 
   // ── Tab 2: Client context ──
@@ -269,21 +319,28 @@ document.addEventListener('DOMContentLoaded', async () => {
   const lon = c.homeLon ?? c.longitude;
   set('ciClientName', escapeHtml(c.fullName || '—'));
   set('ciClientAccount', c.accountNumber || '—');
-  set('ciClientLocation', c.homeCity ? `${escapeHtml(c.homeCity)}, ${escapeHtml(c.homeCountry || '')}` : '—');
+  const rawCountry = String(c.homeCountry || '').trim();
+  const countryCode = rawCountry.toUpperCase();
+  const countryFlag = /^[A-Z]{2}$/.test(countryCode)
+    ? String.fromCodePoint(...[...countryCode].map(letter => letter.charCodeAt(0) + 127397))
+    : '';
+  const locationText = [c.homeCity, countryCode].filter(Boolean).join(', ');
+  set('ciClientLocation', locationText ? `${escapeHtml(locationText)}${countryFlag ? ` ${countryFlag}` : ''}` : '—');
   set('ciClientCoords', lat != null && lon != null ? `${lat}, ${lon}` : '—');
   set('ciClientDob', escapeHtml(c.dateOfBirth || '—'));
 
   // ── Tab 3: AI analysis ──
   // Risk Dial
   set('ciDialNum', prob == null ? '—' : prob.toFixed(4));
+  const riskAboveThreshold = prob != null && tauThreshold != null && Number.isFinite(tauThreshold) && prob >= tauThreshold;
   const elDialLabel = document.getElementById('ciDialLabel');
   if (elDialLabel) {
-    elDialLabel.textContent = prob == null ? 'Score unavailable' : (tauThreshold != null && prob >= tauThreshold ? 'Above reject threshold' : 'Below reject threshold');
-    elDialLabel.style.color = prob == null ? '#64748b' : (tauThreshold != null && prob >= tauThreshold ? '#dc2626' : '#14764e');
+    elDialLabel.textContent = prob == null ? 'Score unavailable' : (riskAboveThreshold ? 'Above threshold' : 'Below threshold');
+    elDialLabel.classList.toggle('is-above', riskAboveThreshold);
   }
   const arcPath = document.getElementById('ciRiskArc');
   if (arcPath) {
-    const totalLen = 188.5;
+    const totalLen = 270.2;
     const offset = prob == null ? totalLen : totalLen * (1 - Math.min(1, Math.max(0, prob)));
     arcPath.setAttribute('stroke-dashoffset', offset.toFixed(2));
   }
@@ -291,16 +348,24 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Threshold
   const elTau = document.getElementById('ciTauVal');
   if (elTau) elTau.textContent = tauThreshold == null || !Number.isFinite(tauThreshold) ? 'Unavailable' : tauThreshold.toFixed(4);
+  const tauBar = document.getElementById('ciTauBar');
+  if (tauBar) tauBar.style.width = tauThreshold == null || !Number.isFinite(tauThreshold) ? '0%' : `${Math.min(1, Math.max(0, tauThreshold)) * 100}%`;
   const elThreshMsg = document.getElementById('ciThreshMsg');
   if (elThreshMsg) {
     elThreshMsg.textContent = prob == null
-      ? 'Fraud probability is not available for this evaluation.'
+      ? 'Risk score is unavailable for this evaluation.'
       : tauThreshold == null || !Number.isFinite(tauThreshold)
-        ? 'No active decision policy is available for this transaction type.'
-        : prob >= tauThreshold
-          ? `Fraud probability (${prob.toFixed(4)}) meets or exceeds the active reject threshold.`
-          : `Fraud probability (${prob.toFixed(4)}) is below the active reject threshold.`;
+        ? 'No active threshold is available for this transaction type.'
+        : riskAboveThreshold
+          ? 'Risk score meets or exceeds the defined threshold.'
+          : 'Risk score is below the defined threshold.';
   }
+  set('ciFooterProbability', prob == null ? 'Fraud probability: unavailable' : `Fraud probability: ${(prob * 100).toFixed(2)}%`);
+  set('ciFooterThreshold', tauThreshold == null || !Number.isFinite(tauThreshold) ? 'Threshold unavailable' : riskAboveThreshold ? 'At or above defined threshold' : 'Below the defined threshold');
+  set('ciIndicatorDevice', displayIndicator(featureValue('new_device', 'newDevice', 'device_new', 'is_new_device')));
+  set('ciIndicatorLocation', displayIndicator(featureValue('unusual_location', 'unusualLocation', 'location_mismatch', 'is_unusual_location')));
+  set('ciIndicatorAmount', amount == null ? '—' : formatAmount(amount, currency));
+  set('ciIndicatorPattern', displayIndicator(featureValue('anomalous_pattern', 'anomalousPattern', 'pattern_anomaly', 'is_anomalous', 'anomaly')));
 
   // Prediction and uncertainty use only values returned by the evaluation and active policy APIs.
   const uncertaintyThreshold = policyData?.uncertaintyThreshold != null ? Number(policyData.uncertaintyThreshold) : null;
@@ -312,65 +377,138 @@ document.addEventListener('DOMContentLoaded', async () => {
   const predictionLabel = evalObj.predictionLabel ? toEnglishLabel(evalObj.predictionLabel) : 'Unavailable';
   if (elConfTitle) elConfTitle.textContent = isAmbiguous ? 'Elevated model uncertainty' : uncertainty == null ? 'Uncertainty unavailable' : 'Model uncertainty';
   if (elConfDesc) elConfDesc.textContent = uncertainty == null
-    ? 'This evaluation did not return an uncertainty value.'
-    : uncertaintyThreshold == null
-      ? `Reported uncertainty: ${(uncertainty * 100).toFixed(1)}%. No active policy threshold is available.`
-      : isAmbiguous
-        ? `Reported uncertainty (${(uncertainty * 100).toFixed(1)}%) meets or exceeds the active policy threshold (${(uncertaintyThreshold * 100).toFixed(1)}%). Analyst review is required.`
-        : `Reported uncertainty: ${(uncertainty * 100).toFixed(1)}%.`;
+    ? 'Reported uncertainty is unavailable.'
+    : `Reported uncertainty: ${(uncertainty * 100).toFixed(1)}%${isAmbiguous ? ' · Analyst review required' : ''}`;
+  set('ciUncertaintyTooltip', uncertainty == null ? 'Unavailable' : `${(uncertainty * 100).toFixed(1)}%`);
+  const uncertaintyBar = document.getElementById('ciUncertaintyBar');
+  if (uncertaintyBar) uncertaintyBar.style.width = uncertainty == null ? '0%' : `${Math.min(1, Math.max(0, uncertainty)) * 100}%`;
+  const uncertaintyMarker = document.getElementById('ciUncertaintyThresholdMarker');
+  if (uncertaintyMarker) {
+    const validThreshold = uncertaintyThreshold != null && Number.isFinite(uncertaintyThreshold);
+    uncertaintyMarker.hidden = !validThreshold;
+    if (validThreshold) uncertaintyMarker.style.left = `${Math.min(1, Math.max(0, uncertaintyThreshold)) * 100}%`;
+  }
+  const uncertaintyTooltip = document.getElementById('ciUncertaintyTooltip');
+  if (uncertaintyTooltip && uncertainty != null) uncertaintyTooltip.style.left = `${Math.min(95, Math.max(5, uncertainty * 100))}%`;
   const metricLabel = document.getElementById('ciPredictionMetricLabel');
   if (metricLabel) metricLabel.textContent = `Prediction: ${predictionLabel}`;
-  if (elConfSetVal) elConfSetVal.textContent = prob == null ? 'Fraud probability unavailable' : `${(prob * 100).toFixed(1)}% fraud probability`;
+  if (elConfSetVal) elConfSetVal.textContent = prob == null ? 'Fraud probability unavailable' : `${(prob * 100).toFixed(1)}% Fraud probability`;
+  set('ciPredictionStatus', `Prediction: ${predictionLabel}`);
   const modelNote = document.getElementById('ciModelNote');
-  if (modelNote) modelNote.textContent = reason ? `Evaluation reason: ${toEnglishLabel(reason)}` : 'No evaluation reason was returned.';
+  if (modelNote) modelNote.textContent = reason ? `Evaluation issue: ${toEnglishLabel(reason)}` : 'No evaluation issue was returned.';
   if (elConfAlert) elConfAlert.classList.toggle('is-elevated', isAmbiguous);
 
   // SHAP
   const shapChart = document.getElementById('ciShapChart');
   if (shapChart) {
     const rawShap = Array.isArray(evalObj.shapValues) ? evalObj.shapValues : [];
-    const featuresList = rawShap.filter(s => Number.isFinite(Number(s.shap))).slice(0, 8).map(s => ({
-      name: s.feature || 'Feature', value: Number(s.shap),
-    }));
-    const maxMagnitude = Math.max(...featuresList.map(f => Math.abs(f.value)), 0);
-    if (!featuresList.length) shapChart.innerHTML = '<div class="ci-chart-loading">No feature explanations were returned for this evaluation.</div>';
-    shapChart.innerHTML = featuresList.map(f => `
-      <div class="ci-shap-row">
-        <span class="ci-shap-feat" title="${escapeHtml(f.name)}">${escapeHtml(f.name)}</span>
-        <div class="ci-shap-track">
-          <div class="ci-shap-axis"></div>
-          <div class="ci-shap-bar ${f.value >= 0 ? 'pos' : 'neg'}" style="width: ${maxMagnitude ? Math.abs(f.value) / maxMagnitude * 48 : 0}%; ${f.value < 0 ? `left: calc(50% - ${maxMagnitude ? Math.abs(f.value) / maxMagnitude * 48 : 0}%);` : ''}"></div>
-        </div>
-        <span class="ci-shap-val ${f.value >= 0 ? 'pos' : 'neg'}">${f.value >= 0 ? '+' : ''}${f.value.toFixed(3)}</span>
-      </div>
-    `).join('');
-    if (!featuresList.length) shapChart.innerHTML = '<div class="ci-chart-loading">No feature explanations were returned for this evaluation.</div>';
+    const prettifyFeature = (feature) => {
+      const key = String(feature || '').toLowerCase();
+      if (/location|geo|country|distance|city/.test(key)) return 'Unusual location';
+      if (/amount|amt|value|price/.test(key)) return 'High transaction amount';
+      if (/device|browser|ip|fingerprint/.test(key)) return 'New device';
+      if (/age|history|tenure|account/.test(key)) return 'Short account history';
+      return String(feature || 'Risk factor').replace(/[_-]+/g, ' ').replace(/\b\w/g, letter => letter.toUpperCase());
+    };
+    const riskIcon = (feature) => {
+      const key = String(feature || '').toLowerCase();
+      if (/location|geo|country|distance|city/.test(key)) return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>';
+      if (/amount|amt|value|price/.test(key)) return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h3"/></svg>';
+      if (/device|browser|ip|fingerprint/.test(key)) return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg>';
+      return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+    };
+    const featuresList = rawShap
+      .filter(s => Number.isFinite(Number(s.shap)))
+      .map(s => ({ name: s.feature || 'Risk factor', label: prettifyFeature(s.feature), value: Number(s.shap) }))
+      .sort((a, b) => Math.abs(b.value) - Math.abs(a.value))
+      .slice(0, 4);
+    const totalMagnitude = featuresList.reduce((total, feature) => total + Math.abs(feature.value), 0);
+    if (!featuresList.length) {
+      shapChart.innerHTML = '<div class="ci-chart-loading">No feature explanations were returned for this evaluation.</div>';
+    } else {
+      shapChart.innerHTML = featuresList.map((feature, index) => {
+        const share = totalMagnitude ? Math.abs(feature.value) / totalMagnitude * 100 : 0;
+        return `<div class="ci-risk-driver">
+          <span class="ci-risk-driver-icon">${riskIcon(feature.name)}</span>
+          <span class="ci-risk-driver-name" title="${escapeHtml(feature.label)}">${escapeHtml(feature.label)}</span>
+          <span class="ci-risk-driver-track"><span class="tone-${index % 4}" style="width:${share.toFixed(1)}%"></span></span>
+          <strong>${share.toFixed(1)}%</strong>
+        </div>`;
+      }).join('');
+    }
   }
 
-  set('ciModelVersion', [evalObj.modelName, evalObj.modelVersion].filter(Boolean).join(' · ') || 'Unavailable');
-  set('ciMlStatus', evalObj.mlStatus ? toEnglishLabel(evalObj.mlStatus) : 'Unavailable');
-  set('ciInferenceTime', evalObj.inferenceMs != null ? `${evalObj.inferenceMs} ms` : 'Unavailable');
-  set('ciUncertainty', uncertainty != null ? `${(uncertainty * 100).toFixed(1)}%` : 'Unavailable');
+  const explanationVersion = evalObj.explanationModelVersion;
+  const modelVersionLabel = document.getElementById('ciModelVersion')?.parentElement?.querySelector('span');
+  if (modelVersionLabel && explanationVersion) modelVersionLabel.textContent = 'Explanation model';
+  set('ciModelVersion', explanationVersion
+    ? `v${String(explanationVersion).replace(/^v/i, '')}`
+    : (evalObj.modelVersion ? `v${String(evalObj.modelVersion).replace(/^v/i, '')}` : 'Unavailable'));
+  const runTime = evalObj.createdAt ? new Date(evalObj.createdAt) : null;
+  set('ciRunTimestamp', runTime && !Number.isNaN(runTime.getTime())
+    ? runTime.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true })
+    : 'Unavailable');
+  const fraudProbability = prob == null ? null : Math.min(1, Math.max(0, prob));
+  const confidence = uncertainty == null ? null : Math.min(1, Math.max(0, 1 - uncertainty));
+  set('ciFraudProbability', fraudProbability == null ? 'Unavailable' : `${(fraudProbability * 100).toFixed(1)}%`);
+  set('ciConfidenceValue', confidence == null ? 'Unavailable' : `${(confidence * 100).toFixed(1)}%`);
+  const confidenceBar = document.getElementById('ciConfidenceBar');
+  if (confidenceBar) confidenceBar.style.width = confidence == null ? '0%' : `${(confidence * 100).toFixed(1)}%`;
+  const confidenceMessage = document.querySelector('#ciConfidenceMessage p');
+  if (confidenceMessage) {
+    confidenceMessage.textContent = confidence == null
+      ? 'Model confidence is unavailable for this prediction.'
+      : uncertaintyThreshold == null || !Number.isFinite(uncertaintyThreshold)
+        ? 'Confidence is derived from reported uncertainty; no active uncertainty threshold is available.'
+        : isAmbiguous
+          ? 'Reported uncertainty meets or exceeds the active policy threshold.'
+          : 'Reported uncertainty is below the active policy threshold.';
+  }
 
   // ── Tab 4: Recent client activity ──
   const historyBody = document.getElementById('ciHistoryBody');
   if (historyBody) {
-    const pastTx = customerTxHistory.filter(pt => String(pt.id) !== String(transactionId)).slice(0, 8);
-    if (pastTx.length === 0) {
-      historyBody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding: 24px; color: #64748b;">No other transactions are recorded for this client.</td></tr>';
+    const pastTx = customerTxHistory.filter(pt => String(getHistoryTransactionId(pt)) !== String(transactionId)).slice(0, 8);
+    if (historyLoadState === 'error') {
+      historyBody.innerHTML = '<tr><td colspan="7" class="ci-table-empty">Client activity could not be loaded.</td></tr>';
+    } else if (historyLoadState === 'unavailable') {
+      historyBody.innerHTML = '<tr><td colspan="7" class="ci-table-empty">Client ID is unavailable.</td></tr>';
+    } else if (pastTx.length === 0) {
+      historyBody.innerHTML = '<tr><td colspan="7" class="ci-table-empty">No other transactions are recorded for this client.</td></tr>';
     } else {
       historyBody.innerHTML = pastTx.map(pt => {
-        const st = String(pt.status || 'APPROVED').toUpperCase();
+        const st = String(pt.status || '').toUpperCase();
         const statusLabel = toEnglishLabel(st);
         const stClass = statusLabel === 'Approved' ? 'approved' : statusLabel === 'Rejected' ? 'rejected' : 'review';
-        const stText = statusLabel === 'Open' || statusLabel === 'Pending' ? 'In review' : statusLabel;
+        const stText = !st ? 'Unavailable' : statusLabel === 'Open' || statusLabel === 'Pending' || statusLabel === 'Pending Review' ? 'Pending Review' : statusLabel;
+        const historyType = String(pt.type || '').toUpperCase();
+        const isPurchase = historyType === 'PURCHASE';
+        const isTransfer = historyType === 'TRANSFER';
+        const historyTxId = getHistoryTransactionId(pt);
+        const historyTxLabel = historyTxId ? `TXN-${String(historyTxId).slice(0, 8).toUpperCase()}` : '—';
+        const riskScore = pt.riskScore == null ? null : Number(pt.riskScore);
+        const rowPolicy = historyPolicies.get(historyType) || (historyType === txType ? policyData : null);
+        const approveThreshold = rowPolicy?.approveThreshold != null ? Number(rowPolicy.approveThreshold) : null;
+        const rejectThreshold = rowPolicy?.rejectThreshold != null ? Number(rowPolicy.rejectThreshold) : null;
+        const riskClass = riskScore == null || !Number.isFinite(riskScore) || !Number.isFinite(approveThreshold) || !Number.isFinite(rejectThreshold)
+          ? '' : riskScore >= rejectThreshold ? 'high' : riskScore <= approveThreshold ? 'low' : 'medium';
+        const historyIcon = isPurchase
+          ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M3 10h18m-14 5h3"></path></svg>'
+          : isTransfer ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h15l-3-3m4 3-3 3M20 17H5l3 3m-4-3 3-3"></path></svg>' : '';
+        const dateValue = pt.timestamp || pt.createdAt || pt.date || pt.transactionDate;
+        const parsedDate = dateValue ? new Date(dateValue) : null;
+        const historyDate = parsedDate && !Number.isNaN(parsedDate.getTime())
+          ? `${parsedDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}, ${parsedDate.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'UTC' })}`
+          : '—';
         return `
           <tr>
-            <td class="ci-mono">TXN-${escapeHtml(String(pt.id || '').slice(0, 8).toUpperCase())}</td>
-            <td>${escapeHtml(pt.type || 'TRANSFER')}</td>
-            <td class="ci-mono">${escapeHtml(formatAmount(pt.amount, pt.currency))}</td>
-            <td>${pt.riskScore != null ? Number(pt.riskScore).toFixed(4) : '—'}</td>
-            <td><span class="ci-tag ${stClass}">${stText}</span></td>
+            <td class="ci-history-transaction"><span class="ci-history-type-icon" aria-hidden="true">${historyIcon}</span><span class="ci-history-txid">${escapeHtml(historyTxLabel)}</span></td>
+            <td><span class="ci-history-type ${isPurchase ? 'purchase' : isTransfer ? 'transfer' : ''}">${escapeHtml(pt.type || 'Unavailable')}</span></td>
+            <td class="ci-history-amount">${escapeHtml(formatAmount(pt.amount, pt.currency))}</td>
+            <td class="ci-history-risk ${riskClass}">${riskScore != null && Number.isFinite(riskScore) ? riskScore.toFixed(4) : '—'}</td>
+            <td><span class="ci-history-status ${st ? stClass : ''}">${st ? '<i aria-hidden="true"></i>' : ''}${escapeHtml(stText)}</span></td>
+            <td class="ci-history-date">${historyDate}</td>
+            <td>${historyTxId ? `<button class="ci-history-row-action" type="button" aria-label="View transaction ${escapeHtml(historyTxLabel)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m9 18 6-6-6-6"/></svg></button>` : ''}</td>
           </tr>
         `;
       }).join('');
@@ -383,8 +521,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   const analystEl = document.getElementById('ciAnalystName');
   const openedAgoEl = document.getElementById('ciOpenedAgo');
 
-  if (priorityEl) priorityEl.textContent = toEnglishLabel(reviewCase.priority || 'MEDIUM');
-  if (analystEl) analystEl.textContent = currentUser.email ? currentUser.email.split('@')[0].split(/[._-]+/).map(p => p.charAt(0).toUpperCase() + p.slice(1)).join(' ') : 'Analyst';
+  if (priorityEl) priorityEl.textContent = reviewCase.priority ? toEnglishLabel(reviewCase.priority) : 'Unavailable';
+  if (analystEl) analystEl.textContent = reviewCase.assignedAnalystId || 'Unassigned';
   if (openedAgoEl) openedAgoEl.textContent = formatRelativeAgo(reviewCase.openedAt || openedAt);
 
   function updateSla() {
@@ -408,6 +546,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('ciCopyCaseBtn')?.addEventListener('click', () => copyToClipboard(reviewCase.id));
   document.getElementById('ciCopyTxBtn')?.addEventListener('click', () => copyToClipboard(transactionId));
   document.getElementById('ciCopyDetailTxBtn')?.addEventListener('click', () => copyToClipboard(transactionId));
+  document.getElementById('ciCopyClientAccount')?.addEventListener('click', () => copyToClipboard(c.accountNumber));
+  document.getElementById('ciCopyClientCoords')?.addEventListener('click', () => {
+    if (lat != null && lon != null) copyToClipboard(`${lat}, ${lon}`);
+  });
+  document.getElementById('ciCopyClientDob')?.addEventListener('click', () => copyToClipboard(c.dateOfBirth));
 
   // ── Decision Options ──
   const options = document.querySelectorAll('.ci-option');
@@ -432,8 +575,17 @@ document.addEventListener('DOMContentLoaded', async () => {
   // ── Submit ──
   const btnSubmit = document.getElementById('ciBtnSubmitDecision');
   const selectCode = document.getElementById('ciSelectCode');
+  const reasonCodeHint = document.getElementById('ciReasonCodeHint');
   const decisionGrid = document.querySelector('.ci-decision-grid');
   const decisionIntro = document.querySelector('.ci-decision-intro');
+
+  selectCode?.addEventListener('change', () => {
+    if (reasonCodeHint) {
+      reasonCodeHint.textContent = selectCode.value === 'OTHER'
+        ? 'Explain the specific reason in your decision rationale.'
+        : 'Choose the reason that best supports your decision.';
+    }
+  });
 
   const showDecisionRecorded = (decision, message) => {
     if (decisionGrid) {
@@ -484,6 +636,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   if (['DECISION_PENDING', 'RESOLVED', 'ESCALATED', 'WAITING_FOR_CUSTOMER'].includes(initialStatus) && btnSubmit) btnSubmit.remove();
   const btnConfirm = document.getElementById('ciBtnRequestConfirmation');
+  if (txType !== 'TRANSFER') btnConfirm?.remove();
   const customerConfirmationPending = customerInteractions.some(item => item.interactionType === 'CONFIRMATION' && item.status === 'AWAITING_CUSTOMER' && (!item.expiresAt || new Date(item.expiresAt).getTime() > Date.now()));
   if (['DECISION_PENDING', 'RESOLVED', 'ESCALATED'].includes(initialStatus) || customerConfirmationPending) btnConfirm?.remove();
   if (btnConfirm) btnConfirm.addEventListener('click', async () => {
@@ -508,7 +661,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (!code) { alert('Please select a reason code.'); selectCode.focus(); return; }
       if (text.length < 20) { alert('The rationale must be at least 20 characters.'); ta.focus(); return; }
 
-      const analystId = currentUser.userId || currentUser.email || 'analyst';
+      const analystId = currentUser.userId || currentUser.id;
+      if (!analystId) { alert('Your authenticated analyst ID is unavailable. Please sign in again.'); return; }
       btnSubmit.disabled = true;
       btnSubmit.innerHTML = '<span>Submitting…</span>';
 

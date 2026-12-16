@@ -365,6 +365,7 @@ class AnalystNavbar extends HTMLElement {
               <div id="anNotificationList" style="max-height: 240px; overflow-y: auto;">
                 <div class="an-notif-empty">Loading...</div>
               </div>
+              <a href="notifications.html" class="an-popover-item">View all notifications</a>
             </div>
           </div>
 
@@ -548,7 +549,7 @@ class AnalystNavbar extends HTMLElement {
 
   _applyUserProfile(user) {
     if (!user) return;
-    const displayName = user.fullName || user.name || user.username || formatNameFromEmail(user.email);
+    const displayName = user.fullName || user.name || user.username || (user.role === 'ANALYST' ? 'Analyst' : formatNameFromEmail(user.email));
     const initials = getInitials(displayName);
     const roleLabel =
       user.role === 'ADMIN'
@@ -573,6 +574,10 @@ class AnalystNavbar extends HTMLElement {
         detail: { ...user, displayName, initials, roleLabel }
       })
     );
+  }
+
+  updateProfile(user) {
+    this._applyUserProfile(user);
   }
 
   async _bindProfile() {

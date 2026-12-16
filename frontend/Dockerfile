@@ -31,7 +31,8 @@ FROM nginxinc/nginx-unprivileged:alpine
 
 # Upgrade base OS packages to pull latest security patches (mitigates Alpine CVEs)
 USER root
-RUN apk update && apk upgrade --no-cache && rm -rf /var/cache/apk/*
+ARG SECURITY_REFRESH=0
+RUN echo "OS package refresh ${SECURITY_REFRESH}" && apk update && apk upgrade --no-cache && rm -rf /var/cache/apk/*
 
 # Copy compiled static bundle from builder
 COPY --from=builder /app/dist /usr/share/nginx/html

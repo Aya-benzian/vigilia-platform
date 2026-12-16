@@ -21,8 +21,11 @@ public class TransactionCreateRequest {
     private String currency;
 
     // Feature fields for PURCHASE
+    private UUID merchantId;
     private String category;
     private String merchantName;
+    private String productId;
+    private String productName;
 
     @DecimalMin(value = "-90.0")
     @DecimalMax(value = "90.0")
@@ -60,8 +63,17 @@ public class TransactionCreateRequest {
     public String getCategory() { return category; }
     public void setCategory(String category) { this.category = category; }
 
+    public UUID getMerchantId() { return merchantId; }
+    public void setMerchantId(UUID merchantId) { this.merchantId = merchantId; }
+
     public String getMerchantName() { return merchantName; }
     public void setMerchantName(String merchantName) { this.merchantName = merchantName; }
+
+    public String getProductId() { return productId; }
+    public void setProductId(String productId) { this.productId = productId; }
+
+    public String getProductName() { return productName; }
+    public void setProductName(String productName) { this.productName = productName; }
 
     public Double getMerchantLatitude() { return merchantLatitude; }
     public void setMerchantLatitude(Double merchantLatitude) { this.merchantLatitude = merchantLatitude; }

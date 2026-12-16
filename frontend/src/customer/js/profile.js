@@ -371,6 +371,8 @@ function isPersonalFormDirty() {
   if (fullName !== (c.fullName || '').trim()) return true;
   if (homeCountry !== (c.homeCountry || '').trim().toUpperCase()) return true;
   if (homeCity !== (c.homeCity || '').trim()) return true;
+  const email = document.getElementById('profEmailInput')?.value.trim().toLowerCase() || '';
+  if (email !== String(state.authUser?.email || '').trim().toLowerCase()) return true;
 
   if (state.geoEditUnlocked) {
     const lat = document.getElementById('profLatInput')?.value.trim() || '';
@@ -680,6 +682,8 @@ async function handleSavePersonalInfo(event) {
   const fullName = document.getElementById('profFullNameInput')?.value.trim() || '';
   const homeCountry = document.getElementById('profCountrySelect')?.value.trim().toUpperCase() || '';
   const homeCity = document.getElementById('profCityInput')?.value.trim() || '';
+  const emailInput = document.getElementById('profEmailInput');
+  const email = emailInput?.value.trim() || '';
 
   if (fullName.length < 2 || fullName.length > 200) {
     setPersonalAlert('error', 'Full name must be between 2 and 200 characters.');
@@ -691,6 +695,11 @@ async function handleSavePersonalInfo(event) {
   }
   if (homeCity.length < 1 || homeCity.length > 100) {
     setPersonalAlert('error', 'Home city must be between 1 and 100 characters.');
+    return;
+  }
+  if (!emailInput?.validity.valid || !email) {
+    setPersonalAlert('error', 'Please enter a valid email address.');
+    emailInput?.focus();
     return;
   }
 
@@ -731,11 +740,27 @@ async function handleSavePersonalInfo(event) {
   try {
     const res = await apiClient.patch('/api/v1/customers/me', payload);
     state.customer = unwrap(res);
+    const emailChanged = email.toLowerCase() !== String(state.authUser?.email || '').toLowerCase();
+    if (emailChanged) {
+      try {
+        const authRes = unwrap(await apiClient.patch('/api/v1/auth/me/email', { email }));
+        state.authUser = { ...state.authUser, email: authRes.email };
+        if (authRes.accessToken) VigiliaAuth.updateAccessToken(authRes.accessToken);
+        syncSessionUserProfile(state.customer?.fullName, state.authUser.email, state.customer?.accountNumber);
+      } catch (emailError) {
+        renderIdentityAndKpis();
+        populatePersonalForm();
+        setPersonalAlert('error', `Profile details were saved, but the login email was not changed: ${emailError.message || 'Please try again.'}`);
+        return;
+      }
+    }
     setGeoEditMode(false);
     renderIdentityAndKpis();
     populatePersonalForm();
-    setPersonalAlert('success', 'Your profile has been updated and synced with Customer Service.');
-    showToast('Profile saved successfully');
+    setPersonalAlert('success', emailChanged
+      ? 'Your profile and login email have been updated.'
+      : 'Your profile has been updated and synced with Customer Service.');
+    showToast(emailChanged ? 'Profile and email saved successfully' : 'Profile saved successfully');
   } catch (err) {
     setPersonalAlert('error', err.message || 'Failed to update profile.');
   } finally {
@@ -775,7 +800,7 @@ function wireEvents() {
   document.getElementById('profFormCopyAcctBtn')?.addEventListener('click', copyAccountNumber);
 
   // Personal form tracking & submit
-  ['profFullNameInput', 'profCountrySelect', 'profCityInput', 'profLatInput', 'profLonInput', 'profPopInput'].forEach((id) => {
+  ['profFullNameInput', 'profEmailInput', 'profCountrySelect', 'profCityInput', 'profLatInput', 'profLonInput', 'profPopInput'].forEach((id) => {
     const el = document.getElementById(id);
     el?.addEventListener('input', () => {
       setPersonalAlert(null, '');

@@ -637,7 +637,7 @@ class RiskEvaluationServiceTest {
     }
 
     @Test
-    @DisplayName("E5: Validates decimal inference_ms (Double), rounds to Integer for persistence, ignores negative/NaN")
+    @DisplayName("E5: Validates decimal inference_ms (Double), rounds to Integer for persistence, ignores null/negative/NaN/Infinity/overflow")
     void evaluate_e5_inferenceMsValidatedAndPersistedAsInteger() {
         RiskEvaluationRequest req = buildRequest(new BigDecimal("70.00"));
         DecisionPolicyEntity policy = buildPolicy();
@@ -666,17 +666,19 @@ class RiskEvaluationServiceTest {
         assertThat(saved.getInferenceMs()).isEqualTo(85);
         assertThat(saved.getInferenceMs()).isInstanceOf(Integer.class);
 
-        // Invalid negative inference_ms
-        RiskEvaluationRequest reqNegative = buildRequest(new BigDecimal("75.00"));
-        MlPredictionResponse mlNegative = buildMlResponse(0.05, 0.05);
-        mlNegative.setInference_ms(-10.0);
+        // Invalid values: null, negative, NaN, +/-Infinity, and > Integer.MAX_VALUE overflow
+        for (Double invalidValue : new Double[]{null, -10.0, Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, 1e15}) {
+            RiskEvaluationRequest reqInvalid = buildRequest(new BigDecimal("75.00"));
+            MlPredictionResponse mlInvalid = buildMlResponse(0.05, 0.05);
+            mlInvalid.setInference_ms(invalidValue);
 
-        when(mlClient.predict(any())).thenReturn(mlNegative);
+            when(mlClient.predict(any())).thenReturn(mlInvalid);
 
-        service.evaluate(reqNegative);
+            service.evaluate(reqInvalid);
 
-        RiskEvaluationEntity savedNegative = evalCaptor.getValue();
-        assertThat(savedNegative.getInferenceMs()).isNull();
+            RiskEvaluationEntity savedInvalid = evalCaptor.getValue();
+            assertThat(savedInvalid.getInferenceMs()).isNull();
+        }
     }
 
     @Test
@@ -848,5 +850,43 @@ class RiskEvaluationServiceTest {
         assertThat(approved.getDecision()).isEqualTo(RiskStatus.APPROVED);
         assertThat(approved.getDecisionReason()).isEqualTo("POLICY_APPROVE");
         verify(reviewCaseRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Compatibility: persisted features JSON & customer_activity align with normalized merchantCategory")
+    void evaluate_persistedCategoryMatchesNormalizedFeatureContract() {
+        DecisionPolicyEntity policy = buildPolicy();
+        when(evaluationRepository.existsByTransactionId(any())).thenReturn(false);
+        when(policyRepository.findByTransactionTypeAndIsActiveTrue("PURCHASE")).thenReturn(Optional.of(policy));
+        when(customerActivityService.countTransactionsInLastHour(any())).thenReturn(0L);
+        when(mlClient.predict(any())).thenReturn(buildMlResponse(0.05, 0.05));
+
+        ArgumentCaptor<RiskEvaluationEntity> evalCaptor = ArgumentCaptor.forClass(RiskEvaluationEntity.class);
+        when(evaluationRepository.save(evalCaptor.capture())).thenAnswer(inv -> {
+            RiskEvaluationEntity e = inv.getArgument(0);
+            e.setId(UUID.randomUUID());
+            e.setCreatedAt(Instant.now());
+            return e;
+        });
+
+        // 1. Blank merchantCategory -> "category":"unknown" in features JSON and null in customer_activity
+        RiskEvaluationRequest blankReq = buildRequest(new BigDecimal("60.00"));
+        blankReq.setMerchantCategory("   ");
+        service.evaluate(blankReq);
+
+        assertThat(evalCaptor.getValue().getFeatures()).contains("\"category\":\"unknown\"");
+        verify(customerActivityService).recordActivity(
+                eq(blankReq.getCustomerId()), eq(blankReq.getTransactionId()), eq("PURCHASE"),
+                eq(blankReq.getAmount()), isNull(), isNull(), any(), any(), eq("APPROVED"), any());
+
+        // 2. Padded merchantCategory -> trimmed in both features JSON and customer_activity
+        RiskEvaluationRequest paddedReq = buildRequest(new BigDecimal("65.00"));
+        paddedReq.setMerchantCategory("  groceries  ");
+        service.evaluate(paddedReq);
+
+        assertThat(evalCaptor.getValue().getFeatures()).contains("\"category\":\"groceries\"");
+        verify(customerActivityService).recordActivity(
+                eq(paddedReq.getCustomerId()), eq(paddedReq.getTransactionId()), eq("PURCHASE"),
+                eq(paddedReq.getAmount()), isNull(), eq("groceries"), any(), any(), eq("APPROVED"), any());
     }
 }

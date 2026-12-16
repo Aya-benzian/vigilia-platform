@@ -31,21 +31,21 @@ class AnalystSidebar extends HTMLElement {
           </svg>`
       },
       {
-        id: 'customer-reports',
-        title: 'Customer reports',
-        href: 'customer-reports.html',
-        icon: `
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/>
-          </svg>`
-      },
-      {
         id: 'investigations',
         title: 'My Investigations',
         href: 'case-investigation.html',
         icon: `
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+          </svg>`
+      },
+      {
+        id: 'customer-reports',
+        title: 'Customer reports',
+        href: 'customer-reports.html',
+        icon: `
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/>
           </svg>`
       },
       {
@@ -56,6 +56,16 @@ class AnalystSidebar extends HTMLElement {
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="10"></circle>
             <polyline points="12 6 12 12 16 14"></polyline>
+          </svg>`
+      },
+      {
+        id: 'notifications',
+        title: 'Notifications',
+        href: 'notifications.html',
+        icon: `
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
+            <path d="M10 21h4"></path>
           </svg>`
       },
       {
@@ -88,7 +98,7 @@ class AnalystSidebar extends HTMLElement {
         <div class="sidebar-top-section">
           <!-- Vigilia Brand in Sidebar -->
           <div class="sidebar-brand">
-            <a href="analyst-overview.html" class="brand-link">
+            <a href="/" class="brand-link">
               <img src="${logoUrl}" alt="Vigilia Logo" class="brand-logo-img" />
               <span class="brand-name">Vigilia</span>
             </a>

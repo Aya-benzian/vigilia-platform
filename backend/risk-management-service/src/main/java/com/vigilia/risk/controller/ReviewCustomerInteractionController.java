@@ -40,9 +40,16 @@ public class ReviewCustomerInteractionController {
     }
     @GetMapping("/reports/open")
     public ApiResponse<List<ReviewCustomerInteractionEntity>> openReports(HttpServletRequest req) { requireRole(req, "ANALYST", "ADMIN"); return ApiResponse.of(service.analystItems()); }
+    @GetMapping("/reports")
+    public ApiResponse<List<ReviewCustomerInteractionEntity>> allReports(HttpServletRequest req) { requireRole(req, "ANALYST", "ADMIN"); return ApiResponse.of(service.analystAllReportItems()); }
     @PostMapping("/reports/{id}/resolve")
     public ApiResponse<ReviewCustomerInteractionEntity> resolve(@PathVariable UUID id, @Valid @RequestBody MessageRequest body, HttpServletRequest req) {
         requireRole(req, "ANALYST", "ADMIN"); return ApiResponse.of(service.resolveReport(id, userId(req), body.message));
+    }
+    @PostMapping("/reports/{id}/reopen-review")
+    public ApiResponse<com.vigilia.risk.entity.ReviewCaseEntity> reopenRejectedReport(@PathVariable UUID id, HttpServletRequest req) {
+        requireRole(req, "ANALYST", "ADMIN");
+        return ApiResponse.of(service.reopenRejectedReport(id, userId(req)));
     }
     private UUID userId(HttpServletRequest r) { try { return UUID.fromString(r.getHeader("X-User-Id")); } catch (Exception e) { throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authenticated user is required"); } }
     private void requireRole(HttpServletRequest r, String... accepted) { String role = r.getHeader("X-User-Role"); for (String a: accepted) if (a.equalsIgnoreCase(role)) return; throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Insufficient role"); }

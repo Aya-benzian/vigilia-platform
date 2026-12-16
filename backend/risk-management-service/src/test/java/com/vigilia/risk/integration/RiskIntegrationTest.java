@@ -357,16 +357,22 @@ class RiskIntegrationTest {
                 .andExpect(status().isOk());
 
         // GET by transactionId (wrapped in ApiResponse)
-        mockMvc.perform(get("/api/v1/risk/{transactionId}", txId))
+        mockMvc.perform(get("/api/v1/risk/{transactionId}", txId)
+                        .header("X-User-Role", "CUSTOMER")
+                        .header("X-User-Id", customerId.toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.transactionId", is(txId.toString())))
                 .andExpect(jsonPath("$.data.decision", is(RiskStatus.APPROVED.name())));
+
+        mockMvc.perform(get("/api/v1/risk/{transactionId}", txId))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
     @DisplayName("9. GET /api/v1/risk/{transactionId} with unknown ID returns 404")
     void getByTransactionId_UnknownId_Returns404() throws Exception {
-        mockMvc.perform(get("/api/v1/risk/{transactionId}", UUID.randomUUID()))
+        mockMvc.perform(get("/api/v1/risk/{transactionId}", UUID.randomUUID())
+                        .header("X-User-Role", "ANALYST"))
                 .andExpect(status().isNotFound());
     }
 

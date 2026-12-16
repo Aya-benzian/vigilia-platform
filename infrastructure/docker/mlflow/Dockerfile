@@ -2,7 +2,9 @@ FROM python:3.12-slim-bookworm
 
 # Keep the model runtime aligned with ml/training/requirements.txt so registered
 # sklearn and XGBoost artifacts deserialize with the same library versions.
+ARG SECURITY_REFRESH=0
 RUN apt-get update && \
+    echo "OS package refresh ${SECURITY_REFRESH}" && \
     apt-get upgrade -y --no-install-recommends && \
     apt-get install -y --no-install-recommends libgomp1 && \
     rm -rf /var/lib/apt/lists/*

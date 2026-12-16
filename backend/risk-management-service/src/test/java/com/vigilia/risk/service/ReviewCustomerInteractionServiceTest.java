@@ -15,6 +15,7 @@ import org.springframework.web.client.RestClient;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.time.Instant;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -68,6 +69,7 @@ class ReviewCustomerInteractionServiceTest {
         assertThat(result.getVerificationMethod()).isEqualTo("IN_APP_AUTH");
         assertThat(result.getOtpHash()).isNull();
         assertThat(reviewCase.getStatus()).isEqualTo("WAITING_FOR_CUSTOMER");
+        assertThat(reviewCase.getSlaPausedAt()).isNotNull();
         verify(interactions).save(result);
         server.verify();
     }
@@ -140,6 +142,10 @@ class ReviewCustomerInteractionServiceTest {
         ReviewCaseEntity reviewCase = new ReviewCaseEntity();
         reviewCase.setId(caseId);
         reviewCase.setStatus("WAITING_FOR_CUSTOMER");
+        Instant originalSlaDueAt = Instant.now().plusSeconds(600);
+        Instant slaPausedAt = Instant.now().minusSeconds(300);
+        reviewCase.setSlaDueAt(originalSlaDueAt);
+        reviewCase.setSlaPausedAt(slaPausedAt);
         ReviewCustomerInteractionEntity interaction = new ReviewCustomerInteractionEntity();
         interaction.setTransactionId(UUID.randomUUID());
         interaction.setCustomerId(customerId);
@@ -170,6 +176,9 @@ class ReviewCustomerInteractionServiceTest {
         assertThat(reviewCase.getStatus()).isEqualTo("CLAIMED");
         assertThat(reviewCase.getAssignedAnalystId()).isEqualTo(analystId);
         assertThat(reviewCase.getClaimedAt()).isNotNull();
+        assertThat(reviewCase.getSlaPausedAt()).isNull();
+        assertThat(reviewCase.getSlaDueAt()).isEqualTo(originalSlaDueAt.plus(
+                java.time.Duration.between(slaPausedAt, result.getRespondedAt())));
         server.verify();
     }
 

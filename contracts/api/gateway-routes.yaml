@@ -43,6 +43,20 @@ gatewayRouting:
         - ROLE_CUSTOMER
         - ROLE_ANALYST
         - ROLE_ADMIN
+    - pathPrefix: /api/v1/merchant
+      targetService: http://transaction-service:8083
+      requiredRoles:
+        - ROLE_MERCHANT
+    - pathPrefix: /api/v1/checkout/sessions
+      targetService: http://transaction-service:8083
+      requiredRoles:
+        - ROLE_CUSTOMER
+        - ROLE_MERCHANT
+      description: Merchants create sessions; customers authorize them from their Vigilia wallet; only the owning merchant can read merchant-side status.
+    - pathPrefix: /api/v1/merchants
+      targetService: http://transaction-service:8083
+      requiredRoles:
+        - ROLE_ADMIN
     - pathPrefix: /api/v1/risk/reviews
       targetService: http://risk-management-service:8084
       requiredRoles:

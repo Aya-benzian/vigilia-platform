@@ -604,6 +604,9 @@
       color: #475569;
       cursor: pointer;
       border: 1px solid transparent;
+      padding: 0;
+      background: transparent;
+      font-family: inherit;
     }
 
     .dh-page-num.active {
@@ -626,6 +629,17 @@
       border-radius: 6px;
       color: #94a3b8;
       cursor: pointer;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      font-size: 1.25rem;
+      line-height: 1;
+    }
+
+    .dh-page-nav:disabled,
+    .dh-page-num:disabled {
+      cursor: default;
+      opacity: 0.45;
     }
 
     .dh-page-nav:hover {
@@ -1006,6 +1020,658 @@
       width: 13px !important;
       height: 13px !important;
     }
+
+    /* Compact audit workspace treatment. */
+    .main-stage {
+      padding: 16px 20px 24px;
+      background: #f3f6fb;
+    }
+
+    .dh-workspace-grid {
+      grid-template-columns: minmax(0, 1fr) 300px;
+      gap: 12px;
+      align-items: start;
+    }
+    .dh-workspace-grid.audit-closed { grid-template-columns: minmax(0, 1fr); }
+    .dh-right-panel[hidden] { display: none; }
+
+    .dh-left-stream { gap: 12px; }
+
+    .dh-hero-card {
+      min-height: 48px;
+      padding: 0 2px 2px;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+    }
+
+    .dh-hero-left { gap: 3px; }
+    .dh-hero-title { font-size: 1.45rem; letter-spacing: -0.035em; }
+    .dh-hero-subtext { font-size: 0.78rem; }
+    .dh-hero-graphic { display: none; }
+
+    .dh-filter-bar {
+      min-height: 54px;
+      padding: 8px 10px;
+      border-radius: 11px;
+      gap: 8px;
+    }
+
+    .dh-filter-left { gap: 7px; flex-wrap: nowrap; }
+    .dh-search-box { min-width: 180px; }
+    .dh-search-input, .dh-select-wrap { height: 36px; }
+    .dh-select-wrap { padding: 0 9px; }
+    .dh-select { font-size: 0.76rem; }
+    .dh-filter-right { gap: 7px; }
+    .dh-btn-csv, .dh-btn-ml { height: 36px; padding: 0 10px; font-size: 0.75rem; }
+
+    .dh-kpi-grid { gap: 9px; }
+    .dh-kpi-card {
+      min-height: 68px;
+      padding: 9px 12px;
+      gap: 10px;
+      border-radius: 11px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.025);
+    }
+    .dh-kpi-icon-wrap { width: 34px; height: 34px; }
+    .dh-kpi-icon-wrap svg { width: 17px !important; height: 17px !important; }
+    .dh-kpi-title { font-size: 0.7rem; }
+    .dh-kpi-num { font-size: 1.45rem; }
+    .dh-kpi-rate { font-size: 0.67rem; }
+
+    .dh-table-card {
+      border-radius: 12px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.035);
+    }
+    .dh-table tr.selected-row td:first-child { box-shadow: inset 3px 0 #3b82f6; }
+    .dh-table tbody tr:nth-child(even):not(.selected-row) td { background: #fcfdff; }
+    .dh-table-head {
+      min-height: 42px;
+      padding: 0 13px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border-bottom: 1px solid #e9eef5;
+      color: #17243a;
+    }
+    .dh-table-head svg { width: 15px; height: 15px; color: #334155; }
+    .dh-table-title { margin: 0; font-size: 0.84rem; font-weight: 750; }
+    .dh-record-count {
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #f1f5f9;
+      color: #60718a;
+      font-size: 0.65rem;
+      font-weight: 700;
+    }
+
+    .dh-table { min-width: 920px; }
+    .dh-table th { padding: 9px 8px; font-size: 0.66rem; background: #fbfcfe; }
+    .dh-table td { padding: 9px 8px; font-size: 0.72rem; }
+    .dh-date-d, .dh-case-code { font-size: 0.72rem; }
+    .dh-date-t, .dh-analyst-name { font-size: 0.67rem; }
+    .dh-analyst-avatar { width: 20px; height: 20px; font-size: 0.58rem; }
+    .dh-tag-domain { font-size: 0.61rem; padding: 2px 6px; }
+    .dh-amt-val { font-size: 0.7rem; }
+    .dh-score-val, .dh-score-tau, .dh-reason-code { font-size: 0.69rem; }
+    .dh-pill-dec { padding: 4px 8px; font-size: 0.68rem; }
+    .dh-btn-view { min-height: 28px; padding: 0 9px; font-size: 0.68rem; }
+
+    .dh-pagination-bar {
+      min-height: 44px;
+      padding: 7px 12px;
+      gap: 12px;
+      font-size: 0.68rem;
+    }
+    .dh-pagination-actions { display: flex; align-items: center; gap: 16px; }
+    .dh-page-num, .dh-page-nav { width: 26px; height: 26px; }
+    .dh-page-size {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: #64748b;
+      white-space: nowrap;
+    }
+    .dh-page-size select {
+      height: 27px;
+      padding: 0 20px 0 8px;
+      border: 1px solid #dbe3ee;
+      border-radius: 7px;
+      background: #fff;
+      color: #253247;
+      font: inherit;
+      font-weight: 650;
+    }
+
+    .dh-right-panel { width: 300px; max-width: 300px; }
+    .dh-audit-card {
+      position: sticky;
+      top: 0;
+      max-height: calc(100vh - 104px);
+      overflow-y: auto;
+      gap: 12px;
+      padding: 14px;
+      border-radius: 13px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.035);
+    }
+    .dh-audit-title { font-size: 0.95rem; }
+    .dh-audit-status-pill { padding: 5px 9px; font-size: 0.72rem; }
+    .dh-audit-time { font-size: 0.63rem; }
+    .dh-audit-ids-box { padding: 9px 10px; border-radius: 8px; }
+    .dh-audit-id-lbl { font-size: 0.62rem; }
+    .dh-audit-id-val { font-size: 0.75rem; }
+    .dh-audit-section { gap: 6px; }
+    .dh-audit-sec-title { font-size: 0.73rem; }
+    .dh-audit-summary-p { font-size: 0.69rem; }
+    .dh-insights-grid { gap: 7px; }
+    .dh-insight-subcard { padding: 8px; border-radius: 8px; }
+    .dh-gauge-svg { width: 78px; height: 44px; }
+    .dh-gauge-score { font-size: 1.08rem; }
+    .dh-gauge-sub { font-size: 0.62rem; }
+    .dh-conf-sub-title { font-size: 0.66rem; }
+    .dh-conf-set-txt { font-size: 0.65rem; }
+    .dh-conf-cov-tag { font-size: 0.61rem; }
+    .dh-shap-mini, .dh-just-box { padding: 9px; border-radius: 8px; }
+    .dh-just-quote { font-size: 0.67rem; }
+    .dh-just-lbl-row { font-size: 0.66rem; }
+    .dh-btn-bottom-close { height: 33px; font-size: 0.72rem; }
+
+    @media (max-width: 1180px) {
+      .dh-workspace-grid { grid-template-columns: minmax(0, 1fr) 280px; }
+      .dh-right-panel { width: 280px; max-width: 280px; }
+      .dh-filter-bar { flex-wrap: wrap; }
+      .dh-filter-left { flex-wrap: wrap; }
+    }
+
+    @media (max-width: 900px) {
+      html, body { height: auto; min-height: 100%; overflow: auto; }
+      .app-shell, .app-main-wrapper { height: auto; min-height: 100vh; overflow: visible; }
+      .main-stage { height: auto; overflow: visible; padding: 14px; }
+      .dh-workspace-grid { display: flex; flex-direction: column; }
+      .dh-left-stream, .dh-right-panel { width: 100%; max-width: none; }
+      .dh-audit-card { position: static; max-height: none; }
+      .dh-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .dh-filter-left { width: 100%; }
+      .dh-search-box { flex-basis: 100%; }
+      .dh-pagination-bar { flex-wrap: wrap; }
+    }
+
+    @media (max-width: 560px) {
+      .dh-filter-right { width: 100%; }
+      .dh-filter-right button { flex: 1; justify-content: center; }
+      .dh-kpi-grid { gap: 7px; }
+      .dh-kpi-card { padding: 8px; gap: 7px; }
+      .dh-kpi-icon-wrap { width: 28px; height: 28px; }
+      .dh-kpi-rate { display: none; }
+      .dh-pagination-actions { width: 100%; justify-content: space-between; }
+    }
+
+    /* Decision history polish: clearer hierarchy, calmer surfaces, and stronger focus states. */
+    .main-stage {
+      padding: clamp(14px, 1.4vw, 24px) clamp(14px, 1.55vw, 28px) 30px;
+      background: #f4f7fb;
+    }
+
+    .dh-workspace-grid {
+      grid-template-columns: minmax(0, 1fr) 380px;
+      gap: 14px;
+      align-items: stretch;
+    }
+    .dh-left-stream { display: contents; min-width: 0; }
+    .dh-hero-card, .dh-filter-bar, .dh-kpi-grid, .dh-table-card { grid-column: 1; }
+    .dh-filter-bar { grid-column: 1 / -1; }
+    .dh-right-panel {
+      grid-column: 2;
+      grid-row: 3 / span 2;
+      align-self: stretch;
+      width: 380px;
+      max-width: 380px;
+      min-height: calc(100vh - 160px);
+    }
+    .dh-hero-card { min-height: auto; padding: 2px 2px 1px; }
+    .dh-hero-left { gap: 5px; }
+    .dh-hero-title { font-size: clamp(1.35rem, 1.5vw, 1.65rem); letter-spacing: -0.04em; }
+    .dh-hero-subtext { color: #66758c; font-size: 0.82rem; }
+
+    .dh-filter-bar {
+      padding: 9px 10px;
+      border-color: #dfe6f0;
+      box-shadow: 0 2px 5px rgba(15, 23, 42, 0.025);
+    }
+
+    .dh-filter-left { min-width: 0; gap: 8px; }
+    .dh-search-box { min-width: 210px; }
+    .dh-search-input, .dh-select-wrap { height: 38px; }
+    .dh-search-input { border-color: #dce4ef; }
+    .dh-search-input::placeholder { color: #8a98ad; }
+    .dh-search-input:focus, .dh-select-wrap:focus-within {
+      border-color: #8aa9d5;
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+    }
+    .dh-select-wrap { border-color: #dce4ef; }
+    .dh-select { max-width: 100%; }
+    .dh-btn-csv, .dh-btn-ml { height: 38px; }
+    .dh-btn-csv:focus-visible, .dh-btn-ml:focus-visible, .dh-btn-view:focus-visible,
+    .dh-page-num:focus-visible, .dh-page-nav:focus-visible, .dh-audit-close-btn:focus-visible,
+    .dh-btn-bottom-close:focus-visible {
+      outline: 3px solid rgba(59, 130, 246, 0.28);
+      outline-offset: 2px;
+    }
+
+    .dh-kpi-grid { gap: 10px; align-self: start; margin-bottom: -10px; }
+    .dh-kpi-card {
+      min-width: 0;
+      border-color: #e0e7f0;
+      box-shadow: 0 2px 5px rgba(15, 23, 42, 0.025);
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+    }
+    .dh-kpi-card:hover { border-color: #cbd8e8; box-shadow: 0 5px 14px rgba(15, 23, 42, 0.06); }
+    .dh-kpi-title { color: #66758c; }
+    .dh-kpi-num { letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+
+    .dh-kpi-total-card { --kpi-accent: #16806e; --kpi-icon-bg: #e6f4ef; --kpi-edge: #e1e8ee; --kpi-wash: #ffffff; --kpi-halo: rgba(22, 128, 110, 0.07); }
+    .dh-kpi-approved-card { --kpi-accent: #52719a; --kpi-icon-bg: #eaf0f8; --kpi-edge: #e1e8ee; --kpi-wash: #ffffff; --kpi-halo: rgba(82, 113, 154, 0.07); }
+    .dh-kpi-rejected-card { --kpi-accent: #c75858; --kpi-icon-bg: #fbeaea; --kpi-edge: #e1e8ee; --kpi-wash: #ffffff; --kpi-halo: rgba(199, 88, 88, 0.07); }
+    .dh-kpi-time-card { --kpi-accent: #65758b; --kpi-icon-bg: #edf1f5; --kpi-edge: #e1e8ee; --kpi-wash: #ffffff; --kpi-halo: rgba(101, 117, 139, 0.07); }
+    .dh-kpi-card {
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+      min-height: 76px;
+      padding: 8px 12px;
+      gap: 13px;
+      border: 1px solid var(--kpi-edge);
+      border-radius: 15px;
+      background: linear-gradient(115deg, var(--kpi-wash), #fff 78%);
+      box-shadow: 0 2px 7px rgba(28, 43, 69, 0.035);
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+    }
+    .dh-kpi-card::after {
+      content: "";
+      position: absolute;
+      z-index: 0;
+      right: 13px;
+      bottom: 9px;
+      width: 48px;
+      height: 54px;
+      opacity: 0.09;
+      background: var(--kpi-edge);
+      clip-path: polygon(0 100%, 0 70%, 13% 70%, 13% 100%, 22% 100%, 22% 52%, 35% 52%, 35% 100%, 44% 100%, 44% 31%, 57% 31%, 57% 100%, 66% 100%, 66% 0, 79% 0, 79% 100%, 100% 100%);
+    }
+    .dh-kpi-card:hover { transform: translateY(-1px); border-color: #d2dce8; box-shadow: 0 5px 12px rgba(28, 43, 69, 0.06); }
+    .dh-kpi-icon-wrap {
+      position: relative;
+      z-index: 1;
+      width: 40px;
+      height: 40px;
+      flex: 0 0 40px;
+      border: 1px solid var(--kpi-halo);
+      border-radius: 50%;
+      background: var(--kpi-icon-bg);
+      color: var(--kpi-accent);
+      box-shadow: 0 2px 5px rgba(28, 43, 69, 0.06);
+    }
+    .dh-kpi-icon-wrap svg { width: 19px !important; height: 19px !important; }
+    .dh-kpi-body {
+      position: relative;
+      z-index: 1;
+      min-width: 0;
+      padding-left: 11px;
+      border-left: 1px solid color-mix(in srgb, var(--kpi-edge) 65%, transparent);
+      gap: 3px;
+    }
+    .dh-kpi-title { color: #526176; font-size: 0.8rem; font-weight: 500; }
+    .dh-kpi-num-row { justify-content: flex-start; gap: 10px; }
+    .dh-kpi-num { color: #1b293b; font-size: 1.6rem; font-weight: 650; line-height: 1; }
+    .dh-kpi-rate { max-width: 128px; color: var(--kpi-accent); font-size: 0.73rem; font-weight: 550; line-height: 1.2; }
+    .dh-kpi-time-card .dh-kpi-title { font-size: 0.8rem; white-space: nowrap; }
+    .dh-kpi-time-card .dh-kpi-num { font-size: 1.35rem; white-space: nowrap; letter-spacing: -0.025em; }
+    .dh-kpi-time-card .dh-kpi-rate { max-width: none; font-size: 0.7rem; white-space: nowrap; }
+
+    .dh-table-card {
+      border-color: #dfe6f0;
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.035);
+    }
+    .dh-table-head { min-height: 45px; padding-inline: 15px; }
+    .dh-table-title { font-size: 0.88rem; letter-spacing: -0.015em; }
+    .dh-record-count { padding: 3px 8px; }
+    .dh-table { min-width: 970px; }
+    .dh-table th {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      color: #64748b;
+      font-weight: 600;
+      letter-spacing: 0.025em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .dh-table td { color: #263449; font-weight: 500; }
+    .dh-table-title { font-weight: 650; }
+    .dh-record-count { font-weight: 600; }
+    .dh-date-d, .dh-case-code, .dh-amt-val, .dh-score-val { font-weight: 600; }
+    .dh-analyst-name, .dh-reason-code, .dh-time-cell { font-weight: 500; }
+    .dh-tag-domain, .dh-pill-dec, .dh-btn-view { font-weight: 600; }
+
+    .dh-table-card { background: #fffaf6; border-color: #eadfd6; border-radius: 17px; }
+    .dh-table-head { display: none; }
+    .dh-table-wrap { background: #fffaf6; }
+    .dh-table { border-collapse: separate; border-spacing: 0; background: #fffaf6; }
+    .dh-table th {
+      padding: 12px 9px;
+      border: 0;
+      background: #1d2b40;
+      color: #f8f4ef;
+      font-size: 0.68rem;
+      font-weight: 500;
+      letter-spacing: 0;
+      text-transform: none;
+    }
+    .dh-table th:first-child { border-radius: 10px 0 0 10px; }
+    .dh-table th:last-child { border-radius: 0 10px 10px 0; }
+    .dh-th-label { display: inline-flex; align-items: center; gap: 7px; }
+    .dh-th-label svg { width: 15px; height: 15px; flex: 0 0 auto; color: #e7d6c8; }
+    .dh-table td { padding: 11px 9px; border-bottom: 0; }
+    .dh-table tbody tr td { background: #f8f2ed; }
+    .dh-table tbody tr:nth-child(even) td { background: #fbf7f3; }
+    .dh-table tbody tr + tr td { border-top: 4px solid #fffaf6; }
+    .dh-table tbody tr td:first-child { position: relative; border-radius: 11px 0 0 11px; }
+    .dh-table tbody tr td:first-child::before { display: none; }
+    .dh-table tbody tr td:last-child { border-radius: 0 11px 11px 0; }
+    .dh-table tr.selected-row td { background: #f5e9df; }
+    .dh-table tbody tr:hover:not(.selected-row) td { background: #f3e9e1; }
+    .dh-domain-cell {
+      display: grid;
+      grid-template-columns: 19px auto;
+      grid-template-rows: auto auto;
+      align-items: center;
+      column-gap: 5px;
+      row-gap: 2px;
+    }
+    .dh-domain-icon { grid-row: 1 / span 2; width: 17px; height: 17px; color: #32445c; }
+    .dh-tag-domain { grid-column: 2; font-size: 0.61rem; font-weight: 600; }
+    .dh-amt-val { grid-column: 2; font-size: 0.76rem; }
+    .dh-pill-dec { padding: 5px 10px; font-size: 0.7rem; }
+    .dh-btn-view { border-color: #dfc4af; border-radius: 999px; background: #fffaf6; color: #29384c; }
+    .dh-btn-view:hover, .dh-btn-view.active { border-color: #d5ad90; background: #f8eee6; color: #1d2b40; }
+    .dh-pagination-bar { background: #fffaf6; border-top: 1px solid #eadfd6; }
+    .dh-table tbody tr { transition: background-color 0.14s ease; }
+    .dh-table tbody tr:hover:not(.selected-row) td { background: #f5f8fc; }
+    .dh-table tr.selected-row td { background: #eef5ff; }
+    .dh-table tr.selected-row td:first-child { box-shadow: inset 3px 0 #3478f6; }
+    .dh-case-code { font-variant-numeric: tabular-nums; }
+    .dh-pagination-bar { border-top-color: #e5ebf3; }
+
+    /* Keep the selected row marker singular and aligned with each decision's status. */
+    .dh-table tr.selected-row td { background: #f5e9df; }
+    .dh-table tbody tr td:first-child { padding-left: 9px; }
+    .dh-table tr.selected-row td:first-child { box-shadow: none; }
+    .dh-audit-card::before, .dh-audit-card::after { display: none; }
+
+    .dh-right-panel { min-width: 0; }
+    .dh-audit-card {
+      --audit-ink: #1c2b45;
+      --audit-muted: #718096;
+      --audit-line: #e5e7ee;
+      --audit-warm: #dc2626;
+      height: auto;
+      flex: 1 0 auto;
+      max-height: none;
+      position: static;
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+      padding: 18px 17px 16px;
+      gap: 15px;
+      border: 1px solid #e7e1df;
+      border-radius: 22px;
+      background: linear-gradient(155deg, #fffaf7 0%, #ffffff 46%, #fffdfb 100%);
+      box-shadow: 0 12px 30px rgba(30, 43, 69, 0.09);
+    }
+    .dh-audit-card::before, .dh-audit-card::after {
+      content: "";
+      position: absolute;
+      z-index: -1;
+      pointer-events: none;
+      border: 1px solid rgba(201, 121, 82, 0.24);
+      border-radius: 48% 52% 57% 43%;
+    }
+    .dh-audit-card::before {
+      width: 205px;
+      height: 142px;
+      top: -82px;
+      right: -50px;
+      transform: rotate(24deg);
+      background: linear-gradient(145deg, rgba(201, 121, 82, 0.08), rgba(255,255,255,0));
+    }
+    .dh-audit-card::after {
+      width: 190px;
+      height: 105px;
+      bottom: -79px;
+      left: -75px;
+      transform: rotate(-25deg);
+      background: linear-gradient(25deg, rgba(201, 121, 82, 0.11), rgba(255,255,255,0));
+    }
+    .dh-audit-card > * { position: relative; z-index: 1; }
+    .dh-audit-header {
+      min-height: 30px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(229, 231, 238, 0.75);
+    }
+    .dh-audit-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--audit-ink);
+      font-size: 1.1rem;
+      letter-spacing: -0.03em;
+    }
+    .dh-audit-title .dh-audit-brand-mark {
+      display: block;
+      width: 34px;
+      height: 30px;
+      object-fit: contain;
+      flex: 0 0 auto;
+    }
+    .dh-audit-close-btn { color: #293851; }
+    .dh-audit-close-btn:hover { background: rgba(28, 43, 69, 0.07); }
+    .dh-audit-status-row {
+      min-height: 44px;
+      margin-top: -3px;
+      padding: 6px 9px;
+      border-radius: 14px;
+      background: rgba(245, 240, 239, 0.76);
+    }
+    .dh-audit-status-pill {
+      padding: 7px 11px;
+      font-size: 0.78rem;
+    }
+    .dh-audit-time-wrap {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 7px;
+      color: #34435c;
+      font-size: 0.69rem;
+      white-space: nowrap;
+    }
+    .dh-audit-time-wrap svg { width: 14px; height: 14px; color: #34435c; flex: 0 0 auto; }
+    .dh-audit-time { color: inherit; font: inherit; }
+    .dh-audit-ids-box {
+      gap: 9px;
+      padding: 0;
+      border: 0;
+      background: transparent;
+    }
+    .dh-audit-id-col {
+      flex: 1 1 0;
+      min-width: 0;
+      min-height: 56px;
+      padding: 9px 10px;
+      border: 1px solid #ebe4e3;
+      border-radius: 13px;
+      background: rgba(244, 239, 239, 0.78);
+    }
+    .dh-audit-id-top { display: flex; align-items: center; gap: 7px; }
+    .dh-audit-id-top svg { width: 17px; height: 17px; color: #31425f; flex: 0 0 auto; }
+    .dh-audit-id-lbl { color: #56647b; font-size: 0.67rem; }
+    .dh-audit-id-val { padding-left: 24px; color: var(--audit-ink); font-size: 0.79rem; }
+    .dh-audit-section { min-width: 0; }
+    .dh-audit-sec-title { color: var(--audit-ink); font-size: 0.86rem; gap: 9px; }
+    .dh-audit-sec-title svg { color: #344765; }
+    .dh-audit-summary-section { padding-bottom: 13px; border-bottom: 1px solid var(--audit-line); }
+    .dh-audit-summary-p { padding-left: 25px; color: #4d5b72; font-size: 0.73rem; line-height: 1.5; }
+    .dh-insights-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .dh-insight-subcard {
+      min-height: 124px;
+      padding: 11px 10px;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      background: #fff;
+      box-shadow: 0 3px 9px rgba(28, 43, 69, 0.045);
+    }
+    .dh-insight-subcard:first-child {
+      justify-content: center;
+      border-color: #f0d8d6;
+      background: radial-gradient(ellipse at 50% 100%, rgba(220, 38, 38, 0.07), transparent 67%), linear-gradient(150deg, #fff8f7, #fff 76%);
+    }
+    .dh-insight-subcard:first-child::before {
+      content: none;
+    }
+    .dh-gauge-svg { width: 104px; height: 60px; margin-top: 0; }
+    #auditGaugeFill { stroke: var(--audit-warm) !important; }
+    .dh-gauge-score { margin-top: 0; color: var(--audit-ink); font-size: 1.35rem; }
+    .dh-gauge-sub { display: block; color: #5d6b80; font-size: 0.68rem; }
+    .dh-insight-subcard[style*="justify-content"] {
+      justify-content: center !important;
+      gap: 5px;
+      border-color: #d8e3f3;
+      background: radial-gradient(ellipse at 50% 100%, rgba(73, 117, 185, 0.07), transparent 68%), linear-gradient(150deg, #f5f8ff, #fff 76%);
+    }
+    .dh-conf-sub-title { color: var(--audit-ink); font-size: 0.72rem; margin-bottom: 2px; }
+    .dh-conf-sub-title svg { color: #456da9; }
+    .dh-conf-set-txt { min-width: 42px; margin: 0 0 2px; padding: 3px 9px; border: 1px solid #dce6f5; border-radius: 7px; background: #edf3fd; color: #365b91; font-size: 0.76rem; text-align: center; }
+    .dh-conf-cov-tag { font-size: 0.64rem; line-height: 1.25; }
+    .dh-cov-dot { flex: 0 0 auto; }
+    .dh-conf-cov-tag.is-ambiguous { color: #b4533f; }
+    .dh-conf-cov-tag.is-ambiguous .dh-cov-dot { background: #d36c58; }
+    .dh-conf-cov-tag.is-unavailable { color: #7b8798; }
+    .dh-conf-cov-tag.is-unavailable .dh-cov-dot { background: #98a3b3; }
+    .dh-shap-section {
+      display: flex;
+      flex: 1 0 auto;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .dh-shap-mini {
+      min-height: 54px;
+      flex: 1;
+      justify-content: space-around;
+      gap: 8px;
+      padding: 10px 12px;
+      border: 1px solid #eee8e5;
+      border-radius: 14px;
+      background: rgba(244, 239, 239, 0.72);
+      color: #45546c;
+      font-size: 0.77rem;
+      line-height: 1.4;
+    }
+    .dh-shap-m-row {
+      min-width: 0;
+      grid-template-columns: minmax(0, 1fr) minmax(55px, 1.15fr) 43px;
+      align-items: center;
+      gap: 8px;
+    }
+    .dh-shap-m-feat {
+      min-width: 0;
+      text-align: left;
+      color: #40516b;
+      font-family: inherit;
+      white-space: normal;
+      overflow: visible;
+      overflow-wrap: anywhere;
+      text-overflow: clip;
+      line-height: 1.25;
+    }
+    .dh-shap-m-track { background: rgba(255, 255, 255, 0.88); }
+    .dh-shap-m-val { font-size: 0.67rem; }
+    .dh-shap-m-val.is-positive { color: #c64242; }
+    .dh-shap-m-val.is-negative { color: #14845d; }
+    .dh-just-box { gap: 12px; padding: 0; border: 0; background: transparent; }
+    .dh-just-row { gap: 0; }
+    .dh-just-lbl-row { justify-content: flex-start; gap: 7px; margin-bottom: 5px; color: var(--audit-ink); font-size: 0.76rem; }
+    .dh-just-lbl-row svg { width: 16px; height: 16px; color: #344765; flex: 0 0 auto; }
+    .dh-just-count { margin-left: auto; font-size: 0.62rem; }
+    .dh-just-quote {
+      padding: 10px 11px;
+      border-radius: 12px;
+      background: rgba(244, 239, 239, 0.78);
+      color: #3f4f68;
+      font-size: 0.72rem;
+      line-height: 1.45;
+    }
+    .dh-just-row:first-child .dh-just-quote { border-left: 3px solid #ca805d; }
+    .dh-btn-bottom-close {
+      min-height: 42px;
+      border: 0;
+      border-radius: 12px;
+      background: #1c2b45;
+      color: #fff;
+      box-shadow: 0 5px 12px rgba(28, 43, 69, 0.18);
+      font-size: 0.78rem;
+    }
+    .dh-btn-bottom-close:hover { background: #253955; color: #fff; border-color: transparent; }
+
+    @media (max-width: 1180px) {
+      .dh-workspace-grid { grid-template-columns: minmax(0, 1fr) 340px; }
+      .dh-right-panel { width: 340px; max-width: 340px; }
+      .dh-filter-left { flex-wrap: wrap; }
+      .dh-search-box { flex: 1 1 220px; }
+    }
+
+    @media (max-width: 900px) {
+      .dh-workspace-grid { gap: 14px; }
+      .dh-right-panel { width: 100%; max-width: none; min-height: 0; }
+      .dh-audit-card { height: auto; max-height: none; flex: initial; }
+      .dh-table { min-width: 970px; }
+    }
+
+    @media (max-width: 560px) {
+      .main-stage { padding: 13px 11px 22px; }
+      .dh-hero-title { font-size: 1.3rem; }
+      .dh-hero-subtext { max-width: 32ch; line-height: 1.45; }
+      .dh-filter-bar { padding: 9px; }
+      .dh-filter-left { gap: 7px; }
+      .dh-search-box { flex-basis: 100%; }
+      .dh-select-wrap { flex: 1 1 calc(50% - 4px); min-width: 0; }
+      .dh-select { width: 100%; font-size: 0.72rem; }
+      .dh-kpi-card { min-height: 78px; padding: 10px; gap: 11px; border-radius: 15px; }
+      .dh-kpi-icon-wrap { width: 38px; height: 38px; flex-basis: 38px; }
+      .dh-kpi-icon-wrap svg { width: 19px !important; height: 19px !important; }
+      .dh-kpi-body { padding-left: 9px; gap: 2px; }
+      .dh-kpi-title { font-size: 0.68rem; }
+      .dh-kpi-num { font-size: 1.35rem; }
+      .dh-table-head { padding-inline: 11px; }
+      .dh-pagination-bar { gap: 8px; }
+      .dh-audit-card { padding: 16px 13px 14px; border-radius: 19px; }
+      .dh-audit-status-row { gap: 6px; padding-inline: 7px; }
+      .dh-audit-time-wrap { font-size: 0.61rem; gap: 4px; }
+      .dh-audit-id-col { padding: 8px; }
+      .dh-insights-grid { gap: 7px; }
+      .dh-insight-subcard { min-height: 105px; padding-inline: 7px; }
+      .dh-gauge-svg { width: 98px; }
+      .dh-just-lbl-row { font-size: 0.72rem; }
+    }
+
+    /* Keep the decision table surfaces neutral white. */
+    .dh-table-card, .dh-table-wrap, .dh-table, .dh-pagination-bar { background: #ffffff; }
+    .dh-table-card { border-color: #dfe6f0; }
+    .dh-table tbody tr td, .dh-table tbody tr:nth-child(even) td { background: #ffffff; }
+    .dh-table tbody tr + tr td { border-top: 1px solid #edf1f5; }
+    .dh-table tr.selected-row td { background: #f5f8fc; }
+    .dh-table tbody tr:hover:not(.selected-row) td { background: #f8fafc; }
+    .dh-pagination-bar { border-top-color: #e5ebf3; }
   </style>
 </head>
 <body>
@@ -1083,9 +1749,6 @@
                 <div class="dh-select-wrap">
                   <select class="dh-select" id="filterDecision" aria-label="Filter by decision">
                     <option value="all">All Decisions</option>
-                    <option value="Approved">Approved</option>
-                    <option value="Rejected">Rejected</option>
-                    <option value="Escalated">Escalated</option>
                   </select>
                 </div>
 
@@ -1093,11 +1756,6 @@
                 <div class="dh-select-wrap">
                   <select class="dh-select" id="filterReason" aria-label="Filter by reason code">
                     <option value="all">All Reason Codes</option>
-                    <option value="BENIGN_HIGH_SPENDER">BENIGN_HIGH_SPENDER</option>
-                    <option value="CARD_NOT_PRESENT_FRAUD">CARD_NOT_PRESENT_FRAUD</option>
-                    <option value="UNUSUAL_VELOCITY_SPIKE">UNUSUAL_VELOCITY_SPIKE</option>
-                    <option value="NORMAL_BEHAVIOR">NORMAL_BEHAVIOR</option>
-                    <option value="FRAUD_PATTERN">FRAUD_PATTERN</option>
                   </select>
                 </div>
               </div>
@@ -1118,57 +1776,57 @@
             <!-- 3. KPI Metric Strip (4 Cards) -->
             <section class="dh-kpi-grid">
               <!-- Card 1: Total Decisions -->
-              <div class="dh-kpi-card">
+              <div class="dh-kpi-card dh-kpi-total-card">
                 <div class="dh-kpi-icon-wrap dh-kpi-icon-total">
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
                 </div>
                 <div class="dh-kpi-body">
                   <span class="dh-kpi-title">Total Decisions</span>
                   <div class="dh-kpi-num-row">
-                    <span class="dh-kpi-num">1,248</span>
-                    <span class="dh-kpi-rate dh-kpi-rate-green">↑ +8% vs last month</span>
+                    <span class="dh-kpi-num">—</span>
+                    <span class="dh-kpi-rate dh-kpi-rate-green">Loading</span>
                   </div>
                 </div>
               </div>
 
               <!-- Card 2: Approved -->
-              <div class="dh-kpi-card">
+              <div class="dh-kpi-card dh-kpi-approved-card">
                 <div class="dh-kpi-icon-wrap dh-kpi-icon-app">
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
                 </div>
                 <div class="dh-kpi-body">
                   <span class="dh-kpi-title">Approved</span>
                   <div class="dh-kpi-num-row">
-                    <span class="dh-kpi-num">892</span>
-                    <span class="dh-kpi-rate dh-kpi-rate-green">72%</span>
+                    <span class="dh-kpi-num">—</span>
+                    <span class="dh-kpi-rate dh-kpi-rate-green">Loading</span>
                   </div>
                 </div>
               </div>
 
               <!-- Card 3: Rejected -->
-              <div class="dh-kpi-card">
+              <div class="dh-kpi-card dh-kpi-rejected-card">
                 <div class="dh-kpi-icon-wrap dh-kpi-icon-rej">
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
                 </div>
                 <div class="dh-kpi-body">
                   <span class="dh-kpi-title">Rejected</span>
                   <div class="dh-kpi-num-row">
-                    <span class="dh-kpi-num">301</span>
-                    <span class="dh-kpi-rate dh-kpi-rate-red">24%</span>
+                    <span class="dh-kpi-num">—</span>
+                    <span class="dh-kpi-rate dh-kpi-rate-red">Loading</span>
                   </div>
                 </div>
               </div>
 
-              <!-- Card 4: Escalated -->
-              <div class="dh-kpi-card">
-                <div class="dh-kpi-icon-wrap dh-kpi-icon-esc">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg>
+              <!-- Card 4: Average decision time -->
+              <div class="dh-kpi-card dh-kpi-time-card">
+                <div class="dh-kpi-icon-wrap dh-kpi-icon-time">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>
                 </div>
                 <div class="dh-kpi-body">
-                  <span class="dh-kpi-title">Escalated</span>
+                  <span class="dh-kpi-title">Average Decision Time</span>
                   <div class="dh-kpi-num-row">
-                    <span class="dh-kpi-num">55</span>
-                    <span class="dh-kpi-rate dh-kpi-rate-orange">4%</span>
+                    <span class="dh-kpi-num">—</span>
+                    <span class="dh-kpi-rate">Loading</span>
                   </div>
                 </div>
               </div>
@@ -1176,300 +1834,46 @@
 
             <!-- 4. Audit Log Table Card -->
             <section class="dh-table-card">
+              <div class="dh-table-head">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13"></path><path d="M3 6h.01M3 12h.01M3 18h.01"></path></svg>
+                <h2 class="dh-table-title">Decision Records</h2>
+                <span class="dh-record-count" id="dhRecordsCount">Loading</span>
+              </div>
               <div class="dh-table-wrap">
                 <table class="dh-table" id="dhTable">
                   <thead>
                     <tr>
-                      <th>Decision Date (UTC)</th>
-                      <th>Case / Tx ID</th>
-                      <th>Analyst</th>
-                      <th>Domain &amp; Amount</th>
-                      <th>Initial Score (τ)</th>
-                      <th>Decision</th>
-                      <th>Reason Code</th>
-                      <th>Processing Time</th>
-                      <th style="text-align: right;">Action</th>
+                      <th><span class="dh-th-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M16 3v4M8 3v4M3 10h18"></path></svg><span>Decision Date (UTC)</span></span></th>
+                      <th><span class="dh-th-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v14H4zM8 9h8M8 13h5"></path></svg><span>Case / Tx ID</span></span></th>
+                      <th><span class="dh-th-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg><span>Analyst</span></span></th>
+                      <th><span class="dh-th-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M3 10h18M7 15h3"></path></svg><span>Domain &amp; Amount</span></span></th>
+                      <th><span class="dh-th-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19v-5M10 19V9M16 19V5M22 19V2"></path></svg><span>Initial Risk Score</span></span></th>
+                      <th><span class="dh-th-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"></path><path d="m9 12 2 2 4-4"></path></svg><span>Decision</span></span></th>
+                      <th><span class="dh-th-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m20.6 13.4-8.9 8.9L2 12.6V2h10.6l8 8a2.8 2.8 0 0 1 0 3.4Z"></path><circle cx="7.5" cy="7.5" r="1"></circle></svg><span>Reason Code</span></span></th>
+                      <th><span class="dh-th-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg><span>Time to Decision</span></span></th>
+                      <th style="text-align: right;"><span class="dh-th-label"><span>Action</span></span></th>
                     </tr>
                   </thead>
                   <tbody id="dhTableBody">
-                    <!-- Row 1: Selected by default -->
-                    <tr class="selected-row" data-case="VG-2048" data-tx="TXN-78421" data-dec="Approved" data-score="0.93" data-tau="0.12" data-conf="['legitimate']" data-conf-level="High confidence (95%)" data-time="Nov 21, 2026 • 14:32:08 UTC" data-reason="BENIGN_HIGH_SPENDER" data-summary="Transaction approved as legitimate. Customer behavior matches historical patterns." data-just="Customer profile is consistent, no suspicious behavior detected." data-notes="Confirmed after checking device info.">
-                      <td>
-                        <div class="dh-date-cell">
-                          <span class="dh-date-d">Nov 21, 2026</span>
-                          <span class="dh-date-t">14:32:08</span>
-                        </div>
-                      </td>
-                      <td>
-                        <span class="dh-case-code">VG-2048</span>
-                      </td>
-                      <td>
-                        <div class="dh-analyst-cell">
-                          <div class="dh-analyst-avatar">AB</div>
-                          <span class="dh-analyst-name">Aïcha Belk</span>
-                        </div>
-                      </td>
-                      <td>
-                        <div class="dh-domain-cell">
-                          <span class="dh-tag-domain dh-tag-pur">Purchase</span>
-                          <span class="dh-amt-val">$4,850.00 CAD</span>
-                        </div>
-                      </td>
-                      <td>
-                        <div class="dh-score-cell">
-                          <span class="dh-score-val">0.93</span>
-                          <span class="dh-score-tau">(0.12)</span>
-                        </div>
-                      </td>
-                      <td>
-                        <span class="dh-pill-dec dh-pill-app">
-                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                          <span>Approved</span>
-                        </span>
-                      </td>
-                      <td>
-                        <span class="dh-reason-code">BENIGN_HIGH_SPENDER</span>
-                      </td>
-                      <td>
-                        <div class="dh-time-cell">
-                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-                          <span>2m 15s</span>
-                        </div>
-                      </td>
-                      <td style="text-align: right;">
-                        <button class="dh-btn-view active" type="button">
-                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
-                          <span>View</span>
-                        </button>
-                      </td>
-                    </tr>
-
-                    <!-- Row 2 -->
-                    <tr data-case="VG-2047" data-tx="TXN-78420" data-dec="Rejected" data-score="0.87" data-tau="0.33" data-conf="['fraud']" data-conf-level="High confidence (95%)" data-time="Nov 21, 2026 • 13:47:30 UTC" data-reason="CARD_NOT_PRESENT_FRAUD" data-summary="Transaction rejected. Velocity spike in card not present transactions from unknown IP." data-just="Suspicious overseas IP with velocity anomaly." data-notes="Card flagged for fraud team review.">
-                      <td>
-                        <div class="dh-date-cell">
-                          <span class="dh-date-d">Nov 21, 2026</span>
-                          <span class="dh-date-t">13:47:30</span>
-                        </div>
-                      </td>
-                      <td>
-                        <span class="dh-case-code">VG-2047</span>
-                      </td>
-                      <td>
-                        <div class="dh-analyst-cell">
-                          <div class="dh-analyst-avatar">AB</div>
-                          <span class="dh-analyst-name">Aïcha Belk</span>
-                        </div>
-                      </td>
-                      <td>
-                        <div class="dh-domain-cell">
-                          <span class="dh-tag-domain dh-tag-tra">Transfer</span>
-                          <span class="dh-amt-val">$12,300.00 MAD</span>
-                        </div>
-                      </td>
-                      <td>
-                        <div class="dh-score-cell">
-                          <span class="dh-score-val">0.87</span>
-                          <span class="dh-score-tau">(0.33)</span>
-                        </div>
-                      </td>
-                      <td>
-                        <span class="dh-pill-dec dh-pill-rej">
-                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-                          <span>Rejected</span>
-                        </span>
-                      </td>
-                      <td>
-                        <span class="dh-reason-code">CARD_NOT_PRESENT_FRAUD</span>
-                      </td>
-                      <td>
-                        <div class="dh-time-cell">
-                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-                          <span>3m 42s</span>
-                        </div>
-                      </td>
-                      <td style="text-align: right;">
-                        <button class="dh-btn-view" type="button">
-                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
-                          <span>View</span>
-                        </button>
-                      </td>
-                    </tr>
-
-                    <!-- Row 3 -->
-                    <tr data-case="VG-2046" data-tx="TXN-78415" data-dec="Escalated" data-score="0.76" data-tau="0.12" data-conf="['legitimate', 'fraud']" data-conf-level="Ambiguous zone (coverage guarantee active)" data-time="Nov 21, 2026 • 12:21:17 UTC" data-reason="UNUSUAL_VELOCITY_SPIKE" data-summary="Case escalated to Tier 2 senior investigation team due to statistical ambiguity." data-just="Ambiguous conformal set, require further account verification." data-notes="Sent to senior queue with priority flag.">
-                      <td>
-                        <div class="dh-date-cell">
-                          <span class="dh-date-d">Nov 21, 2026</span>
-                          <span class="dh-date-t">12:21:17</span>
-                        </div>
-                      </td>
-                      <td>
-                        <span class="dh-case-code">VG-2046</span>
-                      </td>
-                      <td>
-                        <div class="dh-analyst-cell">
-                          <div class="dh-analyst-avatar">AB</div>
-                          <span class="dh-analyst-name">Aïcha Belk</span>
-                        </div>
-                      </td>
-                      <td>
-                        <div class="dh-domain-cell">
-                          <span class="dh-tag-domain dh-tag-pur">Purchase</span>
-                          <span class="dh-amt-val">$795.00 CAD</span>
-                        </div>
-                      </td>
-                      <td>
-                        <div class="dh-score-cell">
-                          <span class="dh-score-val">0.76</span>
-                          <span class="dh-score-tau">(0.12)</span>
-                        </div>
-                      </td>
-                      <td>
-                        <span class="dh-pill-dec dh-pill-esc">
-                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg>
-                          <span>Escalated</span>
-                        </span>
-                      </td>
-                      <td>
-                        <span class="dh-reason-code">UNUSUAL_VELOCITY_SPIKE</span>
-                      </td>
-                      <td>
-                        <div class="dh-time-cell">
-                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-                          <span>5m 12s</span>
-                        </div>
-                      </td>
-                      <td style="text-align: right;">
-                        <button class="dh-btn-view" type="button">
-                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
-                          <span>View</span>
-                        </button>
-                      </td>
-                    </tr>
-
-                    <!-- Row 4 -->
-                    <tr data-case="VG-2045" data-tx="TXN-78412" data-dec="Approved" data-score="0.71" data-tau="0.33" data-conf="['legitimate']" data-conf-level="High confidence (95%)" data-time="Nov 21, 2026 • 11:50:03 UTC" data-reason="NORMAL_BEHAVIOR" data-summary="Transaction approved. Verified recurring recipient." data-just="Known beneficiary, client confirmed transaction by SMS." data-notes="No further action needed.">
-                      <td>
-                        <div class="dh-date-cell">
-                          <span class="dh-date-d">Nov 21, 2026</span>
-                          <span class="dh-date-t">11:50:03</span>
-                        </div>
-                      </td>
-                      <td>
-                        <span class="dh-case-code">VG-2045</span>
-                      </td>
-                      <td>
-                        <div class="dh-analyst-cell">
-                          <div class="dh-analyst-avatar">AB</div>
-                          <span class="dh-analyst-name">Aïcha Belk</span>
-                        </div>
-                      </td>
-                      <td>
-                        <div class="dh-domain-cell">
-                          <span class="dh-tag-domain dh-tag-tra">Transfer</span>
-                          <span class="dh-amt-val">$2,200.00 EUR</span>
-                        </div>
-                      </td>
-                      <td>
-                        <div class="dh-score-cell">
-                          <span class="dh-score-val">0.71</span>
-                          <span class="dh-score-tau">(0.33)</span>
-                        </div>
-                      </td>
-                      <td>
-                        <span class="dh-pill-dec dh-pill-app">
-                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                          <span>Approved</span>
-                        </span>
-                      </td>
-                      <td>
-                        <span class="dh-reason-code">NORMAL_BEHAVIOR</span>
-                      </td>
-                      <td>
-                        <div class="dh-time-cell">
-                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-                          <span>1m 58s</span>
-                        </div>
-                      </td>
-                      <td style="text-align: right;">
-                        <button class="dh-btn-view" type="button">
-                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
-                          <span>View</span>
-                        </button>
-                      </td>
-                    </tr>
-
-                    <!-- Row 5 -->
-                    <tr data-case="VG-2044" data-tx="TXN-78409" data-dec="Rejected" data-score="0.79" data-tau="0.12" data-conf="['fraud']" data-conf-level="High confidence (95%)" data-time="Nov 21, 2026 • 10:12:45 UTC" data-reason="FRAUD_PATTERN" data-summary="Card compromised in known data breach, blocked instantly." data-just="Known stolen credential credential stuffing attack." data-notes="Account frozen pending card reissuance.">
-                      <td>
-                        <div class="dh-date-cell">
-                          <span class="dh-date-d">Nov 21, 2026</span>
-                          <span class="dh-date-t">10:12:45</span>
-                        </div>
-                      </td>
-                      <td>
-                        <span class="dh-case-code">VG-2044</span>
-                      </td>
-                      <td>
-                        <div class="dh-analyst-cell">
-                          <div class="dh-analyst-avatar">AB</div>
-                          <span class="dh-analyst-name">Aïcha Belk</span>
-                        </div>
-                      </td>
-                      <td>
-                        <div class="dh-domain-cell">
-                          <span class="dh-tag-domain dh-tag-pur">Purchase</span>
-                          <span class="dh-amt-val">$6,750.00 USD</span>
-                        </div>
-                      </td>
-                      <td>
-                        <div class="dh-score-cell">
-                          <span class="dh-score-val">0.79</span>
-                          <span class="dh-score-tau">(0.12)</span>
-                        </div>
-                      </td>
-                      <td>
-                        <span class="dh-pill-dec dh-pill-rej">
-                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-                          <span>Rejected</span>
-                        </span>
-                      </td>
-                      <td>
-                        <span class="dh-reason-code">FRAUD_PATTERN</span>
-                      </td>
-                      <td>
-                        <div class="dh-time-cell">
-                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-                          <span>4m 20s</span>
-                        </div>
-                      </td>
-                      <td style="text-align: right;">
-                        <button class="dh-btn-view" type="button">
-                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
-                          <span>View</span>
-                        </button>
-                      </td>
-                    </tr>
                   </tbody>
                 </table>
               </div>
 
               <!-- Pagination Footer -->
               <div class="dh-pagination-bar">
-                <span id="dhShowingText">Showing 1–5 of 1,248 decisions</span>
-                <div class="dh-pagination-controls">
-                  <span class="dh-page-nav">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"></polyline></svg>
-                  </span>
-                  <span class="dh-page-num active">1</span>
-                  <span class="dh-page-num">2</span>
-                  <span class="dh-page-num">3</span>
-                  <span class="dh-page-num">4</span>
-                  <span class="dh-page-num">5</span>
-                  <span class="dh-page-nav">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
-                  </span>
+                <span id="dhShowingText">Loading decision history…</span>
+                <div class="dh-pagination-actions">
+                  <div class="dh-pagination-controls"></div>
+                  <label class="dh-page-size" for="dhPageSize">
+                    <span>Rows per page</span>
+                    <select id="dhPageSize" aria-label="Rows per page">
+                      <option value="12" selected>12</option>
+                      <option value="11">11</option>
+                      <option value="10">10</option>
+                      <option value="25">25</option>
+                      <option value="50">50</option>
+                    </select>
+                  </label>
                 </div>
               </div>
             </section>
@@ -1480,7 +1884,10 @@
           <div class="dh-right-panel" id="dhAuditPanel">
             <div class="dh-audit-card">
               <div class="dh-audit-header">
-                <h2 class="dh-audit-title">Audit Details</h2>
+                <h2 class="dh-audit-title">
+                  <img class="dh-audit-brand-mark" src="../assets/vigilia-logo-mark.png" alt="" aria-hidden="true">
+                  <span>Audit Details</span>
+                </h2>
                 <button class="dh-audit-close-btn" id="btnCloseAudit" type="button" aria-label="Close">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
                 </button>
@@ -1489,30 +1896,31 @@
               <!-- Status Pill & UTC Timestamp -->
               <div class="dh-audit-status-row">
                 <span class="dh-audit-status-pill" id="auditStatusPill">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                  <span id="auditStatusText">Approved</span>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                  <span id="auditStatusText">—</span>
                 </span>
-                <span class="dh-audit-time" id="auditTimeText">Nov 21, 2026 • 14:32:08 UTC</span>
+                <span class="dh-audit-time-wrap">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M16 3v4M8 3v4M3 10h18"></path></svg>
+                  <span class="dh-audit-time" id="auditTimeText">—</span>
+                </span>
               </div>
 
               <!-- Case & Tx IDs -->
               <div class="dh-audit-ids-box">
                 <div class="dh-audit-id-col">
-                  <span class="dh-audit-id-lbl">Case ID</span>
-                  <span class="dh-audit-id-val" id="auditCaseId">VG-2048</span>
+                  <span class="dh-audit-id-top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M3 9h18M7 14h4"></path></svg><span class="dh-audit-id-lbl">Case ID</span></span>
+                  <span class="dh-audit-id-val" id="auditCaseId">—</span>
                 </div>
-                <div class="dh-audit-id-col" style="text-align: right;">
-                  <span class="dh-audit-id-lbl">Transaction ID</span>
-                  <span class="dh-audit-id-val" id="auditTxId">TXN-78421</span>
+                <div class="dh-audit-id-col">
+                  <span class="dh-audit-id-top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 7h13l-3-3M17 17H4l3 3M20 7l-3 3M4 17l3-3"></path></svg><span class="dh-audit-id-lbl">Transaction ID</span></span>
+                  <span class="dh-audit-id-val" id="auditTxId">—</span>
                 </div>
               </div>
 
               <!-- Decision Summary -->
-              <div class="dh-audit-section">
-                <div class="dh-audit-sec-title">Decision Summary</div>
-                <p class="dh-audit-summary-p" id="auditSummaryText">
-                  Transaction approved as legitimate. Customer behavior matches historical patterns.
-                </p>
+              <div class="dh-audit-section dh-audit-summary-section">
+                <div class="dh-audit-sec-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"></path><path d="M3 6h.01M3 12h.01M3 18h.01"></path></svg><span>Decision Summary</span></div>
+                <p class="dh-audit-summary-p" id="auditSummaryText">—</p>
               </div>
 
               <!-- Model Insights -->
@@ -1525,12 +1933,11 @@
                 <div class="dh-insights-grid">
                   <!-- Risk Score Semicircle Gauge -->
                   <div class="dh-insight-subcard">
-                    <span class="dh-tau-badge" id="auditTauBadge">τ = 0.12</span>
                     <svg width="90" height="50" class="dh-gauge-svg" viewBox="0 0 100 60">
                       <path d="M 15 52 A 35 35 0 0 1 85 52" fill="none" stroke="#f1f5f9" stroke-width="8" stroke-linecap="round"></path>
-                      <path id="auditGaugeFill" d="M 15 52 A 35 35 0 0 1 85 52" fill="none" stroke="#10b981" stroke-width="8" stroke-linecap="round" stroke-dasharray="110" stroke-dashoffset="7.7"></path>
+                      <path id="auditGaugeFill" d="M 15 52 A 35 35 0 0 1 85 52" fill="none" stroke="#dc2626" stroke-width="8" stroke-linecap="round" stroke-dasharray="110" stroke-dashoffset="110"></path>
                     </svg>
-                    <div class="dh-gauge-score" id="auditScoreVal">0.93</div>
+                    <div class="dh-gauge-score" id="auditScoreVal">—</div>
                     <span class="dh-gauge-sub">Risk Score</span>
                   </div>
 
@@ -1540,88 +1947,23 @@
                       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
                       <span>Conformal Set</span>
                     </div>
-                    <span class="dh-conf-set-txt" id="auditConfSet">['legitimate']</span>
+                    <span class="dh-conf-set-txt" id="auditConfSet">—</span>
                     <div class="dh-conf-cov-tag">
                       <span class="dh-cov-dot"></span>
-                      <span id="auditConfLevel">High confidence (95%)</span>
+                      <span id="auditConfLevel">Not available</span>
                     </div>
                   </div>
                 </div>
               </div>
 
               <!-- SHAP Waterfall Mini -->
-              <div class="dh-audit-section">
+              <div class="dh-audit-section dh-shap-section">
                 <div class="dh-audit-sec-title">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
                   <span>SHAP Top Features</span>
                 </div>
 
-                <div class="dh-shap-mini">
-                  <div class="dh-shap-m-row">
-                    <span class="dh-shap-m-feat">amt</span>
-                    <div class="dh-shap-m-track">
-                      <div class="dh-shap-m-axis"></div>
-                      <div class="dh-shap-m-bar dh-bar-red" style="width: 45%;"></div>
-                    </div>
-                    <span class="dh-shap-m-val" style="color: #dc2626;">+0.38</span>
-                  </div>
-                  <div class="dh-shap-m-row">
-                    <span class="dh-shap-m-feat">hour_of_day</span>
-                    <div class="dh-shap-m-track">
-                      <div class="dh-shap-m-axis"></div>
-                      <div class="dh-shap-m-bar dh-bar-red" style="width: 25%;"></div>
-                    </div>
-                    <span class="dh-shap-m-val" style="color: #dc2626;">+0.19</span>
-                  </div>
-                  <div class="dh-shap-m-row">
-                    <span class="dh-shap-m-feat">category_risk_score</span>
-                    <div class="dh-shap-m-track">
-                      <div class="dh-shap-m-axis"></div>
-                      <div class="dh-shap-m-bar dh-bar-red" style="width: 18%;"></div>
-                    </div>
-                    <span class="dh-shap-m-val" style="color: #dc2626;">+0.14</span>
-                  </div>
-                  <div class="dh-shap-m-row">
-                    <span class="dh-shap-m-feat">merchant_risk</span>
-                    <div class="dh-shap-m-track">
-                      <div class="dh-shap-m-axis"></div>
-                      <div class="dh-shap-m-bar dh-bar-red" style="width: 14%;"></div>
-                    </div>
-                    <span class="dh-shap-m-val" style="color: #dc2626;">+0.11</span>
-                  </div>
-                  <div class="dh-shap-m-row">
-                    <span class="dh-shap-m-feat">card_age_days</span>
-                    <div class="dh-shap-m-track">
-                      <div class="dh-shap-m-axis"></div>
-                      <div class="dh-shap-m-bar dh-bar-green" style="width: 14%;"></div>
-                    </div>
-                    <span class="dh-shap-m-val" style="color: #059669;">-0.11</span>
-                  </div>
-                  <div class="dh-shap-m-row">
-                    <span class="dh-shap-m-feat">customer_age</span>
-                    <div class="dh-shap-m-track">
-                      <div class="dh-shap-m-axis"></div>
-                      <div class="dh-shap-m-bar dh-bar-green" style="width: 12%;"></div>
-                    </div>
-                    <span class="dh-shap-m-val" style="color: #059669;">-0.09</span>
-                  </div>
-                  <div class="dh-shap-m-row">
-                    <span class="dh-shap-m-feat">avg_transaction_30d</span>
-                    <div class="dh-shap-m-track">
-                      <div class="dh-shap-m-axis"></div>
-                      <div class="dh-shap-m-bar dh-bar-green" style="width: 9%;"></div>
-                    </div>
-                    <span class="dh-shap-m-val" style="color: #059669;">-0.07</span>
-                  </div>
-                  <div class="dh-shap-m-row">
-                    <span class="dh-shap-m-feat">country_risk</span>
-                    <div class="dh-shap-m-track">
-                      <div class="dh-shap-m-axis"></div>
-                      <div class="dh-shap-m-bar dh-bar-green" style="width: 8%;"></div>
-                    </div>
-                    <span class="dh-shap-m-val" style="color: #059669;">-0.06</span>
-                  </div>
-                </div>
+                <div class="dh-shap-mini"></div>
               </div>
 
               <!-- Justification & Notes -->
@@ -1629,21 +1971,19 @@
                 <div class="dh-just-box">
                   <div class="dh-just-row">
                     <div class="dh-just-lbl-row">
-                      <span>Analyst Justification :</span>
-                      <span class="dh-just-count">(42 chars)</span>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"></path></svg>
+                      <span>Analyst Justification</span>
+                      <span class="dh-just-count" id="auditJustCount"></span>
                     </div>
-                    <p class="dh-just-quote" id="auditJustText">
-                      "Customer profile is consistent, no suspicious behavior detected."
-                    </p>
+                    <p class="dh-just-quote" id="auditJustText">—</p>
                   </div>
                   <div class="dh-just-row">
                     <div class="dh-just-lbl-row">
-                      <span>Internal Notes :</span>
-                      <span class="dh-just-count">(34 chars)</span>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"></rect><path d="M9 8h6M9 12h6M9 16h4M9 2h6"></path></svg>
+                    <span>Decision Metadata</span>
+                    <span class="dh-just-count"></span>
                     </div>
-                    <p class="dh-just-quote" id="auditNotesText">
-                      "Confirmed after checking device info."
-                    </p>
+                    <p class="dh-just-quote" id="auditNotesText">—</p>
                   </div>
                 </div>
               </div>
