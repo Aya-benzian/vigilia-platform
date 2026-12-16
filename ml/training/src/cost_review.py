@@ -221,6 +221,24 @@ def plot_review_budget_curve(budget_df: pd.DataFrame) -> Path:
     return path
 
 
+def plot_expected_cost_threshold_curve(cost_df: pd.DataFrame, path: Path) -> Path:
+    """Save expected transaction cost against the decision threshold."""
+    if cost_df.empty:
+        raise ValueError("cost_df must contain at least one threshold")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    import matplotlib.pyplot as plt
+
+    fig, ax = plt.subplots(figsize=(8, 5))
+    ax.plot(cost_df["threshold"], cost_df["total_cost"], label="Expected cost")
+    ax.set(xlabel="Fraud probability threshold", ylabel="Expected cost (dataset amount units)")
+    ax.grid(True, alpha=0.25)
+    ax.legend()
+    fig.tight_layout()
+    fig.savefig(path, dpi=160)
+    plt.close(fig)
+    return path
+
+
 def abstention_curve(
     y_true: pd.Series,
     y_prob: np.ndarray,

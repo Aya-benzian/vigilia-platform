@@ -1452,7 +1452,15 @@
           "alerts_per_10000": 50.04345737128791,
           "false_alerts_per_10000": 9.60920756428182,
           "amount_caught_pct": 0.9869243101175283,
-          "fraud_prevalence": 0.004297151247847375
+          "fraud_prevalence": 0.004297151247847375,
+          "missed_fraud_cost": 5222.600000000055,
+          "false_alert_cost": 890.0,
+          "expected_cost": 6112.600000000055,
+          "cost_assumptions": {
+            "missed_fraud": "full transaction amount",
+            "false_alert": 5.0,
+            "reviewed_fraud_review_cost": 0.0
+          }
         },
         {
           "k_pct": 1.0,
@@ -1463,7 +1471,15 @@
           "alerts_per_10000": 100.03293043041691,
           "false_alerts_per_10000": 57.76321401000869,
           "amount_caught_pct": 0.9988379696041909,
-          "fraud_prevalence": 0.004297151247847375
+          "fraud_prevalence": 0.004297151247847375,
+          "missed_fraud_cost": 464.1300000000796,
+          "false_alert_cost": 5350.0,
+          "expected_cost": 5814.130000000079,
+          "cost_assumptions": {
+            "missed_fraud": "full transaction amount",
+            "false_alert": 5.0,
+            "reviewed_fraud_review_cost": 0.0
+          }
         },
         {
           "k_pct": 2.0,
@@ -1474,7 +1490,15 @@
           "alerts_per_10000": 200.01187654867496,
           "false_alerts_per_10000": 157.4182542553134,
           "amount_caught_pct": 0.9993590092820223,
-          "fraud_prevalence": 0.004297151247847375
+          "fraud_prevalence": 0.004297151247847375,
+          "missed_fraud_cost": 256.02000000001465,
+          "false_alert_cost": 14580.0,
+          "expected_cost": 14836.020000000015,
+          "cost_assumptions": {
+            "missed_fraud": "full transaction amount",
+            "false_alert": 5.0,
+            "reviewed_fraud_review_cost": 0.0
+          }
         },
         {
           "k_pct": 5.0,
@@ -1485,7 +1509,15 @@
           "alerts_per_10000": 500.00269921560795,
           "false_alerts_per_10000": 457.13915536145197,
           "amount_caught_pct": 0.9996367168456426,
-          "fraud_prevalence": 0.004297151247847375
+          "fraud_prevalence": 0.004297151247847375,
+          "missed_fraud_cost": 145.10000000002915,
+          "false_alert_cost": 42340.0,
+          "expected_cost": 42485.10000000003,
+          "cost_assumptions": {
+            "missed_fraud": "full transaction amount",
+            "false_alert": 5.0,
+            "reviewed_fraud_review_cost": 0.0
+          }
         },
         {
           "k_pct": 10.0,
@@ -1496,7 +1528,15 @@
           "alerts_per_10000": 1000.0053984312159,
           "false_alerts_per_10000": 957.0878702649011,
           "amount_caught_pct": 0.9999868306726952,
-          "fraud_prevalence": 0.004297151247847375
+          "fraud_prevalence": 0.004297151247847375,
+          "missed_fraud_cost": 5.2600000000085805,
+          "false_alert_cost": 88645.0,
+          "expected_cost": 88650.26000000001,
+          "cost_assumptions": {
+            "missed_fraud": "full transaction amount",
+            "false_alert": 5.0,
+            "reviewed_fraud_review_cost": 0.0
+          }
         }
       ],
       "test_window_2": [
@@ -1509,7 +1549,15 @@
           "alerts_per_10000": 50.04318721658389,
           "false_alerts_per_10000": 4.102785575469661,
           "amount_caught_pct": 0.9694107200424449,
-          "fraud_prevalence": 0.004912545886417621
+          "fraud_prevalence": 0.004912545886417621,
+          "missed_fraud_cost": 15107.85999999993,
+          "false_alert_cost": 380.0,
+          "expected_cost": 15487.85999999993,
+          "cost_assumptions": {
+            "missed_fraud": "full transaction amount",
+            "false_alert": 5.0,
+            "reviewed_fraud_review_cost": 0.0
+          }
         },
         {
           "k_pct": 1.0,
@@ -1520,7 +1568,15 @@
           "alerts_per_10000": 100.03239041243792,
           "false_alerts_per_10000": 51.87864392139927,
           "amount_caught_pct": 0.9964154044894741,
-          "fraud_prevalence": 0.004912545886417621
+          "fraud_prevalence": 0.004912545886417621,
+          "missed_fraud_cost": 1770.4099999999596,
+          "false_alert_cost": 4805.0,
+          "expected_cost": 6575.40999999996,
+          "cost_assumptions": {
+            "missed_fraud": "full transaction amount",
+            "false_alert": 5.0,
+            "reviewed_fraud_review_cost": 0.0
+          }
         },
         {
           "k_pct": 2.0,
@@ -1531,7 +1587,15 @@
           "alerts_per_10000": 200.01079680414597,
           "false_alerts_per_10000": 151.3172101058087,
           "amount_caught_pct": 0.9982861502613296,
-          "fraud_prevalence": 0.004912545886417621
+          "fraud_prevalence": 0.004912545886417621,
+          "missed_fraud_cost": 846.4599999998903,
+          "false_alert_cost": 14015.0,
+          "expected_cost": 14861.45999999989,
+          "cost_assumptions": {
+            "missed_fraud": "full transaction amount",
+            "false_alert": 5.0,
+            "reviewed_fraud_review_cost": 0.0
+          }
         },
         {
           "k_pct": 5.0,
@@ -1542,7 +1606,15 @@
           "alerts_per_10000": 500.0,
           "false_alerts_per_10000": 451.1444612394731,
           "amount_caught_pct": 0.9984384906605659,
-          "fraud_prevalence": 0.004912545886417621
+          "fraud_prevalence": 0.004912545886417621,
+          "missed_fraud_cost": 771.2199999999092,
+          "false_alert_cost": 41785.0,
+          "expected_cost": 42556.21999999991,
+          "cost_assumptions": {
+            "missed_fraud": "full transaction amount",
+            "false_alert": 5.0,
+            "reviewed_fraud_review_cost": 0.0
+          }
         },
         {
           "k_pct": 10.0,
@@ -1553,7 +1625,15 @@
           "alerts_per_10000": 1000.0,
           "false_alerts_per_10000": 951.0904772187432,
           "amount_caught_pct": 0.9984811921361093,
-          "fraud_prevalence": 0.004912545886417621
+          "fraud_prevalence": 0.004912545886417621,
+          "missed_fraud_cost": 750.1299999999577,
+          "false_alert_cost": 88090.0,
+          "expected_cost": 88840.12999999996,
+          "cost_assumptions": {
+            "missed_fraud": "full transaction amount",
+            "false_alert": 5.0,
+            "reviewed_fraud_review_cost": 0.0
+          }
         }
       ],
       "test_window_3": [
@@ -1566,7 +1646,15 @@
           "alerts_per_10000": 50.04318721658389,
           "false_alerts_per_10000": 26.884042323472254,
           "amount_caught_pct": 0.9971337540077239,
-          "fraud_prevalence": 0.0023698985100410277
+          "fraud_prevalence": 0.0023698985100410277,
+          "missed_fraud_cost": 687.9500000000161,
+          "false_alert_cost": 2490.0,
+          "expected_cost": 3177.950000000016,
+          "cost_assumptions": {
+            "missed_fraud": "full transaction amount",
+            "false_alert": 5.0,
+            "reviewed_fraud_review_cost": 0.0
+          }
         },
         {
           "k_pct": 1.0,
@@ -1577,7 +1665,15 @@
           "alerts_per_10000": 100.03239041243792,
           "false_alerts_per_10000": 76.54934139494709,
           "amount_caught_pct": 0.9988392109951189,
-          "fraud_prevalence": 0.0023698985100410277
+          "fraud_prevalence": 0.0023698985100410277,
+          "missed_fraud_cost": 278.6099999999819,
+          "false_alert_cost": 7090.0,
+          "expected_cost": 7368.6099999999815,
+          "cost_assumptions": {
+            "missed_fraud": "full transaction amount",
+            "false_alert": 5.0,
+            "reviewed_fraud_review_cost": 0.0
+          }
         },
         {
           "k_pct": 2.0,
@@ -1588,7 +1684,15 @@
           "alerts_per_10000": 200.01079680414597,
           "false_alerts_per_10000": 176.4197797451954,
           "amount_caught_pct": 0.999889966484983,
-          "fraud_prevalence": 0.0023698985100410277
+          "fraud_prevalence": 0.0023698985100410277,
+          "missed_fraud_cost": 26.409999999986216,
+          "false_alert_cost": 16340.0,
+          "expected_cost": 16366.409999999987,
+          "cost_assumptions": {
+            "missed_fraud": "full transaction amount",
+            "false_alert": 5.0,
+            "reviewed_fraud_review_cost": 0.0
+          }
         },
         {
           "k_pct": 5.0,
@@ -1599,7 +1703,15 @@
           "alerts_per_10000": 500.0,
           "false_alerts_per_10000": 476.40898294104943,
           "amount_caught_pct": 0.999889966484983,
-          "fraud_prevalence": 0.0023698985100410277
+          "fraud_prevalence": 0.0023698985100410277,
+          "missed_fraud_cost": 26.409999999986216,
+          "false_alert_cost": 44125.0,
+          "expected_cost": 44151.40999999999,
+          "cost_assumptions": {
+            "missed_fraud": "full transaction amount",
+            "false_alert": 5.0,
+            "reviewed_fraud_review_cost": 0.0
+          }
         },
         {
           "k_pct": 10.0,
@@ -1610,7 +1722,15 @@
           "alerts_per_10000": 1000.0,
           "false_alerts_per_10000": 976.4089829410494,
           "amount_caught_pct": 0.999889966484983,
-          "fraud_prevalence": 0.0023698985100410277
+          "fraud_prevalence": 0.0023698985100410277,
+          "missed_fraud_cost": 26.409999999986216,
+          "false_alert_cost": 90435.0,
+          "expected_cost": 90461.40999999999,
+          "cost_assumptions": {
+            "missed_fraud": "full transaction amount",
+            "false_alert": 5.0,
+            "reviewed_fraud_review_cost": 0.0
+          }
         }
       ]
     },
@@ -1624,7 +1744,15 @@
         "alerts_per_10000": 50.00728785591279,
         "false_alerts_per_10000": 13.154130054937836,
         "amount_caught_pct": 0.9845455761185752,
-        "fraud_prevalence": 0.0038598644278853163
+        "fraud_prevalence": 0.0038598644278853163,
+        "missed_fraud_cost": 17514.88000000014,
+        "false_alert_cost": 3655.0,
+        "expected_cost": 21169.88000000014,
+        "cost_assumptions": {
+          "missed_fraud": "full transaction amount",
+          "false_alert": 5.0,
+          "reviewed_fraud_review_cost": 0.0
+        }
       },
       {
         "k_pct": 1.0,
@@ -1635,7 +1763,15 @@
         "alerts_per_10000": 100.01457571182559,
         "false_alerts_per_10000": 61.973767317655145,
         "amount_caught_pct": 0.997941604871783,
-        "fraud_prevalence": 0.0038598644278853163
+        "fraud_prevalence": 0.0038598644278853163,
+        "missed_fraud_cost": 2332.830000000134,
+        "false_alert_cost": 17220.0,
+        "expected_cost": 19552.830000000133,
+        "cost_assumptions": {
+          "missed_fraud": "full transaction amount",
+          "false_alert": 5.0,
+          "reviewed_fraud_review_cost": 0.0
+        }
       },
       {
         "k_pct": 2.0,
@@ -1646,7 +1782,15 @@
         "alerts_per_10000": 200.01115671769367,
         "false_alerts_per_10000": 161.7004277341606,
         "amount_caught_pct": 0.9989749186437904,
-        "fraud_prevalence": 0.0038598644278853163
+        "fraud_prevalence": 0.0038598644278853163,
+        "missed_fraud_cost": 1161.7500000002115,
+        "false_alert_cost": 44930.0,
+        "expected_cost": 46091.75000000021,
+        "cost_assumptions": {
+          "missed_fraud": "full transaction amount",
+          "false_alert": 5.0,
+          "reviewed_fraud_review_cost": 0.0
+        }
       },
       {
         "k_pct": 5.0,
@@ -1657,7 +1801,15 @@
         "alerts_per_10000": 500.0008997352979,
         "false_alerts_per_10000": 461.56420781006227,
         "amount_caught_pct": 0.9991681730605212,
-        "fraud_prevalence": 0.0038598644278853163
+        "fraud_prevalence": 0.0038598644278853163,
+        "missed_fraud_cost": 942.7300000001994,
+        "false_alert_cost": 128250.0,
+        "expected_cost": 129192.7300000002,
+        "cost_assumptions": {
+          "missed_fraud": "full transaction amount",
+          "false_alert": 5.0,
+          "reviewed_fraud_review_cost": 0.0
+        }
       },
       {
         "k_pct": 10.0,
@@ -1668,9 +1820,19 @@
         "alerts_per_10000": 1000.0017994705958,
         "false_alerts_per_10000": 961.5291181334451,
         "amount_caught_pct": 0.9993101712035423,
-        "fraud_prevalence": 0.0038598644278853163
+        "fraud_prevalence": 0.0038598644278853163,
+        "missed_fraud_cost": 781.8000000002494,
+        "false_alert_cost": 267170.0,
+        "expected_cost": 267951.8000000002,
+        "cost_assumptions": {
+          "missed_fraud": "full transaction amount",
+          "false_alert": 5.0,
+          "reviewed_fraud_review_cost": 0.0
+        }
       }
-    ]
+    ],
+    "expected_cost_scope": "Expected cost is shown across review budgets using full missed-fraud amount and 5 cost units per false alert.",
+    "combined_total_fraud_amount": 1133324.68
   },
   "expected_cost_by_test_window": {
     "test_window_1": {
@@ -2338,5 +2500,6 @@
       }
     },
     "combined_status": "point_estimate_met_ci_overlaps_below_target"
-  }
+  },
+  "combined_ci_status": "Combined bootstrap CIs were not computed in this saved v2 report; each test window includes confidence intervals. The current v2 writer computes combined CIs with 100 class-stratified bootstrap replicates when evaluation is rerun."
 }
