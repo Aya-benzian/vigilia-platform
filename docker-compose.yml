@@ -60,6 +60,7 @@ services:
       - "${ML_SERVING_PORT:-8000}:8000"
     environment:
       - MLFLOW_TRACKING_URI=http://mlflow:5000
+      - ADMIN_API_KEY=${ML_SERVING_ADMIN_API_KEY:-}
     depends_on:
       mlflow:
         condition: service_healthy
