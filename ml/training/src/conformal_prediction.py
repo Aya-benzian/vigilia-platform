@@ -237,8 +237,10 @@ def evaluate_conformal_sets(
 
 
 def _load_champion_pipeline(domain: str):
-    pkl_name = f"{domain}_champion_pipeline.pkl"
-    pkl_path = ARTIFACTS_DIR / pkl_name
+    # Prefer the isolated chronological-evaluation candidate while retaining
+    # compatibility with previously registered/packaged champion artifacts.
+    versioned_path = ARTIFACTS_DIR / f"{domain}_evaluation_v2_pipeline.pkl"
+    pkl_path = versioned_path if versioned_path.exists() else ARTIFACTS_DIR / f"{domain}_champion_pipeline.pkl"
     if not pkl_path.exists():
         raise FileNotFoundError(f"Champion pipeline file not found: {pkl_path}")
     with open(pkl_path, "rb") as fh:
@@ -246,15 +248,16 @@ def _load_champion_pipeline(domain: str):
 
 
 def _load_data_splits(domain: str) -> tuple[pd.DataFrame, pd.DataFrame, list[str], str]:
+    from chronological_evaluation import chronological_splits
+
     if domain == "purchase":
         full_purchase_path = DATA_INT_DIR / "purchase_features_full_29.parquet"
         if full_purchase_path.exists():
             df_full = pd.read_parquet(full_purchase_path)
-            train_csv_df = df_full[df_full["source_split"] == "train_csv"]
-            test_csv_df = df_full[df_full["source_split"] == "test_csv"]
-            d_cal_conf = train_csv_df.iloc[1_080_000:].reset_index(drop=True)
-            d_test = test_csv_df.reset_index(drop=True)
-            return d_cal_conf, d_test, PURCHASE_COLUMNS_29, "sparkov_purchase_full_chronological_val"
+            splits, test_names = chronological_splits(domain, df_full)
+            d_cal_conf = splits["conformal_calibration"]
+            d_test = pd.concat([splits[name] for name in test_names], ignore_index=True)
+            return d_cal_conf, d_test, PURCHASE_COLUMNS_29, "sparkov_purchase_conformal_calibration_v2"
         data_path = DATA_INT_DIR / "purchase_features_29.parquet"
         feature_cols = PURCHASE_COLUMNS_29
         cal_id = "sparkov_purchase_chronological_part_c"
@@ -262,12 +265,14 @@ def _load_data_splits(domain: str) -> tuple[pd.DataFrame, pd.DataFrame, list[str
         full_transfer_path = DATA_INT_DIR / "transfer_features_full_22.parquet"
         if full_transfer_path.exists():
             df_full = pd.read_parquet(full_transfer_path)
-            _, _, d_cal_conf, d_test = split_chronological(df_full)
+            splits, test_names = chronological_splits(domain, df_full)
+            d_cal_conf = splits["conformal_calibration"]
+            d_test = pd.concat([splits[name] for name in test_names], ignore_index=True)
             return (
                 d_cal_conf,
                 d_test,
                 TRANSFER_COLUMNS_22,
-                "paysim_transfer_full_chronological_part_c",
+                "paysim_transfer_conformal_calibration_v2",
             )
         data_path = DATA_INT_DIR / "transfer_features_22.parquet"
         feature_cols = TRANSFER_COLUMNS_22
@@ -279,17 +284,16 @@ def _load_data_splits(domain: str) -> tuple[pd.DataFrame, pd.DataFrame, list[str
         raise FileNotFoundError(f"Processed dataset not found: {data_path}")
 
     df = pd.read_parquet(data_path)
-    # Split chronologically: Train 60%, Cal_iso 10%, Part_C 15%, Test 15%
-    # D_cal_conf = Part C (strictly independent from Train and Isotonic Cal)
-    # D_test     = Final 15% test set
-    _, _, d_cal_conf, d_test = split_chronological(df)
-    return d_cal_conf, d_test, feature_cols, cal_id
+    splits, test_names = chronological_splits(domain, df)
+    d_cal_conf = splits["conformal_calibration"]
+    d_test = pd.concat([splits[name] for name in test_names], ignore_index=True)
+    return d_cal_conf, d_test, feature_cols, f"{cal_id}_v2"
 
 
 def run_conformal_calibration(
     domain: str,
     alpha: float = DEFAULT_ALPHA,
-    publish_mlflow: bool = True,
+    publish_mlflow: bool = False,
 ) -> dict[str, Any]:
     """
     Run the full offline Split Conformal Prediction calibration and test evaluation
@@ -346,7 +350,11 @@ def run_conformal_calibration(
     )
 
     # 5. Fetch MLflow champion model version & run_id
-    card_path = ARTIFACTS_DIR / f"{domain}_model_card.json"
+    versioned_model = (ARTIFACTS_DIR / f"{domain}_evaluation_v2_pipeline.pkl").exists()
+    card_path = (
+        ARTIFACTS_DIR.parent / "reports" / "chronological_evaluation_v2" / f"{domain}_evaluation_v2_model_card.json"
+        if versioned_model else ARTIFACTS_DIR / f"{domain}_model_card.json"
+    )
     card_data = {}
     if card_path.exists():
         with open(card_path, "r", encoding="utf-8") as fh:
@@ -405,7 +413,11 @@ def run_conformal_calibration(
     }
 
     # Save to local artifacts
-    domain_artifact_path = ARTIFACTS_DIR / f"{domain}_conformal_config.json"
+    domain_artifact_path = (
+        ARTIFACTS_DIR.parent / "reports" / "chronological_evaluation_v2" / f"{domain}_conformal_config.json"
+        if versioned_model else ARTIFACTS_DIR / f"{domain}_conformal_config.json"
+    )
+    domain_artifact_path.parent.mkdir(parents=True, exist_ok=True)
     with open(domain_artifact_path, "w", encoding="utf-8") as fh:
         json.dump(config, fh, indent=2)
     logger.info(f"Saved local artifact to: {domain_artifact_path}")
@@ -473,11 +485,12 @@ def run_conformal_calibration(
 def main():
     parser = argparse.ArgumentParser(description="Calibrate conformal predictors by isolated domain.")
     parser.add_argument("--domain", choices=("purchase", "transfer", "all"), default="all")
+    parser.add_argument("--publish-mlflow", action="store_true", help="Publish metrics to the connected MLflow champion run")
     args = parser.parse_args()
     logger.info("Initializing Split Conformal Prediction calibration...")
     domains = ("purchase", "transfer") if args.domain == "all" else (args.domain,)
     configs = {
-        domain: run_conformal_calibration(domain=domain, alpha=DEFAULT_ALPHA, publish_mlflow=True)
+        domain: run_conformal_calibration(domain=domain, alpha=DEFAULT_ALPHA, publish_mlflow=args.publish_mlflow)
         for domain in domains
     }
 
