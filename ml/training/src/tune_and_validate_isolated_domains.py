@@ -49,7 +49,8 @@ from sklearn.metrics import (
     recall_score,
     roc_auc_score,
 )
-from sklearn.model_selection import StratifiedKFold
+from sklearn.model_selection import TimeSeriesSplit
+from sklearn.base import clone
 from sklearn.neural_network import MLPClassifier
 from sklearn.pipeline import Pipeline
 from sklearn.svm import LinearSVC
@@ -97,13 +98,28 @@ def _extract_scores(estimator: Any, features: np.ndarray) -> np.ndarray:
     return 1.0 / (1.0 + np.exp(-decision))
 
 
-def _evaluate_trial(estimator: Any, x_data: np.ndarray, y_data: np.ndarray, cv: StratifiedKFold) -> float:
-    """Helper executing cross-validated PR-AUC evaluation for an Optuna trial."""
+def _evaluate_trial(estimator: Any, x_data: pd.DataFrame, y_data: np.ndarray, cv: TimeSeriesSplit, domain_name: str) -> float:
+    """Forward-in-time CV; imputation, scaling and encoding are fit inside each fold."""
     fold_scores = []
-    for tr_idx, val_idx in cv.split(x_data, y_data):
-        estimator.fit(x_data[tr_idx], y_data[tr_idx])
-        probs = _extract_scores(estimator, x_data[val_idx])
-        fold_scores.append(average_precision_score(y_data[val_idx], probs))
+    cat_cols = ["merchant_category"] if domain_name == "purchase" else []
+    numeric_cols = [col for col in x_data.columns if col not in cat_cols]
+    for tr_idx, val_idx in cv.split(x_data):
+        y_tr, y_val = y_data[tr_idx], y_data[val_idx]
+        if len(np.unique(y_tr)) < 2 or len(np.unique(y_val)) < 2:
+            continue
+        fold_preprocessor = build_preprocessor(numeric_cols, cat_cols)
+        x_tr = fold_preprocessor.fit_transform(x_data.iloc[tr_idx])
+        x_val = fold_preprocessor.transform(x_data.iloc[val_idx])
+        fold_estimator = clone(estimator)
+        if isinstance(fold_estimator, XGBClassifier):
+            pos = int(y_tr.sum())
+            neg = int(len(y_tr) - pos)
+            fold_estimator.set_params(scale_pos_weight=max(1.0, float(np.sqrt(neg / max(pos, 1)))))
+        fold_estimator.fit(x_tr, y_tr)
+        probs = _extract_scores(fold_estimator, x_val)
+        fold_scores.append(average_precision_score(y_val, probs))
+    if not fold_scores:
+        raise ValueError("No valid forward CV folds contained both classes")
     return float(np.mean(fold_scores))
 
 
@@ -113,14 +129,14 @@ def _evaluate_trial(estimator: Any, x_data: np.ndarray, y_data: np.ndarray, cv: 
 
 def tune_domain_models(
     domain_name: str,
-    x_sub: np.ndarray,
+    x_sub: pd.DataFrame,
     y_sub: np.ndarray,
     scale_pos_weight: float,
     n_trials: int = 15,
 ) -> Dict[str, Dict[str, Any]]:
     """Runs Optuna Bayesian Optimization (TPE Sampler) for all 5 candidate algorithms."""
     logger.info(f"[{domain_name.upper()}] Starting Optuna Hyperparameter Tuning ({n_trials} trials/model)...")
-    cv = StratifiedKFold(n_splits=3, shuffle=True, random_state=SEED)
+    cv = TimeSeriesSplit(n_splits=3)
     best_params: Dict[str, Dict[str, Any]] = {}
 
     # --- 1. XGBoost ---
@@ -137,7 +153,7 @@ def tune_domain_models(
             "random_state": SEED,
             "n_jobs": -1,
         }
-        return _evaluate_trial(XGBClassifier(**params), x_sub, y_sub, cv)
+        return _evaluate_trial(XGBClassifier(**params), x_sub, y_sub, cv, domain_name)
 
     study_xgb = optuna.create_study(direction="maximize", sampler=optuna.samplers.TPESampler(seed=SEED))
     study_xgb.optimize(obj_xgb, n_trials=n_trials)
@@ -156,7 +172,7 @@ def tune_domain_models(
             random_state=SEED,
             n_jobs=-1,
         )
-        return _evaluate_trial(clf, x_sub, y_sub, cv)
+        return _evaluate_trial(clf, x_sub, y_sub, cv, domain_name)
 
     study_rf = optuna.create_study(direction="maximize", sampler=optuna.samplers.TPESampler(seed=SEED))
     study_rf.optimize(obj_rf, n_trials=n_trials)
@@ -171,7 +187,7 @@ def tune_domain_models(
             max_iter=400,
             random_state=SEED,
         )
-        return _evaluate_trial(clf, x_sub, y_sub, cv)
+        return _evaluate_trial(clf, x_sub, y_sub, cv, domain_name)
 
     study_lr = optuna.create_study(direction="maximize", sampler=optuna.samplers.TPESampler(seed=SEED))
     study_lr.optimize(obj_lr, n_trials=min(10, n_trials))
@@ -187,7 +203,7 @@ def tune_domain_models(
             random_state=SEED,
             dual=False,
         )
-        return _evaluate_trial(clf, x_sub, y_sub, cv)
+        return _evaluate_trial(clf, x_sub, y_sub, cv, domain_name)
 
     study_svm = optuna.create_study(direction="maximize", sampler=optuna.samplers.TPESampler(seed=SEED))
     study_svm.optimize(obj_svm, n_trials=min(10, n_trials))
@@ -203,7 +219,7 @@ def tune_domain_models(
             max_iter=25,
             random_state=SEED,
         )
-        return _evaluate_trial(clf, x_sub, y_sub, cv)
+        return _evaluate_trial(clf, x_sub, y_sub, cv, domain_name)
 
     study_mlp = optuna.create_study(direction="maximize", sampler=optuna.samplers.TPESampler(seed=SEED))
     study_mlp.optimize(obj_mlp, n_trials=min(8, n_trials))
@@ -227,15 +243,15 @@ def tune_domain_models(
 
 def run_cross_validation_benchmark(
     domain_name: str,
-    x_matrix: np.ndarray,
+    x_matrix: pd.DataFrame,
     y_vector: np.ndarray,
     best_params: Dict[str, Dict[str, Any]],
     scale_pos_weight: float,
     n_splits: int = 5,
 ) -> Dict[str, np.ndarray]:
     """Runs 5-fold stratified CV on identical folds across all 5 candidates + Dummy."""
-    logger.info(f"[{domain_name.upper()}] Running {n_splits}-Fold Stratified Cross-Validation Benchmark...")
-    cv = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=SEED)
+    logger.info(f"[{domain_name.upper()}] Running {n_splits}-fold forward-time exploratory CV...")
+    cv = TimeSeriesSplit(n_splits=n_splits)
 
     models_map = {
         "xgboost": XGBClassifier(
@@ -273,14 +289,26 @@ def run_cross_validation_benchmark(
 
     fold_scores: Dict[str, List[float]] = {m: [] for m in models_map}
 
-    for fold_i, (tr_idx, val_idx) in enumerate(cv.split(x_matrix, y_vector)):
+    cat_cols = ["merchant_category"] if domain_name == "purchase" else []
+    numeric_cols = [col for col in x_matrix.columns if col not in cat_cols]
+    for fold_i, (tr_idx, val_idx) in enumerate(cv.split(x_matrix)):
         logger.info(f"  Fold {fold_i + 1}/{n_splits} evaluation...")
-        x_tr, y_tr = x_matrix[tr_idx], y_vector[tr_idx]
-        x_v, y_v = x_matrix[val_idx], y_vector[val_idx]
+        y_tr, y_v = y_vector[tr_idx], y_vector[val_idx]
+        if len(np.unique(y_tr)) < 2 or len(np.unique(y_v)) < 2:
+            logger.warning("  Skipping fold %d because a time slice lacks one class", fold_i + 1)
+            continue
+        fold_preprocessor = build_preprocessor(numeric_cols, cat_cols)
+        x_tr = fold_preprocessor.fit_transform(x_matrix.iloc[tr_idx])
+        x_v = fold_preprocessor.transform(x_matrix.iloc[val_idx])
 
         for m_name, model in models_map.items():
-            model.fit(x_tr, y_tr)
-            probs = _extract_scores(model, x_v)
+            fold_model = clone(model)
+            if isinstance(fold_model, XGBClassifier):
+                pos = int(y_tr.sum())
+                neg = int(len(y_tr) - pos)
+                fold_model.set_params(scale_pos_weight=max(1.0, float(np.sqrt(neg / max(pos, 1)))))
+            fold_model.fit(x_tr, y_tr)
+            probs = _extract_scores(fold_model, x_v)
             fold_scores[m_name].append(average_precision_score(y_v, probs))
 
     cv_results = {m: np.array(scores) for m, scores in fold_scores.items()}
@@ -290,6 +318,14 @@ def run_cross_validation_benchmark(
     cv_file = ARTIFACTS_DIR / f"cv_results_{domain_name}.pkl"
     with open(cv_file, "wb") as f:
         pickle.dump(cv_results, f)
+    metadata_file = ARTIFACTS_DIR / f"cv_results_{domain_name}_metadata.json"
+    metadata_file.write_text(json.dumps({
+        "fold_scheme": "TimeSeriesSplit forward-in-time",
+        "preprocessing": "fit separately inside each training fold",
+        "xgboost_class_weight": "sqrt(negative/positive ratio recomputed within each training fold",
+        "purpose": "exploratory model comparison; not a future-period performance estimate",
+        "valid_fold_count": len(next(iter(cv_results.values()))) if cv_results else 0,
+    }, indent=2), encoding="utf-8")
     return cv_results
 
 
@@ -446,14 +482,16 @@ def calibrate_and_select_threshold(
         ("preprocessor", preprocessor),
         ("model", calibrated_model),
     ])
-    pipe_path = ARTIFACTS_DIR / f"{domain_name}_champion_pipeline.pkl"
+    pipe_path = ARTIFACTS_DIR / f"{domain_name}_exploratory_tuned_pipeline.pkl"
     with open(pipe_path, "wb") as f:
         pickle.dump(full_pipe, f)
 
-    threshold_path = ARTIFACTS_DIR / f"threshold_{domain_name}.txt"
+    threshold_path = ARTIFACTS_DIR / f"threshold_{domain_name}_exploratory.txt"
     threshold_path.write_text(f"{optimal_tau:.4f}\n")
 
-    summary_path = ARTIFACTS_DIR / f"{domain_name}_benchmark_summary.json"
+    summary_path = TABLES_DIR / f"{domain_name}_exploratory_tuned_summary.json"
+    summary_path.parent.mkdir(parents=True, exist_ok=True)
+    metrics["evaluation_status"] = "exploratory; do not interpret shuffled-CV scores as future-period estimates"
     with open(summary_path, "w") as f:
         json.dump(metrics, f, indent=2)
 
@@ -478,25 +516,16 @@ def run_isolated_domain_pipeline(
     train_df, cal_df, val_df, test_df = split_chronological(df)
     numeric_cols = [c for c in feature_cols if c not in cat_cols]
 
-    preprocessor = build_preprocessor(numeric_cols, cat_cols)
-    preprocessor.fit(train_df[feature_cols])
-
-    dataset_splits = {
-        "train": (preprocessor.transform(train_df[feature_cols]), train_df["is_fraud"].values),
-        "cal": (preprocessor.transform(cal_df[feature_cols]), cal_df["is_fraud"].values),
-        "val": (preprocessor.transform(val_df[feature_cols]), val_df["is_fraud"].values),
-        "test": (preprocessor.transform(test_df[feature_cols]), test_df["is_fraud"].values),
-    }
-
-    x_train_full, y_train_full = dataset_splits["train"]
+    x_train_full = train_df[feature_cols].reset_index(drop=True)
+    y_train_full = train_df["is_fraud"].to_numpy(dtype=int)
     pos_count = (y_train_full == 1).sum()
     neg_count = (y_train_full == 0).sum()
     spw = max(1.0, float(neg_count) / max(1.0, float(pos_count)))
 
-    sub_n = min(30000, len(y_train_full))
-    skf = StratifiedKFold(n_splits=max(2, len(y_train_full) // sub_n), shuffle=True, random_state=SEED)
-    _, tune_idx = next(skf.split(x_train_full, y_train_full))
-    x_tune, y_tune = x_train_full[tune_idx], y_train_full[tune_idx]
+    # The earliest contiguous training period is used for tuning. Its internal folds
+    # move forward in time; the optional CV figures remain exploratory.
+    tune_n = min(100_000, len(y_train_full))
+    x_tune, y_tune = x_train_full.iloc[:tune_n], y_train_full[:tune_n]
 
     # 1. Optuna Tuning
     best_params = tune_domain_models(domain_name, x_tune, y_tune, scale_pos_weight=spw, n_trials=15)
@@ -507,9 +536,19 @@ def run_isolated_domain_pipeline(
     )
 
     # 3. Statistical Testing
-    _ = run_statistical_validation(domain_name, cv_results, champion_name="xgboost")
+    logger.info("Forward-time CV scores are exploratory and are not passed to shuffled-fold significance testing.")
 
     # 4. Calibration & Final Evaluation
+    # Fit a fresh production preprocessor only after forward-time CV has completed.
+    # Fold-local preprocessors above never see their corresponding validation rows.
+    preprocessor = build_preprocessor(numeric_cols, cat_cols)
+    preprocessor.fit(train_df[feature_cols])
+    dataset_splits = {
+        "train": (preprocessor.transform(train_df[feature_cols]), train_df["is_fraud"].values),
+        "cal": (preprocessor.transform(cal_df[feature_cols]), cal_df["is_fraud"].values),
+        "val": (preprocessor.transform(val_df[feature_cols]), val_df["is_fraud"].values),
+        "test": (preprocessor.transform(test_df[feature_cols]), test_df["is_fraud"].values),
+    }
     _ = calibrate_and_select_threshold(
         domain_name=domain_name,
         preprocessor=preprocessor,

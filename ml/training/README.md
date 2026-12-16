@@ -152,6 +152,21 @@ print(f"Version {latest_version} promoted to @champion")
 
 ## Isolated Domain ML Pipeline (`purchase-v2` & `transfer-v2`)
 
+### Chronological Evaluation v2
+
+Run the natural-rate, task-isolated evaluation with:
+
+```bash
+python src/train_isolated_domains.py --domain all
+python src/transfer_history_ablation.py
+```
+
+The evaluation reserves separate chronological slices for model selection, calibrator fitting, calibrator selection, threshold selection, and conformal calibration. Sparkov's supplied `fraudTest.csv` remains the purchase holdout and is reported as three chronological windows. PaySim reserves its final 15% as three chronological test windows. Neither validation nor test data is resampled.
+
+Reports, reliability plots, and review-budget curves are written under `reports/chronological_evaluation_v2/`. Candidate pipelines use the `*_evaluation_v2_pipeline.pkl` names and do not replace existing champion files. The transfer ablation compares all current history features with a six-feature no-history variant on the same splits.
+
+Optional tuning now uses forward-in-time folds and fits preprocessing within each training fold. Those fold scores are labeled exploratory; use the dedicated chronological test windows for future-period performance estimates.
+
 Purchase and Transfer datasets are built independently. Purchase uses 29 point-in-time features from Sparkov; Transfer uses 22 point-in-time features from PaySim. The full Transfer build reads all 532,909 PaySim rows and hashes sender IDs into a deterministic 3,000-wallet PaySim-only pool. The pool keeps useful multi-day history while producing about 10 prior sender transactions per row in the 24-hour window on average; it never reads Purchase data.
 
 ### Running the End-to-End Pipeline
