@@ -43,6 +43,8 @@ export default defineConfig(({ mode }) => {
         input: {
           main:               'index.html',
           login:              'login.html',
+          hostedCheckout:     'hosted-checkout.html',
+          paymentResult:      'payment-result.html',
           monitor:            'monitor/dashboard.html',
           liveTransactions:   'monitor/live-transactions.html',
           analystOverview:      'analyst/analyst-overview.html',
@@ -50,6 +52,7 @@ export default defineConfig(({ mode }) => {
           analystInvestigation: 'analyst/case-investigation.html',
           analystHistory:       'analyst/decision-history.html',
           analystProfile:       'analyst/analyst-profile.html',
+          analystNotifications: 'analyst/notifications.html',
           analystCustomerReports: 'analyst/customer-reports.html',
           customerOverview:      'customer/overview.html',
           customerWallet:        'customer/wallet.html',
@@ -61,6 +64,7 @@ export default defineConfig(({ mode }) => {
           customerProfile:       'customer/profile.html',
           customerMerchantPay:   'customer/merchant-pay.html',
           customerSecurity:      'customer/security-overview.html',
+          merchantDashboard:     'merchant/dashboard.html',
         },
       },
 

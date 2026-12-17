@@ -153,6 +153,10 @@ components:
         currency:
           $ref: './common-schemas.yaml#/components/schemas/Currency'
         # Feature fields for PURCHASE
+        merchantId:
+          type: string
+          format: uuid
+          description: Registered Vigilia merchant to credit after an approved purchase.
         category:
           type: string
           description: Merchant category (mandatory for PURCHASE).
@@ -161,6 +165,14 @@ components:
           type: string
           description: Name of merchant.
           example: "fraud_Rippin_Toy"
+        productId:
+          type: string
+          maxLength: 100
+          description: Optional merchant product identifier for the payment record.
+        productName:
+          type: string
+          maxLength: 200
+          description: Optional product display name for the payment record.
         merchantLatitude:
           type: number
           format: double

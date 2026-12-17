@@ -11,14 +11,13 @@ import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
 @Repository
 public interface ReviewDecisionRepository extends JpaRepository<ReviewDecisionEntity, UUID> {
 
     @EntityGraph(attributePaths = {"reviewCase", "reviewCase.riskEvaluation"})
-    Optional<ReviewDecisionEntity> findByReviewCaseId(UUID caseId);
+    List<ReviewDecisionEntity> findByReviewCaseIdOrderByCreatedAtDesc(UUID caseId);
 
     @Override
     @EntityGraph(attributePaths = {"reviewCase", "reviewCase.riskEvaluation"})

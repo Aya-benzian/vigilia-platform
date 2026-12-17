@@ -39,6 +39,10 @@ public class TransactionResponse {
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
 
+    /** Explicit transaction identifier alias for consumers that use transactionId. */
+    public UUID getTransactionId() { return id; }
+    public void setTransactionId(UUID transactionId) { this.id = transactionId; }
+
     public UUID getCustomerId() { return customerId; }
     public void setCustomerId(UUID customerId) { this.customerId = customerId; }
 

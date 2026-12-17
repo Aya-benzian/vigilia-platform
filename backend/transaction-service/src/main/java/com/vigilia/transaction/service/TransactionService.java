@@ -45,6 +45,9 @@ public interface TransactionService {
      */
     TransactionResponse resolveAnalystDecision(UUID transactionId, RiskStatus decision, String reason, String analystId);
 
+    /** Re-reserves funds and returns a rejected transaction to manual review. */
+    TransactionResponse reopenRejectedForCustomerReport(UUID transactionId, String analystId, String reason);
+
     /**
      * Top-up / deposit funds into customer wallet using a linked external funding card.
      */

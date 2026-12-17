@@ -1,0 +1,293 @@
+openapi: 3.1.0
+info:
+  title: Vigilia Hosted Checkout API
+  version: 0.1.0
+  description: >-
+    Test-mode contract for a simulated ecommerce platform. Its backend creates a
+    fixed-price checkout session using its Vigilia merchant account. The customer
+    is redirected to Vigilia to authorize payment from their wallet.
+servers:
+  - url: http://localhost:8080
+    description: Local API Gateway (test mode)
+tags:
+  - name: Platform integration
+    description: Endpoints called by the ecommerce platform backend
+  - name: Customer checkout
+    description: Endpoints called by the Vigilia hosted checkout page
+paths:
+  /api/v1/checkout/sessions:
+    post:
+      tags: [Platform integration]
+      summary: Create or retrieve a checkout session for an order
+      description: >-
+        Call from the ecommerce platform backend using a Vigilia merchant user's
+        bearer access token. Do not call this with a token embedded in browser
+        code. The merchant is resolved from that authenticated user; do not send
+        merchantId. externalOrderId is the idempotency key: retrying the same
+        order with identical payment details returns its existing session; trying
+        to reuse that order ID with changed details returns a conflict.
+      operationId: createCheckoutSession
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCheckoutSessionRequest'
+            example:
+              externalOrderId: STORE-1042
+              description: Wireless headphones
+              amount: 120.00
+              currency: USD
+              returnUrl: http://localhost:5174/order-result
+              items:
+                - productId: speaker-01
+                  name: Arc Portable Speaker
+                  quantity: 1
+                  unitAmount: 89.00
+                  imageUrl: http://localhost:3100/images/arc-speaker.jpg
+      responses:
+        '201':
+          description: Session created, or existing matching order session returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckoutSession'
+              example:
+                id: 4c510750-e802-4b61-a76f-18dd89a740e8
+                merchantName: TechStore
+                merchantCategory: ELECTRONICS
+                externalOrderId: STORE-1042
+                description: Wireless headphones
+                amount: 120.00
+                currency: USD
+                status: CREATED
+                transactionId: null
+                createdAt: '2026-12-09T13:00:00Z'
+                expiresAt: '2026-12-09T13:30:00Z'
+                checkoutUrl: http://localhost:5173/hosted-checkout.html?session=4c510750-e802-4b61-a76f-18dd89a740e8
+                returnUrl: http://localhost:5174/order-result
+                items:
+                  - productId: speaker-01
+                    name: Arc Portable Speaker
+                    quantity: 1
+                    unitAmount: 89.00
+                    imageUrl: http://localhost:3100/images/arc-speaker.jpg
+        '400':
+          description: Invalid request, amount precision, currency, or return URL.
+        '401':
+          description: Missing or invalid Vigilia bearer token.
+        '403':
+          description: Authenticated user does not have a merchant profile.
+        '404':
+          description: No merchant profile is linked to the authenticated user.
+  /api/v1/checkout/sessions/{sessionId}:
+    get:
+      tags: [Platform integration, Customer checkout]
+      summary: Read a checkout session and its current payment status
+      description: >-
+        A merchant can read sessions belonging to its own merchant profile. A
+        signed-in Vigilia customer can read a session during checkout. The
+        ecommerce platform should use its authenticated server-side request to
+        confirm the final status; a browser redirect by itself is not proof of
+        payment. There is no webhook in this test-mode contract, so the platform
+        may poll this endpoint after the customer returns.
+      operationId: getCheckoutSession
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Current checkout session state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckoutSession'
+        '401':
+          description: Missing or invalid Vigilia bearer token.
+        '403':
+          description: Merchant does not own the session, or caller is not a customer or merchant.
+        '404':
+          description: Session does not exist.
+  /api/v1/checkout/sessions/{sessionId}/pay:
+    post:
+      tags: [Customer checkout]
+      summary: Authorize payment for the fixed checkout session
+      description: >-
+        Called by the hosted checkout page with the customer's Vigilia bearer
+        token. The request has no amount or merchant fields: Vigilia uses the
+        amount, currency, and merchant saved in the session. The payment goes
+        through Vigilia's existing wallet hold and risk review process.
+      operationId: payCheckoutSession
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Payment submitted; response contains the latest session status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckoutSession'
+        '401':
+          description: Customer must sign in to Vigilia.
+        '403':
+          description: Caller does not have the CUSTOMER role.
+        '404':
+          description: Session does not exist.
+        '400':
+          description: Session expired or could not be submitted in its current state.
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Vigilia access token (JWT)
+  schemas:
+    CreateCheckoutSessionRequest:
+      type: object
+      additionalProperties: false
+      required: [externalOrderId, description, amount, currency, returnUrl]
+      properties:
+        externalOrderId:
+          type: string
+          minLength: 1
+          maxLength: 120
+          description: Platform's unique order identifier; reused for safe retries.
+        description:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Order summary shown on Vigilia checkout.
+        amount:
+          type: number
+          exclusiveMinimum: 0
+          multipleOf: 0.01
+          description: Fixed order total to charge, including tax and shipping, in the requested currency.
+          examples: [120.00]
+        currency:
+          type: string
+          pattern: '^[A-Za-z]{3}$'
+          description: Three-letter ISO 4217 currency code; Vigilia normalizes it to uppercase.
+          examples: [USD]
+        returnUrl:
+          type: string
+          format: uri
+          description: >-
+            Absolute HTTP or HTTPS platform URL. When the customer returns, Vigilia
+            appends checkout_session_id and external_order_id. The platform must
+            query the authenticated status endpoint; it must not trust a result
+            status from browser query parameters. Demo mode accepts HTTP for local
+            development; deployment must restrict this URL to registered merchant
+            origins.
+        items:
+          type: array
+          minItems: 1
+          maxItems: 100
+          description: >-
+            Optional item display snapshots. Prices and images are display data;
+            the session amount above is the amount charged. If omitted, Vigilia
+            displays the session description as a single item.
+          items:
+            $ref: '#/components/schemas/CheckoutItem'
+    CheckoutItem:
+      type: object
+      additionalProperties: false
+      required: [name, quantity, unitAmount]
+      properties:
+        productId:
+          type: string
+          maxLength: 100
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        quantity:
+          type: integer
+          minimum: 1
+        unitAmount:
+          type: number
+          minimum: 0
+          multipleOf: 0.01
+        imageUrl:
+          type: string
+          format: uri
+          maxLength: 2048
+          description: Public HTTPS image URL; local HTTP URLs are accepted in development.
+    CheckoutSession:
+      type: object
+      required:
+        - id
+        - merchantName
+        - merchantCategory
+        - externalOrderId
+        - description
+        - amount
+        - currency
+        - status
+        - createdAt
+        - expiresAt
+        - checkoutUrl
+        - returnUrl
+        - items
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Vigilia session ID; use this to query status.
+        merchantName:
+          type: string
+        merchantCategory:
+          type: string
+        externalOrderId:
+          type: string
+          description: Echo of the platform order ID.
+        description:
+          type: string
+        amount:
+          type: number
+          examples: [120.00]
+        currency:
+          type: string
+          examples: [USD]
+        status:
+          $ref: '#/components/schemas/CheckoutStatus'
+        transactionId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Vigilia transaction ID, null until the customer submits payment.
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        checkoutUrl:
+          type: string
+          format: uri
+          description: Redirect the customer here to sign in and authorize the payment.
+        returnUrl:
+          type: string
+          format: uri
+          description: Platform return destination with checkout_session_id and external_order_id appended by Vigilia.
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CheckoutItem'
+    CheckoutStatus:
+      type: string
+      enum: [CREATED, PROCESSING, PENDING, PENDING_REVIEW, APPROVED, REJECTED, EXPIRED]

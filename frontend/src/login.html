@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Log in — Vigilia</title>
   <meta name="description" content="Sign in to your Vigilia account — Resilient FinTech Fraud and Risk Detection Platform." />
+  <meta name="referrer" content="no-referrer" />
   <link rel="icon" type="image/png" href="favicon.png" />
   <link rel="shortcut icon" href="favicon.ico" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -665,6 +666,94 @@
       color: #166534;
     }
 
+    .reset-flow { display: none; }
+    .login-stage.reset-mode {
+      max-width: 1640px;
+      grid-template-columns: minmax(0, 1fr) minmax(620px, 680px);
+      gap: clamp(2.5rem, 4vw, 4.5rem);
+    }
+    .login-stage.reset-mode .form-card {
+      max-width: 680px;
+      min-height: clamp(680px, 76vh, 780px);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: clamp(2rem, 3vh, 2.6rem) clamp(2.6rem, 3.5vw, 3.2rem);
+      border-radius: 26px;
+    }
+    .login-stage.reset-mode .reset-flow { max-width: 100%; }
+    .login-stage.reset-mode .reset-back-link { margin-bottom: 2.4rem; }
+    .login-stage.reset-mode .reset-progress { margin-bottom: 2.8rem; }
+    .login-stage.reset-mode .reset-step { font-size: .82rem; }
+    .login-stage.reset-mode .reset-step-number { width: 34px; height: 34px; font-size: .86rem; }
+    .login-stage.reset-mode .reset-step:not(:last-child)::after { top: 16px; }
+    .login-stage.reset-mode .reset-step.active::before { bottom: -12px; }
+    .login-stage.reset-mode .reset-state .form-header-block { margin-bottom: 2rem; }
+    .login-stage.reset-mode .reset-state .form-main-title { font-size: clamp(2.15rem, 2.8vw, 2.55rem); }
+    .login-stage.reset-mode .reset-copy { font-size: 1.08rem; line-height: 1.75; margin-top: -.25rem; }
+    .login-stage.reset-mode .reset-state .field-group { margin-bottom: 2rem; }
+    .login-stage.reset-mode .reset-state .field-label { font-size: .98rem; margin-bottom: .65rem; }
+    .login-stage.reset-mode .reset-state .input-wrapper { height: 66px; }
+    .login-stage.reset-mode .reset-state .input-wrapper input { font-size: 1rem; }
+    .login-stage.reset-mode .reset-password-input { height: 66px; padding: 0 1.1rem; font-size: 1rem; }
+    .login-stage.reset-mode .reset-state .btn-primary-auth,
+    .login-stage.reset-mode .reset-secondary-action { min-height: 64px; font-size: 1.05rem; }
+    .login-stage.reset-mode .reset-footer { margin-top: 2.2rem; font-size: .94rem; }
+    .reset-back-link {
+      display: inline-flex; align-items: center; gap: .5rem; color: var(--text-muted);
+      font-size: .92rem; font-weight: 600; text-decoration: none; margin-bottom: 2rem;
+    }
+    .reset-back-link:hover { color: var(--navy); }
+    .reset-progress { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 0 2.35rem; }
+    .reset-step { position: relative; text-align: center; color: var(--text-subtle); font-size: .76rem; }
+    .reset-step:not(:last-child)::after {
+      content: ''; position: absolute; height: 1px; background: var(--border-color);
+      left: 62%; right: -38%; top: 15px; z-index: 0;
+    }
+    .reset-step-number {
+      position: relative; z-index: 1; display: grid; place-items: center; width: 31px; height: 31px;
+      border-radius: 50%; margin: 0 auto .45rem; color: var(--navy-light); background: #edf2f6;
+      border: 1px solid #c8d4df; font-size: .8rem; font-weight: 700;
+    }
+    .reset-step.active { color: var(--navy); font-weight: 600; }
+    .reset-step.active .reset-step-number {
+      color: white; background: var(--navy); border-color: var(--navy);
+    }
+    .reset-step.complete .reset-step-number {
+      color: white; background: var(--copper); border-color: var(--copper);
+    }
+    .reset-step.active::before {
+      content: ''; position: absolute; bottom: -10px; height: 2px; background: var(--copper); left: 8%; right: 8%;
+    }
+    .reset-copy { color: var(--text-muted); margin: -.45rem 0 1.75rem; line-height: 1.6; }
+    .reset-state { display: none; }
+    .reset-state.active { display: block; }
+    .reset-state .btn-primary-auth { margin-top: .4rem; }
+    .reset-secondary-action { width: 100%; height: 52px; margin-top: 1rem; border: 1px solid #ccd5de; border-radius: 10px; color: var(--navy); font-weight: 600; }
+    .reset-secondary-action:hover { border-color: var(--copper); background: #fdfbf7; }
+    .reset-footer { text-align: center; margin-top: 2rem; color: var(--text-subtle); font-size: .88rem; }
+    .reset-footer button { color: var(--copper-hover); font-weight: 600; }
+    .reset-request-state { text-align: center; }
+    .reset-request-state .reset-illustration {
+      display: block; width: 160px; height: 120px; margin: 0 auto .9rem;
+    }
+    .reset-request-state .form-header-block { margin-bottom: 1.7rem; }
+    .reset-request-state .form-main-title { font-size: clamp(1.85rem, 2.6vw, 2.25rem); margin-bottom: .45rem; }
+    .reset-request-state .copper-text { color: var(--copper); }
+    .reset-request-state .reset-copy { max-width: 510px; margin: 0 auto; }
+    .reset-request-state .reset-privacy-note {
+      display: flex; align-items: center; justify-content: center; gap: .45rem;
+      margin: .7rem auto 0; color: var(--text-subtle); font-size: .78rem; line-height: 1.45;
+    }
+    .reset-request-state .reset-privacy-note svg { width: 15px; height: 15px; flex: 0 0 auto; }
+    .reset-request-state form { text-align: left; }
+    .reset-request-state .reset-footer { display: flex; align-items: center; justify-content: center; gap: .75rem; }
+    .reset-request-state .reset-footer::before,
+    .reset-request-state .reset-footer::after { content: ''; height: 1px; flex: 1; background: var(--border-color); }
+    .reset-password-input { width: 100%; height: 56px; border: 1px solid var(--border-color); border-radius: 12px; padding: 0 1rem; font: inherit; color: var(--navy); }
+    .reset-password-input:focus { outline: none; border-color: var(--copper); box-shadow: 0 0 0 3px rgba(198,122,82,.12); }
+    .password-hint { font-size: .78rem; color: var(--text-subtle); margin-top: .45rem; }
+
     @keyframes alertSlideIn {
       from {
         opacity: 0;
@@ -685,6 +774,11 @@
         padding: 3.5rem 2rem 2.5rem;
         min-height: auto;
       }
+      .login-stage.reset-mode {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 3rem;
+        max-width: 860px;
+      }
       .left-section {
         max-width: 580px;
         margin: 0 auto;
@@ -697,6 +791,7 @@
         max-width: 565px;
         margin: 0 auto;
       }
+      .login-stage.reset-mode .right-section { max-width: 720px; }
     }
 
     @media (max-width: 640px) {
@@ -725,6 +820,16 @@
         padding: 2rem 1.4rem;
         border-radius: 16px;
       }
+      .login-stage.reset-mode .form-card {
+        min-height: 0;
+        display: block;
+        padding: 2rem 1.4rem;
+        border-radius: 16px;
+      }
+      .login-stage.reset-mode .reset-back-link { margin-bottom: 2rem; }
+      .login-stage.reset-mode .reset-progress { margin-bottom: 2.2rem; }
+      .login-stage.reset-mode .reset-step { font-size: .66rem; }
+      .login-stage.reset-mode .reset-copy { font-size: .96rem; }
     }
   </style>
 </head>
@@ -848,8 +953,91 @@
           <button type="button" class="tab-button" id="tab-signup" onclick="switchTab('signup')">Sign up</button>
         </div>
 
+        <div class="reset-flow" id="reset-flow" aria-live="polite">
+          <button class="reset-back-link" type="button" onclick="exitResetMode()">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/><path d="M20 12H9"/></svg>
+            Back to login
+          </button>
+          <div class="reset-progress" aria-label="Password reset progress">
+            <div class="reset-step active" data-reset-step="1"><span class="reset-step-number">1</span>Request reset</div>
+            <div class="reset-step" data-reset-step="2"><span class="reset-step-number">2</span>Verify identity</div>
+            <div class="reset-step" data-reset-step="3"><span class="reset-step-number">3</span>New password</div>
+            <div class="reset-step" data-reset-step="4"><span class="reset-step-number">4</span>Done</div>
+          </div>
+          <div id="reset-notice" class="auth-alert" style="display:none" role="status" aria-live="polite"><span class="auth-alert-icon" id="reset-notice-icon"></span><span class="auth-alert-text" id="reset-notice-text"></span></div>
+
+          <section class="reset-state reset-request-state active" id="reset-request-state">
+            <svg class="reset-illustration" viewBox="0 0 190 140" fill="none" role="img" aria-label="Secure password reset email">
+              <ellipse cx="94" cy="74" rx="76" ry="52" fill="#F5F0EA"/>
+              <circle cx="42" cy="58" r="4" fill="#C67A52"/><circle cx="151" cy="89" r="3" fill="#C67A52"/>
+              <path d="M29 42l-9-4m12-7-4-9m20 12 4-8" stroke="#C67A52" stroke-width="2" stroke-linecap="round"/>
+              <path d="M132 29 157 12l-7 27-7-9-11-1Z" fill="#C67A52"/>
+              <path d="m143 30 7 9 2-10" stroke="#A85D39" stroke-width="1.5" stroke-linejoin="round"/>
+              <rect x="45" y="47" width="92" height="62" rx="10" fill="#0D2137"/>
+              <path d="m49 54 42 32 42-32" stroke="#D8E0E8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="m49 101 28-23m56 23L105 78" stroke="#728394" stroke-width="2" stroke-linecap="round"/>
+              <path d="m143 72 17 7v14c0 12-8 20-17 25-9-5-17-13-17-25V79l17-7Z" fill="white" stroke="#D9E2E9" stroke-width="2"/>
+              <path d="m136 93 5 5 10-11" stroke="#0D2137" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="113" cy="42" r="3" fill="#E7A47D"/><circle cx="31" cy="90" r="2.5" fill="#9DB6C9"/>
+            </svg>
+            <div class="form-header-block">
+              <h3 class="form-main-title">Forgot your <span class="copper-text">password?</span></h3>
+              <p class="reset-copy">Enter the email address linked to your Vigilia account.</p>
+              <div class="reset-privacy-note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>For your security, we don’t disclose whether an account exists.</div>
+            </div>
+            <form id="reset-request-form" autocomplete="on">
+              <div class="field-group">
+                <label class="field-label" for="reset-email">Email address</label>
+                <div class="input-wrapper">
+                  <span class="input-icon-svg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg></span>
+                  <input id="reset-email" name="email" type="email" placeholder="you@company.com" autocomplete="email" required />
+                </div>
+              </div>
+              <button type="submit" class="btn-primary-auth" id="reset-request-button"><span>Send reset link</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></button>
+            </form>
+            <div class="reset-footer">Remember your password? <button type="button" onclick="exitResetMode()">Log in</button></div>
+          </section>
+
+          <section class="reset-state" id="reset-sent-state">
+            <div class="form-header-block">
+              <h3 class="form-main-title">Check your email</h3>
+              <p class="reset-copy">If an account exists for <strong id="reset-email-display"></strong>, we’ve sent a secure password reset link. The link expires in 30 minutes.</p>
+            </div>
+            <button type="button" class="btn-primary-auth" id="resend-reset-button"><span>Send another link</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7v5h-5"/><path d="M4 17v-5h5"/><path d="M5.6 9a7 7 0 0 1 11.5-2L20 12M4 12l2.9 5a7 7 0 0 0 11.5-2"/></svg></button>
+            <button type="button" class="reset-secondary-action" id="change-reset-email">Use a different email</button>
+            <div class="reset-footer">Remember your password? <button type="button" onclick="exitResetMode()">Log in</button></div>
+          </section>
+
+          <section class="reset-state" id="reset-password-state">
+            <div class="form-header-block">
+              <h3 class="form-main-title">Choose a new password</h3>
+              <p class="reset-copy">Your email link is verified. Choose a strong password you haven’t used before.</p>
+            </div>
+            <form id="reset-password-form" autocomplete="new-password">
+              <div class="field-group">
+                <label class="field-label" for="new-password">New password</label>
+                <input class="reset-password-input" id="new-password" type="password" autocomplete="new-password" minlength="12" maxlength="72" required />
+                <div class="password-hint">Use at least 12 characters.</div>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="confirm-password">Confirm new password</label>
+                <input class="reset-password-input" id="confirm-password" type="password" autocomplete="new-password" minlength="12" maxlength="72" required />
+              </div>
+              <button type="submit" class="btn-primary-auth" id="reset-confirm-button"><span>Reset password</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></button>
+            </form>
+          </section>
+
+          <section class="reset-state" id="reset-done-state">
+            <div class="form-header-block">
+              <h3 class="form-main-title">Password updated</h3>
+              <p class="reset-copy">Your password has been changed successfully. You can now sign in with your new password.</p>
+            </div>
+            <button type="button" class="btn-primary-auth" onclick="exitResetMode()"><span>Return to log in</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></button>
+          </section>
+        </div>
+
         <!-- Form Head -->
-        <div class="form-header-block">
+        <div class="form-header-block" id="login-form-header">
           <h3 class="form-main-title" id="form-heading">Welcome back</h3>
           <p class="form-sub-title" id="form-subheading">Sign in to your Vigilia account</p>
         </div>
@@ -943,7 +1131,7 @@
               </div>
               <span id="remember-text">Remember me</span>
             </label>
-            <a href="#" class="forgot-password-link" id="forgot-link">Forgot password?</a>
+            <a href="?mode=reset" class="forgot-password-link" id="forgot-link" onclick="event.preventDefault(); enterResetMode();">Forgot password?</a>
           </div>
 
           <!-- Submit Button -->
@@ -976,6 +1164,7 @@
     let currentRole = null;
     let currentTab = 'login';
     let targetRedirect = null;
+    let resetToken = null;
 
     // Expose helpers to window for inline onclick handlers
     window.togglePasswordVisibility = function() {
@@ -1031,6 +1220,72 @@
       const alertEl = document.getElementById('auth-alert');
       if (alertEl) alertEl.style.display = 'none';
     }
+
+    function setResetNotice(type, message) {
+      const notice = document.getElementById('reset-notice');
+      const text = document.getElementById('reset-notice-text');
+      const icon = document.getElementById('reset-notice-icon');
+      if (!notice || !text) return;
+      notice.className = `auth-alert ${type}`;
+      text.textContent = message;
+      if (icon) icon.innerHTML = type === 'success'
+        ? '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>'
+        : '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
+      notice.style.display = 'flex';
+    }
+
+    function clearResetNotice() {
+      const notice = document.getElementById('reset-notice');
+      if (notice) notice.style.display = 'none';
+    }
+
+    function showResetState(state) {
+      document.querySelectorAll('.reset-state').forEach(el => el.classList.toggle('active', el.id === `reset-${state}-state`));
+      document.querySelectorAll('[data-reset-step]').forEach(el => {
+        const step = Number(el.dataset.resetStep);
+        const active = ({ request: 1, sent: 2, password: 3, done: 4 })[state] || 1;
+        el.classList.toggle('active', step === active);
+        el.classList.toggle('complete', step < active);
+      });
+    }
+
+    function setResetMode(enabled) {
+      const stage = document.querySelector('.login-stage');
+      const tabs = document.querySelector('.card-tabs');
+      const flow = document.getElementById('reset-flow');
+      const loginElements = ['#login-form-header', '#auth-alert', '#auth-form', '#signup-hint-container'];
+      if (stage) stage.classList.toggle('reset-mode', enabled);
+      if (tabs) tabs.style.display = enabled ? 'none' : '';
+      if (flow) flow.style.display = enabled ? 'block' : 'none';
+      loginElements.forEach(selector => {
+        const element = document.querySelector(selector);
+        if (element) element.style.display = enabled ? 'none' : '';
+      });
+      if (enabled) clearAlert();
+    }
+
+    window.enterResetMode = function() {
+      const loginEmail = document.getElementById('email')?.value.trim();
+      const resetEmail = document.getElementById('reset-email');
+      if (loginEmail && resetEmail) resetEmail.value = loginEmail;
+      resetToken = null;
+      setResetMode(true);
+      showResetState('request');
+      clearResetNotice();
+      const url = new URL(window.location.href);
+      url.searchParams.set('mode', 'reset');
+      url.searchParams.delete('resetToken');
+      window.history.replaceState({}, '', url.pathname + url.search);
+    };
+
+    window.exitResetMode = function() {
+      setResetMode(false);
+      const url = new URL(window.location.href);
+      url.searchParams.delete('mode');
+      url.searchParams.delete('resetToken');
+      window.history.replaceState({}, '', url.pathname + url.search);
+      switchTab('login');
+    };
 
     window.switchTab = function(tab) {
       if ((currentRole === 'analyst' || currentRole === 'monitor') && tab === 'signup') {
@@ -1187,6 +1442,8 @@
             window.location.href = '/monitor/dashboard.html';
           } else if (userRole === 'ANALYST' || currentRole === 'analyst') {
             window.location.href = '/analyst/analyst-overview.html';
+          } else if (userRole === 'MERCHANT') {
+            window.location.href = '/merchant/dashboard.html';
           } else {
             window.location.href = '/customer/overview.html';
           }
@@ -1237,6 +1494,7 @@
       currentRole = params.get('role');
       targetRedirect = params.get('redirect');
       const mode = params.get('mode');
+      resetToken = params.get('resetToken');
 
       // Professional clean form: NEVER hardcode fake credentials into inputs
       const emailInput = document.getElementById('email');
@@ -1264,6 +1522,100 @@
         switchTab('signup');
       } else {
         switchTab('login');
+      }
+
+      const resetRequestForm = document.getElementById('reset-request-form');
+      resetRequestForm?.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        clearResetNotice();
+        const email = document.getElementById('reset-email').value.trim();
+        const button = document.getElementById('reset-request-button');
+        button.disabled = true;
+        button.innerHTML = '<span>Sending secure link…</span>';
+        try {
+          await apiClient.post('/v1/auth/password-reset/request', { email });
+          document.getElementById('reset-email-display').textContent = email;
+          showResetState('sent');
+        } catch (err) {
+          setResetNotice('error', err.message || 'We could not send the reset email. Please try again.');
+        } finally {
+          button.disabled = false;
+          button.innerHTML = '<span>Send reset link</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>';
+        }
+      });
+
+      document.getElementById('resend-reset-button')?.addEventListener('click', async () => {
+        const email = document.getElementById('reset-email').value.trim();
+        const button = document.getElementById('resend-reset-button');
+        clearResetNotice();
+        button.disabled = true;
+        try {
+          await apiClient.post('/v1/auth/password-reset/request', { email });
+          setResetNotice('success', 'If the account exists, a fresh reset link has been sent.');
+        } catch (err) {
+          setResetNotice('error', err.message || 'Please wait a moment and try again.');
+        } finally {
+          button.disabled = false;
+        }
+      });
+
+      document.getElementById('change-reset-email')?.addEventListener('click', () => {
+        clearResetNotice();
+        showResetState('request');
+      });
+
+      document.getElementById('reset-password-form')?.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        clearResetNotice();
+        const password = document.getElementById('new-password').value;
+        const confirmation = document.getElementById('confirm-password').value;
+        if (password.length < 12) {
+          setResetNotice('error', 'Your password must contain at least 12 characters.');
+          return;
+        }
+        if (password !== confirmation) {
+          setResetNotice('error', 'The passwords do not match.');
+          return;
+        }
+        const button = document.getElementById('reset-confirm-button');
+        button.disabled = true;
+        button.innerHTML = '<span>Updating password…</span>';
+        try {
+          await apiClient.post('/v1/auth/password-reset/confirm', { token: resetToken, password });
+          showResetState('done');
+          const url = new URL(window.location.href);
+          url.searchParams.delete('resetToken');
+          url.searchParams.set('mode', 'reset');
+          window.history.replaceState({}, '', url.pathname + url.search);
+        } catch (err) {
+          setResetNotice('error', err.message || 'This reset link is invalid or has expired. Request a new link to continue.');
+        } finally {
+          button.disabled = false;
+          button.innerHTML = '<span>Reset password</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>';
+        }
+      });
+
+      if (resetToken) {
+        setResetMode(true);
+        showResetState('password');
+        try {
+          const result = await apiClient.get(`/v1/auth/password-reset/validate?token=${encodeURIComponent(resetToken)}`);
+          if (!result?.data?.valid) throw new Error('This password reset link has expired or was already used. Request a new link to continue.');
+          const cleanUrl = new URL(window.location.href);
+          cleanUrl.searchParams.delete('resetToken');
+          cleanUrl.searchParams.set('mode', 'reset');
+          window.history.replaceState({}, '', cleanUrl.pathname + cleanUrl.search);
+        } catch (err) {
+          const cleanUrl = new URL(window.location.href);
+          cleanUrl.searchParams.delete('resetToken');
+          cleanUrl.searchParams.set('mode', 'reset');
+          window.history.replaceState({}, '', cleanUrl.pathname + cleanUrl.search);
+          showResetState('request');
+          setResetNotice('error', err.message || 'This password reset link is invalid. Request a new link to continue.');
+        }
+      } else if (mode === 'reset') {
+        setResetMode(true);
+        showResetState('request');
       }
 
       // Live Backend Gateway Health Verification

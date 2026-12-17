@@ -706,6 +706,90 @@
 }
 .tx-detail-val.pos { color: #10b981; }
 
+.tx-risk-explanation {
+  border: 1px solid #fecaca;
+  border-radius: 12px;
+  background: #fffafa;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.tx-risk-explanation.review {
+  border-color: #fde68a;
+  background: #fffcf2;
+}
+.tx-risk-explanation-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.tx-risk-explanation-icon {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  color: #b91c1c;
+  background: #fee2e2;
+}
+.tx-risk-explanation.review .tx-risk-explanation-icon {
+  color: #b45309;
+  background: #fef3c7;
+}
+.tx-risk-explanation-icon svg { width: 17px; height: 17px; }
+.tx-risk-explanation-heading h4 {
+  margin: 1px 0 3px;
+  color: #172554;
+  font-size: 13px;
+  font-weight: 700;
+}
+.tx-risk-explanation-heading p,
+.tx-risk-unavailable,
+.tx-risk-loading {
+  margin: 0;
+  color: #475569;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.tx-risk-factor-heading {
+  color: #334155;
+  font-size: 11.5px;
+  font-weight: 700;
+  margin-top: 1px;
+}
+.tx-risk-factor-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px 16px;
+}
+.tx-risk-factor { min-width: 0; }
+.tx-risk-factor-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 5px;
+  color: #334155;
+  font-size: 11.5px;
+}
+.tx-risk-factor-label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tx-risk-factor-label small { flex: 0 0 auto; font-size: 10.5px; font-weight: 600; }
+.tx-risk-factor.raises .tx-risk-factor-label small { color: #b91c1c; }
+.tx-risk-factor.lowers .tx-risk-factor-label small { color: #047857; }
+.tx-risk-factor-track { height: 5px; border-radius: 999px; background: #e2e8f0; overflow: hidden; }
+.tx-risk-factor-track span { display: block; height: 100%; border-radius: inherit; }
+.tx-risk-factor.raises .tx-risk-factor-track span { background: #ef4444; }
+.tx-risk-factor.lowers .tx-risk-factor-track span { background: #10b981; }
+.tx-risk-explainer-note {
+  margin: 0;
+  color: #64748b;
+  font-size: 11px;
+  line-height: 1.45;
+}
+.tx-risk-unavailable,
+.tx-risk-loading { padding-left: 40px; }
+
 .tx-shield-pill {
   display: inline-flex;
   align-items: center;
@@ -756,6 +840,7 @@
   .tx-detail-grid {
     grid-template-columns: 1fr;
   }
+  .tx-risk-factor-list { grid-template-columns: 1fr; }
 }
 
 /* ── Empty State ── */

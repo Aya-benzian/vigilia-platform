@@ -10,7 +10,9 @@ FROM python:3.12-slim-bookworm
 WORKDIR /app
 
 # Pull security updates for packages inherited from the base image.
+ARG SECURITY_REFRESH=0
 RUN apt-get update && \
+    echo "OS package refresh ${SECURITY_REFRESH}" && \
     apt-get upgrade -y --no-install-recommends && \
     rm -rf /var/lib/apt/lists/*
 

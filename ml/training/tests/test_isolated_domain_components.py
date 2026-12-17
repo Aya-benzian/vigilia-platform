@@ -394,8 +394,13 @@ def test_transfer_feature_validator_bounds():
         ("drain_100_pct", 1.00, None),
     ],
 )
-def test_real_transfer_artifact_balance_drain_and_cold_start(scenario_name, drain_ratio, abr_override):
+def test_real_transfer_artifact_balance_drain_and_cold_start(
+    scenario_name, drain_ratio, abr_override, synthetic_artifacts
+):
     """End-to-end regression test on real trained transfer-v2 artifact."""
+    if synthetic_artifacts:
+        pytest.skip("Real trained transfer artifact not present; synthetic CI fallback is not a model regression target.")
+
     summary_path = ARTIFACTS_DIR / "transfer_benchmark_summary.json"
     pipeline_path = ARTIFACTS_DIR / "transfer_evaluation_v2_pipeline.pkl"
     if not summary_path.exists() or not pipeline_path.exists():

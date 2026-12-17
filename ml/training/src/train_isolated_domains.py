@@ -543,7 +543,7 @@ def train_and_export_isolated_domain(
 ) -> Dict[str, any]:
     """Train and report using independent chronological decision and evaluation slices."""
     from chronological_evaluation import chronological_splits, evaluate_window, plot_reliability, reliability_bins, split_metadata
-    from cost_review import compute_expected_cost, expected_cost_threshold_curve, plot_review_budget_curve, review_budget_curve
+    from cost_review import compute_expected_cost, expected_cost_threshold_curve, plot_expected_cost_threshold_curve, plot_review_budget_curve, review_budget_curve
 
     frame = pd.read_parquet(data_path)
     splits, test_names = chronological_splits(domain_name, frame)
@@ -709,6 +709,9 @@ def train_and_export_isolated_domain(
     if generic_plot.exists():
         import shutil
         shutil.copy2(generic_plot, report_dir / "figures" / f"{domain_name}_review_budget_curve.png")
+    plot_expected_cost_threshold_curve(
+        combined_cost_curve, report_dir / "figures" / f"{domain_name}_expected_cost_threshold_curve.png"
+    )
     combined_expected_cost = compute_expected_cost(
         np.concatenate(all_test_labels), np.concatenate(all_test_scores),
         np.concatenate(all_test_amounts), threshold,
@@ -858,6 +861,26 @@ def train_and_export_isolated_domain(
     if domain_name == "purchase":
         card["purchase_precision_target_status"] = report["purchase_precision_target_final_test"]
     card_path.write_text(json.dumps(card, indent=2), encoding="utf-8")
+    # The visualization point artifacts must classify scores with the same
+    # threshold as the canonical v2 model card.
+    for method in ("pca", "tsne", "umap"):
+        points_path = ARTIFACTS_DIR / f"{domain_name}_{method}_points.json"
+        if not points_path.exists():
+            continue
+        points_artifact = json.loads(points_path.read_text(encoding="utf-8"))
+        points_artifact["evaluation_threshold"] = threshold
+        points_artifact["threshold_source"] = "model_card_optimal_threshold"
+        for point in points_artifact.get("points", []):
+            predicted_fraud = float(point["fraud_probability"]) >= threshold
+            true_fraud = point["true_label"] in (1, "1", "fraud")
+            point["predicted_label"] = "fraud" if predicted_fraud else "legitimate"
+            point["error_type"] = (
+                "TP" if true_fraud and predicted_fraud
+                else "FN" if true_fraud
+                else "FP" if predicted_fraud
+                else "TN"
+            )
+        points_path.write_text(json.dumps(points_artifact, indent=2), encoding="utf-8")
     logger.info("Saved %s chronological evaluation to %s", domain_name, report_path)
     return report
 
