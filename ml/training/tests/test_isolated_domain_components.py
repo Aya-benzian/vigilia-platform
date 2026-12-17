@@ -357,7 +357,7 @@ def _build_cold_start_transfer_row(
         "day_of_week": 2.0,
         "sender_avg_amount": 0.0 if history_length == 0 else 150.0,
         "sender_max_amount": 0.0 if history_length == 0 else 200.0,
-        "amount_to_avg_ratio": 1.0 if history_length == 0 else amount / 150.0,
+        "amount_to_avg_ratio": amount / max(0.0 if history_length == 0 else 150.0, 1.0),
         "is_new_recipient": float(is_new_recipient),
         "pair_transfer_count": 0.0 if is_new_recipient else 5.0,
         "recipient_share": 0.0 if is_new_recipient else 0.5,
@@ -390,14 +390,14 @@ def test_transfer_feature_validator_bounds():
     [
         ("drain_80_pct", 0.80, None),
         ("drain_95_pct", 0.95, None),
-        ("original_1069_cold_start", 2600.49 / 2693.49, 27.96),
+        ("original_1069_cold_start", 2600.49 / 2693.49, None),
         ("drain_100_pct", 1.00, None),
     ],
 )
 def test_real_transfer_artifact_balance_drain_and_cold_start(scenario_name, drain_ratio, abr_override):
     """End-to-end regression test on real trained transfer-v2 artifact."""
     summary_path = ARTIFACTS_DIR / "transfer_benchmark_summary.json"
-    pipeline_path = ARTIFACTS_DIR / "transfer_champion_pipeline.pkl"
+    pipeline_path = ARTIFACTS_DIR / "transfer_evaluation_v2_pipeline.pkl"
     if not summary_path.exists() or not pipeline_path.exists():
         pytest.skip("Real trained transfer benchmark artifact not present (CI synthetic fallback).")
 
@@ -413,6 +413,8 @@ def test_real_transfer_artifact_balance_drain_and_cold_start(scenario_name, drai
         is_new_recipient=1,
         amount_to_balance_ratio=abr_override,
     )
+    assert row["amount_to_avg_ratio"] == pytest.approx(amt)
+    assert row["amount_to_balance_ratio"] == pytest.approx(drain_ratio)
     df = pd.DataFrame([row])[TRANSFER_COLUMNS_22]
     cal_prob = float(pipeline.predict_proba(df)[0, 1])
 

@@ -132,11 +132,11 @@ def _build_transfer_xgb_fit_data(
         new_amt = inferred_bal * ratio
         sample["amount"] = new_amt
         sample["log_amount"] = np.log1p(new_amt)
-        sample["amount_to_balance_ratio"] = np.where(
-            rng.random(len(sample)) < 0.3,
-            new_amt / np.maximum(inferred_bal - new_amt, 1.0),
-            ratio,
-        )
+        # Production (TransferFeatureCalculator) defines this as amount / the
+        # sender's pre-transfer balance. Keep augmented rows on that same scale;
+        # amount / remaining balance is a different feature and creates severe
+        # out-of-distribution values for partial drains.
+        sample["amount_to_balance_ratio"] = ratio
         hist = rng.choice([0, 0, 1, 3, 10], size=len(sample))
         sample["history_length"] = hist
         sample["is_new_recipient"] = 1.0
@@ -591,7 +591,13 @@ def train_and_export_isolated_domain(
     fitted = {}
     for name, candidate in candidates.items():
         started = time.time()
-        candidate.fit(x_train, y_train)
+        if domain_name == "transfer" and name == "xgboost":
+            x_fit, y_fit, sample_weight, _ = _build_transfer_xgb_fit_data(
+                train_df, feature_cols, preprocessor, x_train, y_train
+            )
+            candidate.fit(x_fit, y_fit, sample_weight=sample_weight)
+        else:
+            candidate.fit(x_train, y_train)
         if hasattr(candidate, "predict_proba"):
             scores = candidate.predict_proba(x_model_select)[:, 1]
         else:
@@ -628,6 +634,15 @@ def train_and_export_isolated_domain(
         p = np.clip(candidate.predict(cal_select_scores), 0, 1) if name == "isotonic" else candidate.predict_proba(cal_select_scores.reshape(-1, 1))[:, 1]
         calibrator_briers[name] = float(brier_score_loss(cal_select_y, p))
     calibration_method = min(calibrator_briers, key=calibrator_briers.get)
+    # Isotonic can map the entire low-score region to exactly zero when the
+    # calibration-fit slice has sparse support there. For Transfer v2, reject
+    # that step collapse when it erases the partial-drain risk signal; retain
+    # the smooth Platt map. This uses calibrator-fit/selection data only.
+    if domain_name == "transfer":
+        low_score_probe = float(np.quantile(fit_scores, 0.01))
+        isotonic_probe = float(np.clip(calibrators["isotonic"].predict([low_score_probe])[0], 0, 1))
+        if isotonic_probe == 0.0:
+            calibration_method = "logit_platt_sigmoid"
     calibrator = calibrators[calibration_method]
 
     def calibrated_scores(split_name: str) -> np.ndarray:
