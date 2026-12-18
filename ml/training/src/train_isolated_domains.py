@@ -641,7 +641,7 @@ def train_and_export_isolated_domain(
     if domain_name == "transfer":
         low_score_probe = float(np.quantile(fit_scores, 0.01))
         isotonic_probe = float(np.clip(calibrators["isotonic"].predict([low_score_probe])[0], 0, 1))
-        if isotonic_probe == 0.0:
+        if isotonic_probe <= np.finfo(float).eps:
             calibration_method = "logit_platt_sigmoid"
     calibrator = calibrators[calibration_method]
 
