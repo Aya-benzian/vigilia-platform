@@ -634,6 +634,7 @@ def train_and_export_isolated_domain(
         p = np.clip(candidate.predict(cal_select_scores), 0, 1) if name == "isotonic" else candidate.predict_proba(cal_select_scores.reshape(-1, 1))[:, 1]
         calibrator_briers[name] = float(brier_score_loss(cal_select_y, p))
     calibration_method = min(calibrator_briers, key=calibrator_briers.get)
+    calibration_selection_reason = "lowest_calibrator_selection_brier"
     # Isotonic can map the entire low-score region to exactly zero when the
     # calibration-fit slice has sparse support there. For Transfer v2, reject
     # that step collapse when it erases the partial-drain risk signal; retain
@@ -643,6 +644,7 @@ def train_and_export_isolated_domain(
         isotonic_probe = float(np.clip(calibrators["isotonic"].predict([low_score_probe])[0], 0, 1))
         if isotonic_probe <= np.finfo(float).eps:
             calibration_method = "logit_platt_sigmoid"
+            calibration_selection_reason = "isotonic_low_score_collapse_guardrail"
     calibrator = calibrators[calibration_method]
 
     def calibrated_scores(split_name: str) -> np.ndarray:
@@ -775,6 +777,7 @@ def train_and_export_isolated_domain(
         "candidate_models": candidate_metrics, "champion_model": champion_name,
         "calibrator_selection_brier": calibrator_briers,
         "calibration_method": calibration_method,
+        "calibration_selection_reason": calibration_selection_reason,
         "selected_threshold": threshold,
         "threshold_precision_target": {
             "required": 0.85, "validation_precision": threshold_metrics["precision"],

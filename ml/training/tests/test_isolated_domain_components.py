@@ -419,7 +419,9 @@ def test_real_transfer_artifact_balance_drain_and_cold_start(
         amount_to_balance_ratio=abr_override,
     )
     assert row["amount_to_avg_ratio"] == pytest.approx(amt)
-    assert row["amount_to_balance_ratio"] == pytest.approx(drain_ratio)
+    # The amount is rounded to cents before the ratio is computed, so the
+    # resulting ratio can differ slightly from the requested drain fraction.
+    assert row["amount_to_balance_ratio"] == pytest.approx(drain_ratio, abs=2e-5)
     df = pd.DataFrame([row])[TRANSFER_COLUMNS_22]
     cal_prob = float(pipeline.predict_proba(df)[0, 1])
 

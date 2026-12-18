@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import sys
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
@@ -26,8 +27,12 @@ CHAMPION_ALIAS = "champion"
 CANDIDATE_TAG = "vigilia.lifecycle"
 VALIDATION_ARTIFACT = "metadata/promotion_validation.json"
 FEATURE_SPEC_PATH = Path(__file__).resolve().parents[2] / "ml/training/artifacts/feature_spec.json"
-# Existing model-selection policy: validation precision floor, minimum validation
-# Brier among calibrators, and maximum validation PR-AUC among classifiers.
+ML_SERVING_SRC = Path(__file__).resolve().parents[2] / "ml/serving"
+if str(ML_SERVING_SRC) not in sys.path:
+    sys.path.insert(0, str(ML_SERVING_SRC))
+# Existing model-selection policy: validation precision floor, calibration Brier
+# selection (with the documented transfer zero-collapse guardrail), and maximum
+# validation PR-AUC among classifiers.
 MIN_VALIDATION_PRECISION = 0.85
 
 
@@ -73,7 +78,14 @@ def validate_candidate(
     if metrics["threshold_precision"] < MIN_VALIDATION_PRECISION:
         raise ValueError(f"Validation precision is below {MIN_VALIDATION_PRECISION:.2f}")
     if metrics["selected_calibration_brier"] > metrics["alternate_calibration_brier"]:
-        raise ValueError("Selected calibrator does not have the lower validation Brier score")
+        guarded_transfer_selection = (
+            family == "transfer"
+            and validation.get("selected_calibrator") == "logit_platt_sigmoid"
+            and validation.get("calibration_selection_reason")
+            == "isotonic_low_score_collapse_guardrail"
+        )
+        if not guarded_transfer_selection:
+            raise ValueError("Selected calibrator does not have the lower validation Brier score")
     if not np.isclose(metrics["selected_model_val_pr_auc"], metrics["best_candidate_val_pr_auc"]):
         raise ValueError("Selected classifier is not best by validation PR-AUC")
 
@@ -156,7 +168,7 @@ def promote(
         }
         client.set_model_version_tag(model_name, str(version), CANDIDATE_TAG, "champion")
     except Exception as error:
-        audit["status"] = "failed_and_rolled_back"
+        audit["status"] = "rollback_failed"
         audit["failure"] = f"{type(error).__name__}: {error}"
         if switched:
             client.set_registered_model_alias(model_name, CHAMPION_ALIAS, previous)
@@ -167,9 +179,17 @@ def promote(
                 timeout=120,
             )
             rollback.raise_for_status()
-            audit["rollback_loaded_version"] = str(
+            rollback_version = str(
                 rollback.json().get("model", {}).get("model_version")
             )
+            audit["rollback_loaded_version"] = rollback_version
+            if rollback_version != previous:
+                raise RuntimeError(
+                    f"Rollback loaded v{rollback_version}; expected previous champion v{previous}"
+                )
+            audit["status"] = "failed_and_rolled_back"
+        else:
+            audit["status"] = "promotion_failed_before_alias_change"
         raise
     finally:
         audit_path = Path(tempfile.gettempdir()) / f"promotion-{family}-{version}.json"
