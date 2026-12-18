@@ -8,7 +8,7 @@
   "model_version": "3",
   "feature_spec_version": "transfer-v2",
   "preprocessing_version": "v2",
-  "evaluation_threshold": 0.000437,
+  "evaluation_threshold": 0.00032,
   "threshold_source": "model_card_optimal_threshold",
   "generated_at": "2026-12-18T14:37:37.235876+00:00",
   "points_count": 2500,
