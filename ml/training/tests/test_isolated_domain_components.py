@@ -8,6 +8,7 @@ Tests:
 """
 
 import json
+import importlib.util
 import pickle
 import sys
 from pathlib import Path
@@ -36,6 +37,16 @@ from isolated_features import (
 )
 from schema import validate_transfer_features
 from train_isolated_domains import split_chronological, build_preprocessor
+
+
+def _wrapper_class_from_source():
+    """Load the source wrapper directly, independent of modules restored by pickle."""
+    spec = importlib.util.spec_from_file_location(
+        "_vigilia_calibrated_wrapper_under_test", SRC_DIR / "calibrated_wrapper.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.CalibratedModelWrapper
 
 
 # ==============================================================================
@@ -89,6 +100,35 @@ def test_calibrated_wrapper_predict_proba_with_proba():
     assert probs.shape == (4, 2)
     assert np.all((probs >= 0.0) & (probs <= 1.0))
     np.testing.assert_allclose(probs.sum(axis=1), np.ones(4), atol=1e-5)
+
+
+def test_calibrated_wrapper_requires_calibrator():
+    class MockModel:
+        def predict_proba(self, X):
+            return np.tile([0.8, 0.2], (len(X), 1))
+
+    wrapper = _wrapper_class_from_source()(base_model=MockModel(), calibrator=None)
+    with pytest.raises(ValueError, match="requires both base_model and calibrator"):
+        wrapper.predict_proba(np.array([[1.0]]))
+
+
+@pytest.mark.parametrize("reverse_base,reverse_calibrator", [(True, False), (False, True), (True, True)])
+def test_calibrated_wrapper_uses_class_one_probability_column(reverse_base, reverse_calibrator):
+    class MockModel:
+        classes_ = np.array([1, 0]) if reverse_base else np.array([0, 1])
+
+        def predict_proba(self, X):
+            return np.tile([0.8, 0.2] if reverse_base else [0.2, 0.8], (len(X), 1))
+
+    class MockCalibrator:
+        classes_ = np.array([1, 0]) if reverse_calibrator else np.array([0, 1])
+
+        def predict_proba(self, raw_p):
+            return np.tile([0.7, 0.3] if reverse_calibrator else [0.3, 0.7], (len(raw_p), 1))
+
+    wrapper = _wrapper_class_from_source()(base_model=MockModel(), calibrator=MockCalibrator())
+    probs = wrapper.predict_proba(np.array([[1.0]]))
+    np.testing.assert_allclose(probs[0, 1], 0.7)
 
 
 def test_calibrated_wrapper_predict_proba_with_decision_function():
@@ -421,7 +461,7 @@ def test_real_transfer_artifact_balance_drain_and_cold_start(
     assert row["amount_to_avg_ratio"] == pytest.approx(amt)
     # The amount is rounded to cents before the ratio is computed, so the
     # resulting ratio can differ slightly from the requested drain fraction.
-    assert row["amount_to_balance_ratio"] == pytest.approx(drain_ratio, abs=2e-5)
+    assert row["amount_to_balance_ratio"] == pytest.approx(amt / bal)
     df = pd.DataFrame([row])[TRANSFER_COLUMNS_22]
     cal_prob = float(pipeline.predict_proba(df)[0, 1])
 
