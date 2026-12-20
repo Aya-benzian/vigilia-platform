@@ -124,6 +124,7 @@ services:
       DB_PASSWORD: ${POSTGRES_PASSWORD:-vigilia_secret}
       JWT_SECRET: ${JWT_SECRET:-change_me_with_a_long_random_base64_string}
       CUSTOMER_SERVICE_URL: "http://customer-service:8082"
+      NOTIFICATION_SERVICE_URL: "http://notification-service:8085"
       BREVO_ENABLED: ${BREVO_ENABLED:-false}
       BREVO_API_KEY: ${BREVO_API_KEY:-}
       BREVO_SENDER_EMAIL: ${BREVO_SENDER_EMAIL:-}
@@ -294,6 +295,7 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-vigilia}
       POSTGRES_USER: ${POSTGRES_USER:-vigilia}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-vigilia_secret}
+      DB_SEED_FORCE_RESET: ${DB_SEED_FORCE_RESET:-false}
     entrypoint: >
       sh -c "echo 'Checking database state for synthetic seed...' &&
              until PGPASSWORD=$$POSTGRES_PASSWORD psql -h postgres -U $$POSTGRES_USER -d $$POSTGRES_DB -c 'SELECT 1;' > /dev/null 2>&1; do
@@ -304,12 +306,17 @@ services:
                sleep 3;
              done &&
              COUNT=$$(PGPASSWORD=$$POSTGRES_PASSWORD psql -h postgres -U $$POSTGRES_USER -d $$POSTGRES_DB -t -A -c 'SELECT count(*) FROM customer.customers;' 2>/dev/null || echo 0) &&
-             if [ \"$$COUNT\" -ge 50 ]; then
-               echo \"Database already initialized with $$COUNT customers. Skipping automatic seed.\";
-             else
-               echo 'Seeding synthetic customer and transaction dataset...';
+             TXN_COUNT=$$(PGPASSWORD=$$POSTGRES_PASSWORD psql -h postgres -U $$POSTGRES_USER -d $$POSTGRES_DB -t -A -c 'SELECT count(*) FROM transaction.transactions;' 2>/dev/null || echo 0) &&
+             if [ \"$$DB_SEED_FORCE_RESET\" = \"true\" ]; then
+               echo 'DB_SEED_FORCE_RESET=true: resetting and seeding synthetic customer and transaction dataset...';
                PGPASSWORD=$$POSTGRES_PASSWORD psql -h postgres -U $$POSTGRES_USER -d $$POSTGRES_DB -v ON_ERROR_STOP=1 -f /seed.sql &&
                echo 'Synthetic dataset successfully seeded!';
+             elif [ \"$$COUNT\" -eq 0 ] && [ \"$$TXN_COUNT\" -eq 0 ]; then
+               echo 'Empty database detected; seeding synthetic customer and transaction dataset...';
+               PGPASSWORD=$$POSTGRES_PASSWORD psql -h postgres -U $$POSTGRES_USER -d $$POSTGRES_DB -v ON_ERROR_STOP=1 -f /seed.sql &&
+               echo 'Synthetic dataset successfully seeded!';
+             else
+               echo \"Existing data detected (customers=$$COUNT, transactions=$$TXN_COUNT). Skipping destructive seed to prevent data loss (set DB_SEED_FORCE_RESET=true to override).\";
              fi"
 
 volumes:
