@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vigilia — Service &amp; API Health</title>
+  <link rel="icon" type="image/png" href="../favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/variables.css" />
+  <link rel="stylesheet" href="/css/layout.css" />
+  <link rel="stylesheet" href="/css/dashboard.css" />
+  <style>
+    .health-page { display:grid; gap:22px; max-width:1600px; margin:0 auto; }
+    .health-hero { display:flex; align-items:flex-end; justify-content:space-between; gap:22px; flex-wrap:wrap; }
+    .health-hero h1 { margin:8px 0 0; color:var(--stage-text-primary,#0f172a); font-size:clamp(26px,3vw,36px); font-weight:700; letter-spacing:-.045em; }
+    .health-hero p { margin:7px 0 0; color:var(--stage-text-muted,#64748b); font-size:14px; }
+    .health-toolbar { display:flex; align-items:center; gap:9px; flex-wrap:wrap; }
+    .health-control { min-height:40px; border:1px solid #dbe3ed; border-radius:10px; background:#fff; color:#334155; padding:0 12px; font:inherit; font-size:13px; box-shadow:0 1px 2px rgba(15,23,42,.025); }
+    .health-control:focus { outline:none; border-color:#c67a52; box-shadow:0 0 0 3px rgba(198,122,82,.13); }
+    .health-search { width:min(250px,70vw); }
+    .health-refresh { display:inline-flex; align-items:center; justify-content:center; gap:8px; cursor:pointer; font-weight:650; }
+    .health-refresh:hover { border-color:#cbd5e1; background:#f8fafc; }
+    .health-refresh:disabled { cursor:wait; opacity:.65; }
+    .health-summary { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:14px; }
+    .health-summary-card { display:flex; min-height:108px; align-items:center; gap:14px; padding:18px 20px; border:1px solid var(--stage-card-border,rgba(226,232,240,.85)); border-radius:16px; background:#fff; box-shadow:var(--stage-shadow,0 4px 16px -2px rgba(15,23,42,.04)); }
+    .health-summary-icon { display:grid; width:42px; height:42px; flex:0 0 42px; place-items:center; border-radius:12px; }
+    .health-summary-icon svg { width:19px; height:19px; }
+    .tone-blue .health-summary-icon { color:#1d4ed8; background:#eff6ff; }
+    .tone-amber .health-summary-icon { color:#b45309; background:#fffbeb; }
+    .tone-copper .health-summary-icon { color:#b85f37; background:#faf5f0; }
+    .tone-red .health-summary-icon { color:#b91c1c; background:#fef2f2; }
+    .health-summary-copy { display:grid; min-width:0; gap:5px; }
+    .health-summary-label { color:#64748b; font-size:12px; font-weight:600; }
+    .health-summary-value { color:#0f172a; font-size:23px; font-weight:700; line-height:1.1; letter-spacing:-.035em; font-variant-numeric:tabular-nums; }
+    .health-summary-value small { color:#94a3b8; font-size:13px; font-weight:600; letter-spacing:0; }
+    .health-card { overflow:hidden; border:1px solid var(--stage-card-border,rgba(226,232,240,.85)); border-radius:16px; background:#fff; box-shadow:var(--stage-shadow,0 4px 16px -2px rgba(15,23,42,.04)); }
+    .health-card-head { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:18px 20px; border-bottom:1px solid #eef2f7; }
+    .health-card-title { display:flex; align-items:center; gap:10px; color:#0f172a; font-size:15px; font-weight:650; }
+    .health-card-count { border-radius:999px; padding:4px 9px; background:#f1f5f9; color:#475569; font-size:11px; font-weight:650; }
+    .health-updated { color:#94a3b8; font-size:12px; }
+    .health-table-wrap { overflow:auto; }
+    .health-table { width:100%; border-collapse:collapse; text-align:left; white-space:nowrap; }
+    .health-table th { padding:12px 16px; background:#f8fafc; color:#64748b; font-size:10px; font-weight:700; letter-spacing:.065em; text-transform:uppercase; }
+    .health-table td { padding:15px 16px; border-top:1px solid #f1f5f9; color:#475569; font-size:13px; }
+    .health-table tbody tr:hover { background:#fbfdff; }
+    .service-name { color:#0f172a!important; font-weight:650; }
+    .service-latency,.service-uptime,.service-version { font-variant-numeric:tabular-nums; }
+    .service-latency,.service-version { color:#334155!important; }
+    .service-status { display:inline-flex; align-items:center; gap:7px; border-radius:999px; padding:5px 10px; font-size:11px; font-weight:700; }
+    .service-status::before { width:6px; height:6px; border-radius:50%; background:currentColor; content:""; }
+    .status-healthy { color:#047857; background:#ecfdf5; }
+    .status-degraded { color:#b45309; background:#fffbeb; }
+    .status-down { color:#b91c1c; background:#fef2f2; }
+    .health-message { padding:56px 20px; color:#64748b; text-align:center; }
+    .health-message strong { display:block; margin-bottom:6px; color:#0f172a; font-size:15px; }
+    .health-message.error strong { color:#b91c1c; }
+    .health-message[hidden] { display:none; }
+    @media(max-width:1100px) { .health-summary { grid-template-columns:repeat(2,minmax(0,1fr)); } .health-hero { align-items:flex-start; } }
+    @media(max-width:700px) { .health-page { gap:17px; } .health-toolbar { width:100%; } .health-search { width:100%; flex:1 1 100%; } .health-control:not(.health-search) { flex:1 1 auto; } .health-summary { gap:10px; } .health-summary-card { min-height:92px; gap:10px; padding:14px; } .health-summary-icon { width:36px; height:36px; flex-basis:36px; } .health-summary-value { font-size:20px; } .health-card-head { align-items:flex-start; flex-direction:column; padding:16px; } .health-table th,.health-table td { padding-left:12px; padding-right:12px; } }
+    @media(max-width:420px) { .health-summary { grid-template-columns:1fr; } .health-summary-card { min-height:78px; } }
+  </style>
+  <script>
+    (function() {
+      try {
+        var token = localStorage.getItem('vigilia_token') || sessionStorage.getItem('vigilia_token');
+        if (!token) window.location.replace('/login.html?redirect=' + encodeURIComponent(window.location.pathname));
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <div class="app-shell">
+    <vigilia-sidebar active="service-health" workspace="MONITOR WORKSPACE"></vigilia-sidebar>
+    <div class="app-main-wrapper">
+      <vigilia-top-navbar search-placeholder="Search services and APIs..."></vigilia-top-navbar>
+      <main class="main-stage">
+        <div class="health-page">
+          <header class="health-hero">
+            <div>
+              <span class="hero-observability-pill">OBSERVABILITY</span>
+              <h1>Service &amp; API Health</h1>
+              <p>Live service availability and API performance from Prometheus.</p>
+            </div>
+            <div class="health-toolbar">
+              <input class="health-control health-search" id="serviceSearch" type="search" placeholder="Search services..." aria-label="Search services" />
+              <select class="health-control" id="serviceStatusFilter" aria-label="Filter by service status">
+                <option value="all">All statuses</option><option value="Healthy">Healthy</option><option value="Degraded">Degraded</option><option value="Down">Down</option>
+              </select>
+              <button class="health-control health-refresh" id="refreshServices" type="button" aria-label="Refresh service health">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9a7 7 0 0 1 11.7-2L20 12M4 12l2.7 5a7 7 0 0 0 11.7-2"/></svg>Refresh
+              </button>
+            </div>
+          </header>
+
+          <section class="health-summary" aria-label="Service health summary">
+            <article class="health-summary-card tone-blue"><span class="health-summary-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 9h8M8 13h5M8 17h3"/></svg></span><div class="health-summary-copy"><span class="health-summary-label">Services online</span><strong class="health-summary-value" id="onlineSummary">— <small>/ 8</small></strong></div></article>
+            <article class="health-summary-card tone-amber"><span class="health-summary-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 2.8 19a1.5 1.5 0 0 0 1.3 2.2h15.8a1.5 1.5 0 0 0 1.3-2.2L12 3Z"/><path d="M12 9v5m0 3h.01"/></svg></span><div class="health-summary-copy"><span class="health-summary-label">Services degraded</span><strong class="health-summary-value" id="degradedSummary">—</strong></div></article>
+            <article class="health-summary-card tone-red"><span class="health-summary-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 2.8 19a1.5 1.5 0 0 0 1.3 2.2h15.8a1.5 1.5 0 0 0 1.3-2.2L12 3Z"/><path d="M12 9v5m0 3h.01"/></svg></span><div class="health-summary-copy"><span class="health-summary-label">Services down</span><strong class="health-summary-value" id="downSummary">—</strong></div></article>
+            <article class="health-summary-card tone-copper"><span class="health-summary-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></span><div class="health-summary-copy"><span class="health-summary-label">Average API latency</span><strong class="health-summary-value" id="latencySummary">—</strong></div></article>
+            <article class="health-summary-card tone-red"><span class="health-summary-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 9v4m0 4h.01"/><path d="M10.3 3.9 2.7 17a2 2 0 0 0 1.7 3h15.2a2 2 0 0 0 1.7-3l-7.6-13.1a2 2 0 0 0-3.4 0Z"/></svg></span><div class="health-summary-copy"><span class="health-summary-label">5xx errors (5m)</span><strong class="health-summary-value" id="errorsSummary">—</strong></div></article>
+          </section>
+
+          <section class="health-card" aria-label="Service status list">
+            <div class="health-card-head"><div class="health-card-title">Service status <span class="health-card-count" id="serviceCount">8 services</span></div><span class="health-updated" id="serviceUpdated">Not yet updated</span></div>
+            <div class="health-message" id="serviceLoading" role="status"><strong>Loading service health…</strong>Fetching current Prometheus targets and metrics.</div>
+            <div class="health-message" id="serviceEmpty" hidden><strong>No services found</strong>No services match the current search and status filter.</div>
+            <div class="health-message error" id="serviceError" role="alert" hidden><strong>Could not load service health</strong><span id="serviceErrorText">Check the Prometheus connection and try again.</span></div>
+            <div class="health-table-wrap" id="serviceTableWrap" hidden>
+              <table class="health-table">
+                <thead><tr><th scope="col">Service</th><th scope="col">Status</th><th scope="col">API latency</th><th scope="col">Uptime (24h)</th><th scope="col" data-version-column>Version</th><th scope="col">Last checked</th></tr></thead>
+                <tbody id="serviceRows"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script type="module" src="../js/auth.js"></script>
+  <script type="module" src="../js/api-client.js"></script>
+  <script type="module" src="../js/components/monitor/top-navbar.js"></script>
+  <script type="module" src="../js/components/monitor/sidebar.js"></script>
+  <script type="module" src="../js/monitor-api.js"></script>
+  <script type="module" src="../js/monitor-alert-count.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const SERVICES = [
+        { name:'api-gateway', job:'api-gateway' },
+        { name:'auth-service', job:'auth-service' },
+        { name:'customer-service', job:'customer-service' },
+        { name:'transaction-service', job:'transaction-service' },
+        { name:'risk-management-service', job:'risk-management-service' },
+        { name:'notification-service', job:'notification-service' },
+        { name:'audit-service', job:'audit-service' },
+        { name:'ml-serving', job:'ml-serving' }
+      ];
+      const rows = document.getElementById('serviceRows');
+      const loading = document.getElementById('serviceLoading');
+      const empty = document.getElementById('serviceEmpty');
+      const error = document.getElementById('serviceError');
+      const table = document.getElementById('serviceTableWrap');
+      const refresh = document.getElementById('refreshServices');
+      const search = document.getElementById('serviceSearch');
+      const statusFilter = document.getElementById('serviceStatusFilter');
+      const count = document.getElementById('serviceCount');
+      const updated = document.getElementById('serviceUpdated');
+      let services = [];
+
+      const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[ch]);
+      const resultMap = results => new Map((results || []).map(result => [result.metric?.job, Number(result.value?.[1])]));
+      const formatLatency = value => Number.isFinite(value) ? `${value < 10 ? value.toFixed(2) : value.toFixed(1)} ms` : '—';
+      const formatPercent = value => Number.isFinite(value) ? `${value.toFixed(2)}%` : '—';
+      const formatDate = value => {
+        const date = new Date(value);
+        return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('en-US', { dateStyle:'medium', timeStyle:'medium' });
+      };
+      const render = () => {
+        const query = search.value.trim().toLowerCase();
+        const visible = services.filter(service =>
+          service.name.toLowerCase().includes(query) && (statusFilter.value === 'all' || service.status === statusFilter.value)
+        );
+        rows.innerHTML = visible.map(service => `<tr><td class="service-name">${escapeHtml(service.name)}</td><td><span class="service-status status-${service.status.toLowerCase()}">${escapeHtml(service.status)}</span></td><td class="service-latency">${escapeHtml(service.latency)}</td><td class="service-uptime">${escapeHtml(service.uptime)}</td><td class="service-version" data-version-column>${escapeHtml(service.version)}</td><td><time datetime="${escapeHtml(service.lastCheckedIso)}" title="${escapeHtml(service.lastCheckedFull)}">${escapeHtml(service.lastCheckedRelative)}</time></td></tr>`).join('');
+        const hasVersionData = services.some(service => service.version !== '—');
+        document.querySelectorAll('[data-version-column]').forEach(cell => { cell.hidden = !hasVersionData; });
+        count.textContent = `${services.length} ${services.length === 1 ? 'service' : 'services'}`;
+        table.hidden = visible.length === 0;
+        empty.hidden = visible.length !== 0;
+        if (visible.length === 0) empty.querySelector('strong').textContent = services.length ? 'No services found' : 'No service data available';
+      };
+      const refreshData = async (refreshAlertBadge = false) => {
+        loading.hidden = false; error.hidden = true; empty.hidden = true; table.hidden = true; refresh.disabled = true;
+        if (refreshAlertBadge) window.VigiliaMonitorAlertCount?.refresh();
+        try {
+          if (!window.VigiliaMonitorAPI?.loadServiceHealthData) throw new Error('Monitor API is not available.');
+          const data = await window.VigiliaMonitorAPI.loadServiceHealthData();
+          const targetMap = new Map(data.targets.map(target => [target.labels?.job || target.scrapePool, target]));
+          const latencyMap = resultMap(data.latency);
+          const uptimeMap = resultMap(data.uptime);
+          const errorMap = resultMap(data.errorsByJob);
+          const actuatorStatus = String(data.actuatorHealth?.status || '').toUpperCase();
+          services = SERVICES.map(service => {
+            const target = targetMap.get(service.job);
+            const targetUp = target?.health === 'up';
+            const fiveXX = errorMap.get(service.job);
+            let status = !targetUp ? 'Down' : (Number.isFinite(fiveXX) && fiveXX > 0 ? 'Degraded' : 'Healthy');
+            if (service.job === 'api-gateway' && targetUp && actuatorStatus && actuatorStatus !== 'UP') status = 'Degraded';
+            const lastCheckedIso = target?.lastScrape || '';
+            const checkedAt = Date.parse(lastCheckedIso);
+            const relative = Number.isFinite(checkedAt)
+              ? new Intl.RelativeTimeFormat('en', { numeric:'auto' }).format(-Math.round((Date.now() - checkedAt) / 60000), 'minute')
+              : '—';
+            return {
+              name: service.name,
+              status,
+              latency: status === 'Down' ? '—' : formatLatency(latencyMap.get(service.job)),
+              latencyValue: latencyMap.get(service.job),
+              uptime: formatPercent(uptimeMap.get(service.job)),
+              version: target?.labels?.version || target?.labels?.app_version || '—',
+              lastCheckedIso,
+              lastCheckedFull: Number.isFinite(checkedAt) ? formatDate(lastCheckedIso) : '—',
+              lastCheckedRelative: relative
+            };
+          });
+          const online = services.filter(service => service.status !== 'Down').length;
+          const degraded = services.filter(service => service.status === 'Degraded').length;
+          const down = services.filter(service => service.status === 'Down').length;
+          const averageLatency = Number(data.averageLatency?.[0]?.value?.[1]);
+          const errors = Number(data.errorsTotal?.[0]?.value?.[1]);
+          document.getElementById('onlineSummary').innerHTML = `${online} <small>/ ${SERVICES.length}</small>`;
+          document.getElementById('degradedSummary').textContent = String(degraded);
+          document.getElementById('downSummary').textContent = String(down);
+          document.getElementById('latencySummary').textContent = Number.isFinite(averageLatency) ? formatLatency(averageLatency) : '—';
+          document.getElementById('errorsSummary').textContent = Number.isFinite(errors) ? String(Math.round(errors)) : '—';
+          updated.textContent = `Updated ${new Date().toLocaleTimeString('en-US')}`;
+          render();
+        } catch (err) {
+          document.getElementById('serviceErrorText').textContent = err?.message || 'Check the Prometheus connection and try again.';
+          error.hidden = false;
+        } finally {
+          loading.hidden = true;
+          refresh.disabled = false;
+        }
+      };
+      refresh.addEventListener('click', () => refreshData(true));
+      search.addEventListener('input', render);
+      statusFilter.addEventListener('change', render);
+      refreshData();
+    });
+  </script>
+</body>
+</html>

@@ -48,6 +48,7 @@ export default defineConfig(({ mode }) => {
           monitor:            'monitor/dashboard.html',
           liveTransactions:   'monitor/live-transactions.html',
           alertsIncidents:    'monitor/alerts-incidents.html',
+          serviceApiHealth:   'monitor/service-api-health.html',
           analystOverview:      'analyst/analyst-overview.html',
           analystReviewQueue:   'analyst/review-queue.html',
           analystInvestigation: 'analyst/case-investigation.html',

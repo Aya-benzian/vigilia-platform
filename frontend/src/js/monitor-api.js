@@ -63,6 +63,40 @@
       }
     },
 
+    /**
+     * Loads service health from the same Prometheus scrape targets and Micrometer
+     * request metrics used by the Monitor Command Center. Actuator is optional:
+     * the API Gateway may deny /actuator/health to browser requests.
+     */
+    async loadServiceHealthData() {
+      const query = async expression => {
+        const res = await fetch(`${PROMETHEUS_BASE}/api/v1/query?query=${encodeURIComponent(expression)}`);
+        if (!res.ok) throw new Error(`Prometheus HTTP ${res.status}`);
+        const payload = await res.json();
+        if (payload.status === 'error') throw new Error(payload.error || 'Prometheus query failed.');
+        return payload.data?.result || [];
+      };
+
+      const targetsRequest = fetch(`${PROMETHEUS_BASE}/api/v1/targets`).then(async res => {
+        if (!res.ok) throw new Error(`Prometheus targets HTTP ${res.status}`);
+        const payload = await res.json();
+        return payload.data?.activeTargets || [];
+      });
+      const [targets, latency, uptime, errorsByJob, errorsTotal, averageLatency, actuatorHealth] = await Promise.all([
+        targetsRequest,
+        query('sum by (job) (rate(http_server_requests_seconds_sum[5m])) / sum by (job) (rate(http_server_requests_seconds_count[5m])) * 1000'),
+        query('avg by (job) (avg_over_time(up[24h])) * 100'),
+        query('sum by (job) (increase(http_server_requests_seconds_count{status=~"5.."}[5m]))'),
+        query('sum(increase(http_server_requests_seconds_count{status=~"5.."}[5m]))'),
+        query('(sum(rate(http_server_requests_seconds_sum[5m])) / sum(rate(http_server_requests_seconds_count[5m]))) * 1000'),
+        fetch('/actuator/health', { headers: getAuthHeaders() })
+          .then(async res => res.ok ? await res.json() : null)
+          .catch(() => null)
+      ]);
+
+      return { targets, latency, uptime, errorsByJob, errorsTotal, averageLatency, actuatorHealth };
+    },
+
     async fetchAlerts() {
       try {
         const res = await fetch(`${ALERTMANAGER_BASE}/api/v2/alerts`);
