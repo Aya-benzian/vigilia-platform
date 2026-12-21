@@ -7,7 +7,7 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-vigilia}
       POSTGRES_USER: ${POSTGRES_USER:-vigilia}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-vigilia_secret}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     ports:
       - "${POSTGRES_PORT:-5432}:5432"
     volumes:
@@ -26,31 +26,51 @@ services:
     ports:
       - "${PROMETHEUS_PORT:-9090}:9090"
     volumes:
-      - ./infrastructure/observability/prometheus.yml:/etc/prometheus/prometheus.yml
-      - ./infrastructure/observability/rules:/etc/prometheus/rules
+      - ./infrastructure/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infrastructure/observability/rules:/etc/prometheus/rules:ro
     command:
       - "--config.file=/etc/prometheus/prometheus.yml"
     depends_on:
-      - alertmanager
+      alertmanager:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9090/-/healthy"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
 
   alertmanager:
     image: prom/alertmanager:v0.27.0
     ports:
       - "${ALERTMANAGER_PORT:-9093}:9093"
     volumes:
-      - ./infrastructure/observability/alertmanager.yml:/etc/alertmanager/alertmanager.yml
+      - ./infrastructure/observability/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9093/-/healthy"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
 
   grafana:
     image: grafana/grafana:11.3.2
     ports:
       - "${GRAFANA_PORT:-3000}:3000"
     environment:
-      - GF_SECURITY_ADMIN_PASSWORD=${GF_SECURITY_ADMIN_PASSWORD:-admin}
+      - GF_SECURITY_ADMIN_PASSWORD=${GF_SECURITY_ADMIN_PASSWORD:?Set GF_SECURITY_ADMIN_PASSWORD in .env}
     volumes:
-      - ./infrastructure/observability/grafana/provisioning:/etc/grafana/provisioning
-      - ./infrastructure/observability/grafana/dashboards:/var/lib/grafana/dashboards
+      - ./infrastructure/observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infrastructure/observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
     depends_on:
-      - prometheus
+      prometheus:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
 
 
   ml-serving:
@@ -60,16 +80,19 @@ services:
       - "${ML_SERVING_PORT:-8000}:8000"
     environment:
       - MLFLOW_TRACKING_URI=http://mlflow:5000
-      - ADMIN_API_KEY=${ML_SERVING_ADMIN_API_KEY:-}
+      - ADMIN_API_KEY=${ML_SERVING_ADMIN_API_KEY:?Set ML_SERVING_ADMIN_API_KEY in .env}
+      - VISUALIZATION_DATA_DIR=/app/visualization-artifacts
+    volumes:
+      - ./ml/training/artifacts:/app/visualization-artifacts:ro
     depends_on:
       mlflow:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/live')\" || exit 1"]
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready')\" || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 5
-      start_period: 20s
+      start_period: 120s
 
   frontend:
     build:
@@ -82,6 +105,9 @@ services:
       - VITE_API_BASE_URL=http://localhost:8080
       - VITE_PROMETHEUS_URL=http://localhost:9090
       - VITE_ALERTMANAGER_URL=http://localhost:9093
+    depends_on:
+      api-gateway:
+        condition: service_healthy
 
   api-gateway:
     build:
@@ -92,7 +118,7 @@ services:
       SERVER_PORT: "8080"
       DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-vigilia}
       DB_USERNAME: ${POSTGRES_USER:-vigilia}
-      DB_PASSWORD: ${POSTGRES_PASSWORD:-vigilia_secret}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       AUTH_SERVICE_URL: "http://auth-service:8081"
       CUSTOMER_SERVICE_URL: "http://customer-service:8082"
       TRANSACTION_SERVICE_URL: "http://transaction-service:8083"
@@ -110,6 +136,16 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      auth-service:
+        condition: service_healthy
+      customer-service:
+        condition: service_healthy
+      transaction-service:
+        condition: service_healthy
+      risk-management-service:
+        condition: service_healthy
+      notification-service:
+        condition: service_healthy
 
   auth-service:
     build:
@@ -118,11 +154,11 @@ services:
       - "${AUTH_SERVICE_PORT:-8081}:8081"
     environment:
       SERVER_PORT: "8081"
-      VIGILIA_INTERNAL_SERVICE_TOKEN: ${VIGILIA_INTERNAL_SERVICE_TOKEN:-change_me_internal_token}
+      VIGILIA_INTERNAL_SERVICE_TOKEN: ${VIGILIA_INTERNAL_SERVICE_TOKEN:?Set VIGILIA_INTERNAL_SERVICE_TOKEN in .env}
       DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-vigilia}?currentSchema=auth
       DB_USERNAME: ${POSTGRES_USER:-vigilia}
-      DB_PASSWORD: ${POSTGRES_PASSWORD:-vigilia_secret}
-      JWT_SECRET: ${JWT_SECRET:-change_me_with_a_long_random_base64_string}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       CUSTOMER_SERVICE_URL: "http://customer-service:8082"
       NOTIFICATION_SERVICE_URL: "http://notification-service:8085"
       BREVO_ENABLED: ${BREVO_ENABLED:-false}
@@ -149,8 +185,8 @@ services:
       SERVER_PORT: "8082"
       DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-vigilia}?currentSchema=customer
       DB_USERNAME: ${POSTGRES_USER:-vigilia}
-      DB_PASSWORD: ${POSTGRES_PASSWORD:-vigilia_secret}
-      VIGILIA_INTERNAL_SERVICE_TOKEN: ${VIGILIA_INTERNAL_SERVICE_TOKEN:-change_me_internal_token}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      VIGILIA_INTERNAL_SERVICE_TOKEN: ${VIGILIA_INTERNAL_SERVICE_TOKEN:?Set VIGILIA_INTERNAL_SERVICE_TOKEN in .env}
     healthcheck:
       test: ["CMD-SHELL", "wget -q --spider http://localhost:8082/actuator/health || curl -sf http://localhost:8082/actuator/health || exit 1"]
       interval: 30s
@@ -170,11 +206,11 @@ services:
       SERVER_PORT: "8083"
       DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-vigilia}?currentSchema=transaction
       DB_USERNAME: ${POSTGRES_USER:-vigilia}
-      DB_PASSWORD: ${POSTGRES_PASSWORD:-vigilia_secret}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       CUSTOMER_SERVICE_URL: "http://customer-service:8082"
       RISK_SERVICE_URL: "http://risk-management-service:8084"
       TRANSACTION_OUTBOX_RELAY_DOWNSTREAM_URL: "http://notification-service:8085/api/v1/notifications"
-      VIGILIA_INTERNAL_SERVICE_TOKEN: ${VIGILIA_INTERNAL_SERVICE_TOKEN:-change_me_internal_token}
+      VIGILIA_INTERNAL_SERVICE_TOKEN: ${VIGILIA_INTERNAL_SERVICE_TOKEN:?Set VIGILIA_INTERNAL_SERVICE_TOKEN in .env}
       VIGILIA_CHECKOUT_HOSTED_URL: ${VIGILIA_CHECKOUT_HOSTED_URL:-http://localhost:8087/hosted-checkout.html}
     healthcheck:
       test: ["CMD-SHELL", "wget -q --spider http://localhost:8083/actuator/health || curl -sf http://localhost:8083/actuator/health || exit 1"]
@@ -195,13 +231,13 @@ services:
       SERVER_PORT: "8084"
       DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-vigilia}?currentSchema=risk
       DB_USERNAME: ${POSTGRES_USER:-vigilia}
-      DB_PASSWORD: ${POSTGRES_PASSWORD:-vigilia_secret}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       TRANSACTION_SERVICE_URL: "http://transaction-service:8083"
       NOTIFICATION_SERVICE_URL: "http://notification-service:8085"
       RISK_ML_TIMEOUT_MS: ${RISK_ML_TIMEOUT_MS:-1500}
       RISK_ML_EXPLAIN_TIMEOUT_MS: ${RISK_ML_EXPLAIN_TIMEOUT_MS:-1500}
       RISK_ML_CONNECT_TIMEOUT_MS: ${RISK_ML_CONNECT_TIMEOUT_MS:-1000}
-      VIGILIA_INTERNAL_SERVICE_TOKEN: ${VIGILIA_INTERNAL_SERVICE_TOKEN:-change_me_internal_token}
+      VIGILIA_INTERNAL_SERVICE_TOKEN: ${VIGILIA_INTERNAL_SERVICE_TOKEN:?Set VIGILIA_INTERNAL_SERVICE_TOKEN in .env}
       RISK_REVIEW_DEFAULT_ANALYST_ID: ${RISK_REVIEW_DEFAULT_ANALYST_ID:-a0000000-0000-0000-0000-000000000002}
     healthcheck:
       test: ["CMD-SHELL", "wget -q --spider http://localhost:8084/actuator/health || curl -sf http://localhost:8084/actuator/health || exit 1"]
@@ -222,10 +258,10 @@ services:
       SERVER_PORT: "8085"
       DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-vigilia}?currentSchema=notification
       DB_USERNAME: ${POSTGRES_USER:-vigilia}
-      DB_PASSWORD: ${POSTGRES_PASSWORD:-vigilia_secret}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       CUSTOMER_SERVICE_URL: "http://customer-service:8082"
       AUTH_SERVICE_URL: "http://auth-service:8081"
-      VIGILIA_INTERNAL_SERVICE_TOKEN: ${VIGILIA_INTERNAL_SERVICE_TOKEN:-change_me_internal_token}
+      VIGILIA_INTERNAL_SERVICE_TOKEN: ${VIGILIA_INTERNAL_SERVICE_TOKEN:?Set VIGILIA_INTERNAL_SERVICE_TOKEN in .env}
       BREVO_ENABLED: ${BREVO_ENABLED:-false}
       BREVO_API_KEY: ${BREVO_API_KEY:-}
       BREVO_SENDER_EMAIL: ${BREVO_SENDER_EMAIL:-}
@@ -260,14 +296,17 @@ services:
     ports:
       - "${MLFLOW_PORT:-5000}:5000"
     environment:
-      - MLFLOW_BACKEND_STORE_URI=postgresql://${MLFLOW_DB_USER:-mlflow}:${MLFLOW_DB_PASSWORD:-mlflow_secret}@postgres:5432/${MLFLOW_DB_NAME:-mlflow}
+      - MLFLOW_BACKEND_STORE_URI=postgresql://${MLFLOW_DB_USER:-mlflow}:${MLFLOW_DB_PASSWORD:?Set MLFLOW_DB_PASSWORD in .env}@postgres:5432/${MLFLOW_DB_NAME:-mlflow}
       - MLFLOW_ARTIFACTS_DESTINATION=/mlflow/artifacts
       - MLFLOW_SERVER_ALLOWED_HOSTS=mlflow:5000,localhost:*,127.0.0.1:*
+      - MLFLOW_METADATA_APPROVED=${MLFLOW_METADATA_APPROVED:-false}
+      - MLFLOW_PROMOTE_CHAMPIONS=${MLFLOW_PROMOTE_CHAMPIONS:-false}
+      - MLFLOW_PROMOTION_APPROVED=${MLFLOW_PROMOTION_APPROVED:-false}
     command: >
       mlflow server
       --host 0.0.0.0
       --port 5000
-      --backend-store-uri postgresql://${MLFLOW_DB_USER:-mlflow}:${MLFLOW_DB_PASSWORD:-mlflow_secret}@postgres:5432/${MLFLOW_DB_NAME:-mlflow}
+      --backend-store-uri postgresql://${MLFLOW_DB_USER:-mlflow}:${MLFLOW_DB_PASSWORD:?Set MLFLOW_DB_PASSWORD in .env}@postgres:5432/${MLFLOW_DB_NAME:-mlflow}
       --artifacts-destination /mlflow/artifacts
       --serve-artifacts
     volumes:
@@ -282,8 +321,8 @@ services:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health')"]
       interval: 10s
       timeout: 5s
-      retries: 5
-      start_period: 15s
+      retries: 10
+      start_period: 90s
 
   db-seed:
     # Explicit local/demo action: docker compose --profile demo-seed run --rm db-seed
@@ -307,7 +346,7 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-vigilia}
       POSTGRES_USER: ${POSTGRES_USER:-vigilia}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-vigilia_secret}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     entrypoint:
       - sh
       - -ec
