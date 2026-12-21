@@ -1,29 +1,11 @@
 -- ==============================================================================
--- Vigilia Platform - Synthetic Customer & Transaction Seeder
--- Large-scale dataset: 50 customers, ~40 transactions/customer (~2,000 txns),
--- wallets, double-entry ledger, beneficiaries, merchants, and risk evaluations.
+-- Vigilia Platform - Additive, idempotent synthetic customer & transaction seed.
+-- Intended for an explicitly enabled local/demo database only.
+-- Never deletes customer, transaction, wallet, ledger, merchant, or risk data.
 -- All accounts password: Vigilia2026!
 -- ==============================================================================
 
 BEGIN;
-
--- 0. Clean prior customer & transaction records for idempotency
-DELETE FROM risk.review_decisions;
-DELETE FROM risk.review_notes;
-DELETE FROM risk.review_cases;
-DELETE FROM risk.customer_activity;
-DELETE FROM risk.risk_evaluations;
-DELETE FROM transaction.wallet_ledger;
-DELETE FROM transaction.payments;
-DELETE FROM transaction.transfers;
-DELETE FROM transaction.transactions;
-DELETE FROM transaction.wallets;
-DELETE FROM customer.beneficiaries;
-DELETE FROM customer.customer_preferences;
-DELETE FROM customer.customers;
-DELETE FROM transaction.merchants;
-DELETE FROM auth.users WHERE role = 'CUSTOMER';
-
 
 -- 1. auth.users (50 rows)
 INSERT INTO auth.users (id, email, password_hash, role, is_active, locked_until, last_login_at, created_at, updated_at) VALUES
@@ -76,7 +58,7 @@ INSERT INTO auth.users (id, email, password_hash, role, is_active, locked_until,
   ('39c1e262-f76c-4ede-8110-12662408a6dc', 'sophie.weber@vigilia.ma', '$2b$12$5OiHqlbnGqapcz6/GJI6pOjrLNXKAAXaPxpwFWE8Cp/ZhYuIhu.s.', 'CUSTOMER', true, NULL, '2026-11-18 13:23:57+00', '2026-05-31 01:35:03+00', NOW()),
   ('8fb864e4-f173-4856-a25d-36eb9e9a9f83', 'hamza.amrani@vigilia.ma', '$2b$12$5OiHqlbnGqapcz6/GJI6pOjrLNXKAAXaPxpwFWE8Cp/ZhYuIhu.s.', 'CUSTOMER', true, NULL, '2026-11-19 13:33:53+00', '2026-08-12 18:41:00+00', NOW()),
   ('be3e6e57-f30a-4e32-aba4-fc035efa9c5b', 'felix.becker@vigilia.ma', '$2b$12$5OiHqlbnGqapcz6/GJI6pOjrLNXKAAXaPxpwFWE8Cp/ZhYuIhu.s.', 'CUSTOMER', true, NULL, '2026-11-19 05:46:59+00', '2026-08-25 04:52:31+00', NOW()),
-  ('fa53e34d-e6d5-401d-8b62-1d415e09a9ee', 'omar.lahlou@vigilia.ma', '$2b$12$5OiHqlbnGqapcz6/GJI6pOjrLNXKAAXaPxpwFWE8Cp/ZhYuIhu.s.', 'CUSTOMER', true, NULL, '2026-11-20 22:00:43+00', '2026-05-28 08:39:37+00', NOW());
+  ('fa53e34d-e6d5-401d-8b62-1d415e09a9ee', 'omar.lahlou@vigilia.ma', '$2b$12$5OiHqlbnGqapcz6/GJI6pOjrLNXKAAXaPxpwFWE8Cp/ZhYuIhu.s.', 'CUSTOMER', true, NULL, '2026-11-20 22:00:43+00', '2026-05-28 08:39:37+00', NOW()) ON CONFLICT DO NOTHING;
 
 -- 2. customer.customers (50 rows)
 INSERT INTO customer.customers (id, user_id, full_name, date_of_birth, home_city, home_country, home_lat, home_lon, city_population, account_number, created_at, updated_at) VALUES
@@ -129,7 +111,7 @@ INSERT INTO customer.customers (id, user_id, full_name, date_of_birth, home_city
   ('39c1e262-f76c-4ede-8110-12662408a6dc', '39c1e262-f76c-4ede-8110-12662408a6dc', 'Sophie Weber', '1973-03-27', 'Munich', 'DE', 48.151560, 11.585093, 1488202, 'VGL-DE-6549-1886-7673', '2026-05-31 01:35:03+00', NOW()),
   ('8fb864e4-f173-4856-a25d-36eb9e9a9f83', '8fb864e4-f173-4856-a25d-36eb9e9a9f83', 'Hamza Amrani', '2003-03-21', 'Casablanca', 'MA', 33.566230, -7.585440, 3359818, 'VGL-MA-7086-1775-3830', '2026-08-12 18:41:00+00', NOW()),
   ('be3e6e57-f30a-4e32-aba4-fc035efa9c5b', 'be3e6e57-f30a-4e32-aba4-fc035efa9c5b', 'Felix Becker', '1956-03-13', 'Berlin', 'DE', 52.527867, 13.406562, 3645000, 'VGL-DE-4846-8807-2222', '2026-08-25 04:52:31+00', NOW()),
-  ('fa53e34d-e6d5-401d-8b62-1d415e09a9ee', 'fa53e34d-e6d5-401d-8b62-1d415e09a9ee', 'Omar Lahlou', '1984-02-20', 'Rabat', 'MA', 34.026675, -6.859228, 577827, 'VGL-MA-4868-5942-1627', '2026-05-28 08:39:37+00', NOW());
+  ('fa53e34d-e6d5-401d-8b62-1d415e09a9ee', 'fa53e34d-e6d5-401d-8b62-1d415e09a9ee', 'Omar Lahlou', '1984-02-20', 'Rabat', 'MA', 34.026675, -6.859228, 577827, 'VGL-MA-4868-5942-1627', '2026-05-28 08:39:37+00', NOW()) ON CONFLICT DO NOTHING;
 
 -- 3. customer.customer_preferences (50 rows)
 INSERT INTO customer.customer_preferences (customer_id, email_notifications, in_app_notifications, language, updated_at) VALUES
@@ -182,7 +164,7 @@ INSERT INTO customer.customer_preferences (customer_id, email_notifications, in_
   ('39c1e262-f76c-4ede-8110-12662408a6dc', true, true, 'en', NOW()),
   ('8fb864e4-f173-4856-a25d-36eb9e9a9f83', true, true, 'en', NOW()),
   ('be3e6e57-f30a-4e32-aba4-fc035efa9c5b', true, true, 'en', NOW()),
-  ('fa53e34d-e6d5-401d-8b62-1d415e09a9ee', true, true, 'en', NOW());
+  ('fa53e34d-e6d5-401d-8b62-1d415e09a9ee', true, true, 'en', NOW()) ON CONFLICT DO NOTHING;
 
 -- 4. customer.beneficiaries (189 rows)
 INSERT INTO customer.beneficiaries (id, customer_id, recipient_customer_id, recipient_account_number, nickname, created_at) VALUES
@@ -374,7 +356,7 @@ INSERT INTO customer.beneficiaries (id, customer_id, recipient_customer_id, reci
   ('7ad465a1-5129-450d-bd2f-4e58b47a1c5b', 'fa53e34d-e6d5-401d-8b62-1d415e09a9ee', 'b24445a7-b7e5-4481-b1c6-81ec935f2b0a', 'VGL-FR-2193-7461-6790', 'Théo Freelance', '2026-05-30 01:28:25+00'),
   ('b8beff3d-cb9f-4f6d-af3a-6f27ef06fccb', 'fa53e34d-e6d5-401d-8b62-1d415e09a9ee', '5d678bb1-945e-42e4-888a-93ec70d9c9f8', 'VGL-FR-3240-1591-0645', 'Manon Freelance', '2026-05-29 05:36:59+00'),
   ('8b0e8eb1-ad37-4d9e-92cf-60211f33242d', 'fa53e34d-e6d5-401d-8b62-1d415e09a9ee', 'ecab3301-bc8f-4d29-adea-94930658663a', 'VGL-FR-4878-2662-2900', 'Nicolas Famille', '2026-05-31 01:53:15+00'),
-  ('585abefb-d181-4f77-a500-1423faebcd19', 'fa53e34d-e6d5-401d-8b62-1d415e09a9ee', 'c73f6e1b-af90-4e3c-9d75-0e9890e0b95f', 'VGL-FR-5837-0359-6484', 'Maxime Coloc', '2026-05-29 05:48:37+00');
+  ('585abefb-d181-4f77-a500-1423faebcd19', 'fa53e34d-e6d5-401d-8b62-1d415e09a9ee', 'c73f6e1b-af90-4e3c-9d75-0e9890e0b95f', 'VGL-FR-5837-0359-6484', 'Maxime Coloc', '2026-05-29 05:48:37+00') ON CONFLICT DO NOTHING;
 
 -- 5. transaction.merchants (35 rows)
 INSERT INTO transaction.merchants (id, merchant_code, name, category, lat, lon, country, status) VALUES
@@ -412,7 +394,7 @@ INSERT INTO transaction.merchants (id, merchant_code, name, category, lat, lon, 
   ('5304317f-af42-412f-b838-b3268e944239', 'MCH_CRYPTOEX_GLOBAL', 'CryptoEx Global FZE', 'HIGH_RISK', 25.204800, 55.270800, 'AE', 'ACTIVE'),
   ('0e51f30d-c6a7-4e39-84b0-32ccd7c524a5', 'MCH_LUCKYSPIN_CASINO', 'LuckySpin Casino Ltd', 'HIGH_RISK', 35.185600, 33.382300, 'CY', 'ACTIVE'),
   ('ce177b4e-0837-48a3-9261-a7ab3aa2e4f9', 'MCH_QUICKGOLD_TRADING', 'QuickGold Trading LLC', 'HIGH_RISK', 25.065700, 55.171300, 'AE', 'ACTIVE'),
-  ('10f1bc81-448a-4a9e-a6b2-bc5b50c187fc', 'MCH_GIFTCARD_HUB', 'GiftCard Hub HK', 'HIGH_RISK', 22.319300, 114.169400, 'HK', 'ACTIVE');
+  ('10f1bc81-448a-4a9e-a6b2-bc5b50c187fc', 'MCH_GIFTCARD_HUB', 'GiftCard Hub HK', 'HIGH_RISK', 22.319300, 114.169400, 'HK', 'ACTIVE') ON CONFLICT DO NOTHING;
 
 -- 6. transaction.wallets (50 rows)
 INSERT INTO transaction.wallets (id, customer_id, account_number, currency, available_balance, held_balance, version, updated_at) VALUES
@@ -465,7 +447,7 @@ INSERT INTO transaction.wallets (id, customer_id, account_number, currency, avai
   ('ca6a2224-171e-46cc-9da3-6f1b8eac0a33', '39c1e262-f76c-4ede-8110-12662408a6dc', 'VGL-DE-6549-1886-7673', 'EUR', 989.01, 1933.45, 44, NOW()),
   ('a6348e78-4d5c-45c7-b379-cb1ee8cda0cc', '8fb864e4-f173-4856-a25d-36eb9e9a9f83', 'VGL-MA-7086-1775-3830', 'EUR', 379.70, 2798.74, 49, NOW()),
   ('19597b5a-a7a8-4636-aa35-df59e2aa7a5d', 'be3e6e57-f30a-4e32-aba4-fc035efa9c5b', 'VGL-DE-4846-8807-2222', 'EUR', 4766.21, 3531.64, 36, NOW()),
-  ('74685b98-d2fe-4fde-9918-b3e5f2f25eef', 'fa53e34d-e6d5-401d-8b62-1d415e09a9ee', 'VGL-MA-4868-5942-1627', 'EUR', 4937.47, 2770.66, 51, NOW());
+  ('74685b98-d2fe-4fde-9918-b3e5f2f25eef', 'fa53e34d-e6d5-401d-8b62-1d415e09a9ee', 'VGL-MA-4868-5942-1627', 'EUR', 4937.47, 2770.66, 51, NOW()) ON CONFLICT DO NOTHING;
 
 -- 7. transaction.transactions (2018 rows)
 INSERT INTO transaction.transactions (id, transaction_type, customer_id, amount, currency, status, idempotency_key, ip_address, created_at, updated_at, finalized_at, version) VALUES
@@ -968,7 +950,7 @@ INSERT INTO transaction.transactions (id, transaction_type, customer_id, amount,
   ('a247541d-c8ad-4899-b630-794d6147adeb', 'PURCHASE', '8dcdcd03-969b-4662-8562-8059568cc69b', 18.28, 'EUR', 'APPROVED', 'bd93183f-d17b-46cc-a195-e07366979d0f', '87.160.64.9', '2026-09-25 11:49:44+00', '2026-09-25 11:49:47+00', '2026-09-25 11:49:47+00', 1),
   ('0c78947b-5b21-49f0-b485-2088e97fb025', 'PURCHASE', '8fb864e4-f173-4856-a25d-36eb9e9a9f83', 28.38, 'EUR', 'APPROVED', '0042285b-41bb-426e-9797-295a996976f6', '105.158.13.53', '2026-09-25 15:30:20+00', '2026-09-25 15:30:21+00', '2026-09-25 15:30:21+00', 1),
   ('51883a26-8ca3-4a54-99ae-73028ae3297e', 'PURCHASE', 'b5b453ca-3d42-493c-8c9f-d3349bdf0377', 54.94, 'EUR', 'APPROVED', 'c134618f-92e5-4992-bfe8-730e3f2a9c49', '82.64.189.253', '2026-09-25 16:59:23+00', '2026-09-25 16:59:26+00', '2026-09-25 16:59:26+00', 1),
-  ('dc0e3375-85d0-491c-b3cd-1d56043d72db', 'TRANSFER', '2af43ab7-5e6f-4a07-8453-6f1d41992fdf', 138.08, 'EUR', 'APPROVED', NULL, '41.248.171.8', '2026-09-25 18:59:15+00', '2026-09-25 18:59:18+00', '2026-09-25 18:59:18+00', 1);
+  ('dc0e3375-85d0-491c-b3cd-1d56043d72db', 'TRANSFER', '2af43ab7-5e6f-4a07-8453-6f1d41992fdf', 138.08, 'EUR', 'APPROVED', NULL, '41.248.171.8', '2026-09-25 18:59:15+00', '2026-09-25 18:59:18+00', '2026-09-25 18:59:18+00', 1) ON CONFLICT DO NOTHING;
 INSERT INTO transaction.transactions (id, transaction_type, customer_id, amount, currency, status, idempotency_key, ip_address, created_at, updated_at, finalized_at, version) VALUES
   ('7bd15655-1671-4639-bcb8-6f9e87690baa', 'PURCHASE', '7de1bdfe-d072-4b5c-a281-40446f962882', 43.57, 'EUR', 'APPROVED', '01c49112-0d9e-4371-a2a6-0fe3b6e1aa21', '83.34.10.60', '2026-09-25 19:13:06+00', '2026-09-25 19:13:08+00', '2026-09-25 19:13:08+00', 1),
   ('f1458426-fb48-4ded-8f03-7337b9f6143b', 'PURCHASE', 'b24445a7-b7e5-4481-b1c6-81ec935f2b0a', 40.73, 'EUR', 'APPROVED', '95593433-8b30-4329-b55c-12c668c5eddc', '195.154.229.206', '2026-09-25 19:15:25+00', '2026-09-25 19:15:29+00', '2026-09-25 19:15:29+00', 1),
@@ -1469,7 +1451,7 @@ INSERT INTO transaction.transactions (id, transaction_type, customer_id, amount,
   ('bb1e5ae8-17d8-41b8-bb93-cd40d8dff535', 'TRANSFER', 'c8fe3ccd-c8b8-49c6-ad30-49cf43e458fc', 782.49, 'EUR', 'APPROVED', NULL, '105.158.253.81', '2026-10-17 10:17:20+00', '2026-10-17 10:17:22+00', '2026-10-17 10:17:22+00', 1),
   ('4a629c5e-da2c-4852-8a19-0939dfc7ab26', 'PURCHASE', 'b24445a7-b7e5-4481-b1c6-81ec935f2b0a', 308.27, 'EUR', 'APPROVED', 'c0539b74-fa00-4281-9fb2-591df9b5a1db', '195.154.205.159', '2026-10-17 11:22:15+00', '2026-10-17 11:22:16+00', '2026-10-17 11:22:16+00', 1),
   ('238b05b7-2b64-477c-a177-a771af70de70', 'PURCHASE', '8dcdcd03-969b-4662-8562-8059568cc69b', 14.53, 'EUR', 'APPROVED', 'a5c5bce0-dffb-4c2d-bffb-ce287933ea49', '87.160.211.8', '2026-10-17 12:03:36+00', '2026-10-17 12:03:40+00', '2026-10-17 12:03:40+00', 1),
-  ('fb5abb36-ce79-48b7-b6c8-b8b9d9155664', 'PURCHASE', 'bfc00dc8-04f6-4d86-b866-076514f7ce8d', 31.88, 'EUR', 'APPROVED', '8b76011a-5b53-46a8-9282-6084a1d72be8', '195.154.121.182', '2026-10-17 12:24:54+00', '2026-10-17 12:24:57+00', '2026-10-17 12:24:57+00', 1);
+  ('fb5abb36-ce79-48b7-b6c8-b8b9d9155664', 'PURCHASE', 'bfc00dc8-04f6-4d86-b866-076514f7ce8d', 31.88, 'EUR', 'APPROVED', '8b76011a-5b53-46a8-9282-6084a1d72be8', '195.154.121.182', '2026-10-17 12:24:54+00', '2026-10-17 12:24:57+00', '2026-10-17 12:24:57+00', 1) ON CONFLICT DO NOTHING;
 INSERT INTO transaction.transactions (id, transaction_type, customer_id, amount, currency, status, idempotency_key, ip_address, created_at, updated_at, finalized_at, version) VALUES
   ('920479ce-dba0-489e-b593-8f5ab40bc353', 'TRANSFER', 'c73f6e1b-af90-4e3c-9d75-0e9890e0b95f', 106.17, 'EUR', 'APPROVED', '97ecec56-113f-4d7d-a772-7fb49b63cb40', '90.12.67.233', '2026-10-17 13:12:11+00', '2026-10-17 13:12:14+00', '2026-10-17 13:12:14+00', 1),
   ('0b570720-9cd8-458b-a5a1-c8252a9528c3', 'PURCHASE', 'a8b317fa-18d0-452b-9825-bc5430beb45f', 17.92, 'EUR', 'APPROVED', 'be654bf9-2789-46c9-8b7d-3b08ac5bfe79', '90.12.242.184', '2026-10-17 13:18:19+00', '2026-10-17 13:18:21+00', '2026-10-17 13:18:21+00', 1),
@@ -1970,7 +1952,7 @@ INSERT INTO transaction.transactions (id, transaction_type, customer_id, amount,
   ('7d024c6d-8bea-45c1-b866-77aa23d4526b', 'PURCHASE', 'fa5d3100-11b7-4948-90e6-e6607c69dee1', 13.03, 'EUR', 'APPROVED', '4b73361f-ccbe-46db-908a-b4de49cb6790', '82.64.175.39', '2026-11-06 21:09:29+00', '2026-11-06 21:09:32+00', '2026-11-06 21:09:32+00', 1),
   ('26e6a84a-4617-4161-bd03-d33beee9795e', 'TRANSFER', '26242b40-a5cb-43a2-b98d-1ca68b6870b5', 643.77, 'EUR', 'APPROVED', '855df63b-5cf8-4709-8cc8-c5f70be29ae9', '41.248.88.128', '2026-11-06 21:53:33+00', '2026-11-06 21:53:34+00', '2026-11-06 21:53:34+00', 1),
   ('b9744cde-d259-4960-aee3-560792ea1324', 'TRANSFER', '7d106c60-8162-4cf1-8394-72e6da587e8a', 98.35, 'EUR', 'APPROVED', '761eb3ac-f92d-431d-a9e7-bb4fa0b8bebf', '87.160.116.71', '2026-11-06 22:11:01+00', '2026-11-06 22:11:05+00', '2026-11-06 22:11:05+00', 1),
-  ('1e4ae3a7-d123-47c1-b7a1-267e9a1e0036', 'PURCHASE', '2af43ab7-5e6f-4a07-8453-6f1d41992fdf', 75.53, 'EUR', 'APPROVED', 'b07c80da-b2e0-4353-949f-98268faa586e', '41.248.196.101', '2026-11-06 23:17:59+00', '2026-11-06 23:18:03+00', '2026-11-06 23:18:03+00', 1);
+  ('1e4ae3a7-d123-47c1-b7a1-267e9a1e0036', 'PURCHASE', '2af43ab7-5e6f-4a07-8453-6f1d41992fdf', 75.53, 'EUR', 'APPROVED', 'b07c80da-b2e0-4353-949f-98268faa586e', '41.248.196.101', '2026-11-06 23:17:59+00', '2026-11-06 23:18:03+00', '2026-11-06 23:18:03+00', 1) ON CONFLICT DO NOTHING;
 INSERT INTO transaction.transactions (id, transaction_type, customer_id, amount, currency, status, idempotency_key, ip_address, created_at, updated_at, finalized_at, version) VALUES
   ('8869372a-d34c-4a09-ada5-9cb2882ae449', 'PURCHASE', '5d678bb1-945e-42e4-888a-93ec70d9c9f8', 30.01, 'EUR', 'APPROVED', 'a93ca126-b7fb-46e0-bdb7-dd9bf7881d98', '82.64.70.253', '2026-11-07 01:47:21+00', '2026-11-07 01:47:25+00', '2026-11-07 01:47:25+00', 1),
   ('0a2d36a6-0580-4493-b664-6199ed25459e', 'PURCHASE', '26242b40-a5cb-43a2-b98d-1ca68b6870b5', 17.98, 'EUR', 'APPROVED', 'dc3c9f65-e244-416d-93ca-fcc87aaa842c', '41.248.30.192', '2026-11-07 08:55:38+00', '2026-11-07 08:55:40+00', '2026-11-07 08:55:40+00', 1),
@@ -2471,7 +2453,7 @@ INSERT INTO transaction.transactions (id, transaction_type, customer_id, amount,
   ('8188de48-719b-4dd6-97b4-e75be9d18ec2', 'TRANSFER', '83bc9478-dd6a-47b8-a778-043bc5c5b37a', 834.22, 'EUR', 'PENDING_REVIEW', '4ba12572-4f91-49ce-9087-7a24262b0255', '88.6.37.51', '2026-11-20 18:32:33+00', '2026-11-20 18:32:33+00', NULL, 0),
   ('5fcc997d-1cbb-404b-accd-a2af4d64bb63', 'PURCHASE', '83bc9478-dd6a-47b8-a778-043bc5c5b37a', 101.98, 'EUR', 'APPROVED', 'dc8c456b-268d-4887-a203-8741911ddf90', '88.6.21.129', '2026-11-20 18:47:33+00', '2026-11-20 18:47:34+00', '2026-11-20 18:47:34+00', 1),
   ('0e5d8c6a-79db-4862-8d7d-d772608e2f5c', 'TRANSFER', 'fa5d3100-11b7-4948-90e6-e6607c69dee1', 80.04, 'EUR', 'APPROVED', '76a81a27-88e6-4f32-b01f-333cfdab0afa', '82.64.207.28', '2026-11-20 18:47:48+00', '2026-11-20 18:47:52+00', '2026-11-20 18:47:52+00', 1),
-  ('77242041-1e43-4bd2-aaf4-07f70fe76149', 'TRANSFER', '89fa6a68-8fb5-427b-beb7-99193f22faf8', 71.50, 'EUR', 'APPROVED', 'e8920b25-ab35-475a-a433-66c97d3d6b72', '195.154.71.162', '2026-11-20 18:49:29+00', '2026-11-20 18:49:33+00', '2026-11-20 18:49:33+00', 1);
+  ('77242041-1e43-4bd2-aaf4-07f70fe76149', 'TRANSFER', '89fa6a68-8fb5-427b-beb7-99193f22faf8', 71.50, 'EUR', 'APPROVED', 'e8920b25-ab35-475a-a433-66c97d3d6b72', '195.154.71.162', '2026-11-20 18:49:29+00', '2026-11-20 18:49:33+00', '2026-11-20 18:49:33+00', 1) ON CONFLICT DO NOTHING;
 INSERT INTO transaction.transactions (id, transaction_type, customer_id, amount, currency, status, idempotency_key, ip_address, created_at, updated_at, finalized_at, version) VALUES
   ('7f85c4e7-1177-4f21-948f-5ba30d87bc72', 'TRANSFER', 'fa53e34d-e6d5-401d-8b62-1d415e09a9ee', 13.03, 'EUR', 'APPROVED', '53da5675-0570-42c3-908d-84272b4d8b6b', '105.158.102.143', '2026-11-20 19:33:20+00', '2026-11-20 19:33:24+00', '2026-11-20 19:33:24+00', 1),
   ('8639bd41-8b15-4d94-a42d-0cd7fd359f6a', 'PURCHASE', '89fa6a68-8fb5-427b-beb7-99193f22faf8', 31.79, 'EUR', 'APPROVED', NULL, '195.154.198.24', '2026-11-20 20:00:07+00', '2026-11-20 20:00:11+00', '2026-11-20 20:00:11+00', 1),
@@ -2490,7 +2472,7 @@ INSERT INTO transaction.transactions (id, transaction_type, customer_id, amount,
   ('0b099fcc-ec34-4cf0-ab8e-77a128e60130', 'PURCHASE', 'f1faf665-7115-43f3-92e8-9d1028711733', 989.89, 'EUR', 'PENDING_REVIEW', NULL, '195.154.85.20', '2026-11-21 08:27:19+00', '2026-11-21 08:27:19+00', NULL, 0),
   ('5dc96097-0c90-4028-8185-300d971df5fd', 'PURCHASE', 'f1afdb65-b289-4224-8ac9-778d8da8eee4', 1195.43, 'EUR', 'PENDING_REVIEW', NULL, '195.154.248.96', '2026-11-21 10:00:36+00', '2026-11-21 10:00:36+00', NULL, 0),
   ('f168c605-ce1a-4669-9bbc-6cbc409ca8f2', 'TRANSFER', '629c2ae3-1d9a-4659-82ec-9f2dfbf6e16f', 1934.24, 'EUR', 'PENDING_REVIEW', NULL, '90.12.208.36', '2026-11-21 10:30:51+00', '2026-11-21 10:30:51+00', NULL, 0),
-  ('996f7e88-67cb-4c39-b54f-1b928442906f', 'PURCHASE', '2af43ab7-5e6f-4a07-8453-6f1d41992fdf', 39.15, 'EUR', 'APPROVED', 'bf7c4122-0871-46e1-bfce-f7598b56abbc', '41.248.39.136', '2026-11-21 10:58:02+00', '2026-11-21 10:58:06+00', '2026-11-21 10:58:06+00', 1);
+  ('996f7e88-67cb-4c39-b54f-1b928442906f', 'PURCHASE', '2af43ab7-5e6f-4a07-8453-6f1d41992fdf', 39.15, 'EUR', 'APPROVED', 'bf7c4122-0871-46e1-bfce-f7598b56abbc', '41.248.39.136', '2026-11-21 10:58:02+00', '2026-11-21 10:58:06+00', '2026-11-21 10:58:06+00', 1) ON CONFLICT DO NOTHING;
 
 -- 8. transaction.payments (1616 rows)
 INSERT INTO transaction.payments (transaction_id, merchant_id, product_name, merchant_category, card_brand, card_last4, customer_lat, customer_lon) VALUES
@@ -2993,7 +2975,7 @@ INSERT INTO transaction.payments (transaction_id, merchant_id, product_name, mer
   ('d8ddbbc0-7325-4aa3-ac17-0298143df5b3', 'ddd1dfb2-3b98-4ef8-9af6-1a26146d3f31', 'Commande Cdiscount 📦', 'SHOPPING', 'VISA', '9813', 43.332780, 5.400797),
   ('a75743f9-606c-42f5-ac81-6bf091f60406', 'bd9c66b3-ad3c-4d6d-9a3d-1fa7bc8960a9', 'Courses du mois 🛒', 'GROCERY', 'MASTERCARD', '9433', 34.000387, -6.836981),
   ('531f04af-b93c-42d5-93c3-7b5dbbf8da91', '23b8c1e9-3924-46de-beb1-3b9046685257', 'Courses semaine 🛒', 'GROCERY', 'VISA', '8561', 43.332292, 5.422445),
-  ('e3bb22ae-6552-4c53-89ed-a6f566d71d97', '1a2a73ed-562b-4f79-8374-59eef50bea63', 'Canal+ Ciné Séries', 'ENTERTAINMENT', 'VISA', '5967', 48.872594, 2.339825);
+  ('e3bb22ae-6552-4c53-89ed-a6f566d71d97', '1a2a73ed-562b-4f79-8374-59eef50bea63', 'Canal+ Ciné Séries', 'ENTERTAINMENT', 'VISA', '5967', 48.872594, 2.339825) ON CONFLICT DO NOTHING;
 INSERT INTO transaction.payments (transaction_id, merchant_id, product_name, merchant_category, card_brand, card_last4, customer_lat, customer_lon) VALUES
   ('c4e775b9-2dca-465a-a504-fd28de6ae459', '1a2a73ed-562b-4f79-8374-59eef50bea63', 'Canal+ Ciné Séries', 'ENTERTAINMENT', 'MASTERCARD', '4722', 41.403826, 2.172204),
   ('16476e3f-1127-4207-8eae-1325ea074d80', '43b7a3a6-9a8d-4a03-980d-7b71d8f56413', 'Billets concert 🎟️', 'ENTERTAINMENT', 'VISA', '1889', 40.419968, -3.698338),
@@ -3494,7 +3476,7 @@ INSERT INTO transaction.payments (transaction_id, merchant_id, product_name, mer
   ('fdd4ff21-cf03-40c8-8eff-d5bd47eb340d', 'b74d0fb1-32e7-4629-8fad-c1a606cb0fb3', 'Poke Bowl 🥗', 'FOOD_DELIVERY', 'VISA', '4088', 33.550755, -7.596732),
   ('1dc1e7eb-711c-4673-8535-1a69dabf984e', '371ecd7b-27cd-4130-8722-9389571aa876', 'Disney+ Standard', 'ENTERTAINMENT', 'VISA', '4808', 48.858743, 2.369919),
   ('4330125c-1a9b-4d42-954f-f37dfefac198', 'c241330b-01a9-471f-9e8a-774bcf36d58b', 'Netflix Premium', 'ENTERTAINMENT', 'MASTERCARD', '7753', 33.572743, -7.578126),
-  ('62874624-a433-4510-ad21-b4cca9e8f0d8', 'c241330b-01a9-471f-9e8a-774bcf36d58b', 'Netflix Premium', 'ENTERTAINMENT', 'MASTERCARD', '2607', 40.419132, -3.711098);
+  ('62874624-a433-4510-ad21-b4cca9e8f0d8', 'c241330b-01a9-471f-9e8a-774bcf36d58b', 'Netflix Premium', 'ENTERTAINMENT', 'MASTERCARD', '2607', 40.419132, -3.711098) ON CONFLICT DO NOTHING;
 INSERT INTO transaction.payments (transaction_id, merchant_id, product_name, merchant_category, card_brand, card_last4, customer_lat, customer_lon) VALUES
   ('afa08cbe-bf34-4ca7-9276-7d13f0938776', '1a2a73ed-562b-4f79-8374-59eef50bea63', 'Canal+ Ciné Séries', 'ENTERTAINMENT', 'MASTERCARD', '6211', 33.589387, -7.586167),
   ('6c98fd9b-af76-46c2-9d6d-6b413692a531', '6c307511-b2b9-437a-a8df-6ec4ce4a2bbd', 'Spotify Premium', 'ENTERTAINMENT', 'MASTERCARD', '6211', 33.589387, -7.586167),
@@ -3995,7 +3977,7 @@ INSERT INTO transaction.payments (transaction_id, merchant_id, product_name, mer
   ('1851d1cf-1dab-410a-bd10-f87c6d0e0597', 'fc377a4c-4a15-444d-85e7-ce8a3a578a8e', 'Maison & cuisine', 'SHOPPING', 'MASTERCARD', '3585', 43.325673, 5.406867),
   ('9af97493-e8e4-4b31-8ff8-5111f8751fd4', '3eabedcb-baa8-4dd4-88bd-64072bcfbe01', 'Vêtements Zara 👕', 'CLOTHING', 'MASTERCARD', '7195', 31.621093, -7.956859),
   ('5860c4f4-5f70-4951-9038-f6760df1172a', 'ec1b8ca1-f91e-4d4c-9ff4-9b7889463e85', 'Bolt Ride 🚗', 'TRAVEL', 'MASTERCARD', '2695', 43.322911, 5.344361),
-  ('5e10a3a0-addb-4943-b067-ad8279c5f45a', '3eabedcb-baa8-4dd4-88bd-64072bcfbe01', 'Veste mi-saison', 'CLOTHING', 'VISA', '9783', 34.005839, -6.845140);
+  ('5e10a3a0-addb-4943-b067-ad8279c5f45a', '3eabedcb-baa8-4dd4-88bd-64072bcfbe01', 'Veste mi-saison', 'CLOTHING', 'VISA', '9783', 34.005839, -6.845140) ON CONFLICT DO NOTHING;
 INSERT INTO transaction.payments (transaction_id, merchant_id, product_name, merchant_category, card_brand, card_last4, customer_lat, customer_lon) VALUES
   ('0e500785-bcaf-4931-aad1-8464ca8e858c', 'a9488d99-0bbb-4599-91ce-5dd2b45ed1f0', 'Vol RAM ✈️', 'TRAVEL', 'VISA', '4088', 33.546335, -7.560840),
   ('9e91a71c-7374-4cbf-978c-57d3508850d3', 'fc377a4c-4a15-444d-85e7-ce8a3a578a8e', 'Maison & cuisine', 'SHOPPING', 'VISA', '2724', 48.833207, 2.391695),
@@ -4112,7 +4094,7 @@ INSERT INTO transaction.payments (transaction_id, merchant_id, product_name, mer
   ('9d2ce51b-37e8-4d71-ae66-a273c4ca00d7', '43b7a3a6-9a8d-4a03-980d-7b71d8f56413', 'Billets concert 🎟️', 'ENTERTAINMENT', 'VISA', '7110', 33.591064, -7.592815),
   ('0b099fcc-ec34-4cf0-ab8e-77a128e60130', '29a3b2e9-5d65-4441-9588-42dea2bc372f', 'Tablette', 'ELECTRONICS', 'MASTERCARD', '1747', 48.848831, 2.362549),
   ('5dc96097-0c90-4028-8185-300d971df5fd', 'ddd1dfb2-3b98-4ef8-9af6-1a26146d3f31', 'Commande Cdiscount 📦', 'SHOPPING', 'MASTERCARD', '3020', 43.260768, 5.388803),
-  ('996f7e88-67cb-4c39-b54f-1b928442906f', 'b74d0fb1-32e7-4629-8fad-c1a606cb0fb3', 'Menu Bento 🍣', 'FOOD_DELIVERY', 'MASTERCARD', '9433', 34.059960, -6.807485);
+  ('996f7e88-67cb-4c39-b54f-1b928442906f', 'b74d0fb1-32e7-4629-8fad-c1a606cb0fb3', 'Menu Bento 🍣', 'FOOD_DELIVERY', 'MASTERCARD', '9433', 34.059960, -6.807485) ON CONFLICT DO NOTHING;
 
 -- 9. transaction.transfers (402 rows)
 INSERT INTO transaction.transfers (transaction_id, sender_wallet_id, recipient_wallet_id, recipient_customer_id, memo) VALUES
@@ -4517,7 +4499,7 @@ INSERT INTO transaction.transfers (transaction_id, sender_wallet_id, recipient_w
   ('b2adffa6-af79-4d4a-857e-55cb4d131338', 'a6348e78-4d5c-45c7-b379-cb1ee8cda0cc', 'c696f5e6-4944-451b-a726-be23e776b886', 'c73f6e1b-af90-4e3c-9d75-0e9890e0b95f', 'Remboursement 💸'),
   ('5cf85eeb-f053-4851-9ce0-e2bbc7edea02', '57207246-4223-423b-8c3e-bdde5ad5cf06', '3c20592f-c04a-46c4-b3b6-3fe1d1843324', '2b70e525-bc67-4831-8bc8-4759f5b78cc7', 'Merci ! 🙏'),
   ('848b34f0-3498-4735-8d38-e415e03635fc', '94340a03-3f07-4814-91d6-3f78e3e9de99', 'a9d3d7c7-ee87-405e-8ca4-15ea8dfa6a56', '9c96e9ec-4d71-4366-b41b-31438b10550c', 'Merci ! 🙏'),
-  ('f168c605-ce1a-4669-9bbc-6cbc409ca8f2', '89d7fd6c-ce77-4f00-acf2-7e7685197ff4', '7a8d03aa-782a-45e0-88ca-765192f5df7b', 'f1afdb65-b289-4224-8ac9-778d8da8eee4', 'Loyer Nov 🏠');
+  ('f168c605-ce1a-4669-9bbc-6cbc409ca8f2', '89d7fd6c-ce77-4f00-acf2-7e7685197ff4', '7a8d03aa-782a-45e0-88ca-765192f5df7b', 'f1afdb65-b289-4224-8ac9-778d8da8eee4', 'Loyer Nov 🏠') ON CONFLICT DO NOTHING;
 
 -- 10. transaction.wallet_ledger (2179 rows)
 INSERT INTO transaction.wallet_ledger (id, wallet_id, transaction_id, entry_type, amount, balance_after, created_at) VALUES
@@ -5020,7 +5002,7 @@ INSERT INTO transaction.wallet_ledger (id, wallet_id, transaction_id, entry_type
   ('2766f589-0601-4881-808c-8ea90843578f', 'ca6a2224-171e-46cc-9da3-6f1b8eac0a33', '4a321d2a-e55e-4749-b952-35ad4ba99d78', 'DEBIT', 8.20, 2973.82, '2026-09-20 20:50:32+00'),
   ('129be956-1d52-41fc-b39c-075da748baa1', 'a6348e78-4d5c-45c7-b379-cb1ee8cda0cc', '4a1a4219-61bb-45fb-9510-8bc02f9e1ddb', 'DEBIT', 25.12, 6343.80, '2026-09-20 21:28:56+00'),
   ('5a3ab332-a382-460e-93c4-9493ac38b9d2', '03c72ba8-d605-4770-8a63-f881ffd0f9d5', 'ee0f65a8-2a13-4c1f-8cd0-15c1ad5900dd', 'DEBIT', 62.12, 8508.48, '2026-09-21 02:53:26+00'),
-  ('e6f3c4c8-471f-43d9-b010-5ccde226975e', '0b2c782a-6928-4e92-868a-152fdb23aa8c', 'bcc4f0db-cf13-4b3d-8ab0-5699fd888cbd', 'DEBIT', 102.69, 10162.70, '2026-09-21 08:34:48+00');
+  ('e6f3c4c8-471f-43d9-b010-5ccde226975e', '0b2c782a-6928-4e92-868a-152fdb23aa8c', 'bcc4f0db-cf13-4b3d-8ab0-5699fd888cbd', 'DEBIT', 102.69, 10162.70, '2026-09-21 08:34:48+00') ON CONFLICT DO NOTHING;
 INSERT INTO transaction.wallet_ledger (id, wallet_id, transaction_id, entry_type, amount, balance_after, created_at) VALUES
   ('9bfc7c6c-d5d3-43a7-a6f0-d5deaf5169b0', '9424aed5-1bac-4c15-8fa0-3f26f6f7f0cc', 'e8410a39-f901-4b9c-a057-153a4067f790', 'DEBIT', 27.71, 12743.41, '2026-09-21 09:48:33+00'),
   ('e177b7be-81ec-49f5-ac18-ab4253b54502', 'a56c0941-fbf2-4050-a748-dbcfac619e63', 'ad6ecc57-a520-43d0-bbcd-bf5e902f3465', 'DEBIT', 211.58, 4490.49, '2026-09-21 10:00:20+00'),
@@ -5521,7 +5503,7 @@ INSERT INTO transaction.wallet_ledger (id, wallet_id, transaction_id, entry_type
   ('acd424dd-951a-482f-9d4c-bbd68bda37b5', '57207246-4223-423b-8c3e-bdde5ad5cf06', '3a8359b6-af9e-4a0e-936d-b4a7fab1996a', 'DEBIT', 9.99, 7461.00, '2026-10-11 06:36:12+00'),
   ('1ba48d8c-49d7-44da-8944-3a4c8e545440', '6a39aaa6-daba-450d-8a3d-d859c5ce099c', '7ccd3dc0-740a-4bed-9323-8affe1e538a1', 'DEBIT', 14.99, 5740.30, '2026-10-11 06:45:00+00'),
   ('dff741b5-5994-47b7-bc37-fd4ee2e94afd', 'a6348e78-4d5c-45c7-b379-cb1ee8cda0cc', '9162f6db-b5d2-4f7f-b64d-7e7c8e49d0f9', 'DEBIT', 8.74, 6031.42, '2026-10-11 07:07:19+00'),
-  ('ff9b6a33-48ed-4838-ad38-3f667bf21470', '9424aed5-1bac-4c15-8fa0-3f26f6f7f0cc', '35f0b1be-7aa1-419a-ba93-98bbacdbd5f2', 'DEBIT', 159.68, 11203.85, '2026-10-11 08:25:59+00');
+  ('ff9b6a33-48ed-4838-ad38-3f667bf21470', '9424aed5-1bac-4c15-8fa0-3f26f6f7f0cc', '35f0b1be-7aa1-419a-ba93-98bbacdbd5f2', 'DEBIT', 159.68, 11203.85, '2026-10-11 08:25:59+00') ON CONFLICT DO NOTHING;
 INSERT INTO transaction.wallet_ledger (id, wallet_id, transaction_id, entry_type, amount, balance_after, created_at) VALUES
   ('b57b9d9e-2af2-42f4-af04-a01ed3fb4469', 'e5d6f6e6-9a6e-42f5-8cc4-29038bcf53a1', 'be6127a8-0351-409d-8dc5-fb068d5809b7', 'DEBIT', 14.99, 2118.35, '2026-10-11 08:26:54+00'),
   ('28c74b47-c0a0-4d7f-87f8-b693c9c03f34', '9f64eeed-5c9d-427d-84b8-71bb300568d2', '88cfc53d-1888-49ce-9cce-495db0377c52', 'CREDIT', 807.23, 5244.10, '2026-10-11 08:47:43+00'),
@@ -6022,7 +6004,7 @@ INSERT INTO transaction.wallet_ledger (id, wallet_id, transaction_id, entry_type
   ('e00cf4e6-c6a9-4cde-b42e-db30526d20bb', '2e85cb21-7631-4e9d-9de9-f86322bd3388', 'd255a4de-9330-4a83-9208-7e208ede9b46', 'DEBIT', 17.98, 1575.73, '2026-10-29 05:29:46+00'),
   ('4cbecb25-a6a8-46c3-9c72-0e634f7bafa0', 'e5d6f6e6-9a6e-42f5-8cc4-29038bcf53a1', '77617d80-549f-434c-8171-f5a74148bd11', 'DEBIT', 93.16, 2612.31, '2026-10-29 06:18:26+00'),
   ('a86a82c5-ae67-4096-ad48-302f5a57ea29', '8715a103-43da-4043-aa45-c2ab8cbfedb0', '8cf6e8b8-7fd2-48c3-bee8-2983d5574241', 'DEBIT', 17.98, 3636.95, '2026-10-29 06:24:39+00'),
-  ('6de2905d-b6a6-4431-83f9-4f58b0fdede4', 'ca6a2224-171e-46cc-9da3-6f1b8eac0a33', 'd6de70c5-2ce4-499d-b924-08c32ea9ef6c', 'DEBIT', 17.98, 3526.96, '2026-10-29 07:18:32+00');
+  ('6de2905d-b6a6-4431-83f9-4f58b0fdede4', 'ca6a2224-171e-46cc-9da3-6f1b8eac0a33', 'd6de70c5-2ce4-499d-b924-08c32ea9ef6c', 'DEBIT', 17.98, 3526.96, '2026-10-29 07:18:32+00') ON CONFLICT DO NOTHING;
 INSERT INTO transaction.wallet_ledger (id, wallet_id, transaction_id, entry_type, amount, balance_after, created_at) VALUES
   ('011f3f66-3025-49c7-bf6e-ff2f1d13b91f', 'e61fecc0-0a36-4ce7-9c57-0131f8e1daa7', '7c13f47a-c80c-4195-8b65-84ce7acc9970', 'DEBIT', 31.63, 4058.96, '2026-10-29 07:33:55+00'),
   ('d73a2d0b-1e93-4bfa-b870-2c7bf91b43c6', '89d7fd6c-ce77-4f00-acf2-7e7685197ff4', 'b599277f-f78e-49e8-b676-291d4e329b4b', 'DEBIT', 116.82, 3613.29, '2026-10-29 08:46:43+00'),
@@ -6523,7 +6505,7 @@ INSERT INTO transaction.wallet_ledger (id, wallet_id, transaction_id, entry_type
   ('40876d00-8285-4310-a924-18b62d4165f1', '19985f15-ff00-4d4d-9020-59e4ff9ab5c2', 'a3fa4069-1519-4d38-a6fb-a71db3a9dcaa', 'DEBIT', 22.03, 2814.47, '2026-11-15 19:40:44+00'),
   ('19cb0881-a31d-468a-92c5-60f029dda158', 'd4a02e53-6d3e-41dc-8139-2443e45b712e', '3c28f5dc-d12d-4ea8-a73d-292060ee64ba', 'DEBIT', 30.94, 5754.45, '2026-11-15 19:47:01+00'),
   ('41b506f9-53cc-4391-98eb-b11d0cb82ea6', '94340a03-3f07-4814-91d6-3f78e3e9de99', '0260a123-71ef-472a-ae13-591e84fa4c72', 'DEBIT', 27.12, 4554.89, '2026-11-15 19:48:38+00'),
-  ('9f531cc0-dd8e-47f3-bbbf-2e9f3550cc71', 'e61fecc0-0a36-4ce7-9c57-0131f8e1daa7', '4f1e1a37-8ac8-4d93-be02-921df86b543a', 'DEBIT', 34.81, 2451.92, '2026-11-15 19:59:17+00');
+  ('9f531cc0-dd8e-47f3-bbbf-2e9f3550cc71', 'e61fecc0-0a36-4ce7-9c57-0131f8e1daa7', '4f1e1a37-8ac8-4d93-be02-921df86b543a', 'DEBIT', 34.81, 2451.92, '2026-11-15 19:59:17+00') ON CONFLICT DO NOTHING;
 INSERT INTO transaction.wallet_ledger (id, wallet_id, transaction_id, entry_type, amount, balance_after, created_at) VALUES
   ('9c4f1fb0-06ef-4d71-930b-9b65252a3ca1', 'df465290-61ee-411a-9bac-27a7b386f7a4', 'a754a29f-f143-4545-ae6b-34b907ef2ba8', 'DEBIT', 184.18, 3387.03, '2026-11-15 20:34:25+00'),
   ('f31ba715-85f0-4190-a9f5-af52506be163', '0b2c782a-6928-4e92-868a-152fdb23aa8c', '627ca9f7-7336-4302-91f0-33748d532691', 'DEBIT', 276.01, 8034.38, '2026-11-15 20:47:09+00'),
@@ -6703,7 +6685,7 @@ INSERT INTO transaction.wallet_ledger (id, wallet_id, transaction_id, entry_type
   ('511b64e1-2650-472f-a043-1b9f5510c1ef', '94340a03-3f07-4814-91d6-3f78e3e9de99', '848b34f0-3498-4735-8d38-e415e03635fc', 'DEBIT', 70.06, 3982.19, '2026-11-20 23:30:12+00'),
   ('11e29315-cac8-471a-89da-24a5a87e7cdb', 'a9d3d7c7-ee87-405e-8ca4-15ea8dfa6a56', '848b34f0-3498-4735-8d38-e415e03635fc', 'CREDIT', 70.06, 6024.42, '2026-11-20 23:30:12+00'),
   ('17fb5ae2-0519-40c2-a799-a4d2e78dba98', 'ff574e2b-4991-4b9b-abc2-026faf34cf65', '9d2ce51b-37e8-4d71-ae66-a273c4ca00d7', 'DEBIT', 72.36, 3140.00, '2026-11-20 23:38:41+00'),
-  ('2519ad78-fbba-4dac-a246-d044d5c688ba', '9424aed5-1bac-4c15-8fa0-3f26f6f7f0cc', '996f7e88-67cb-4c39-b54f-1b928442906f', 'DEBIT', 39.15, 8911.52, '2026-11-21 10:58:06+00');
+  ('2519ad78-fbba-4dac-a246-d044d5c688ba', '9424aed5-1bac-4c15-8fa0-3f26f6f7f0cc', '996f7e88-67cb-4c39-b54f-1b928442906f', 'DEBIT', 39.15, 8911.52, '2026-11-21 10:58:06+00') ON CONFLICT DO NOTHING;
 
 -- 11. risk.risk_evaluations (2018 rows)
 INSERT INTO risk.risk_evaluations (id, transaction_id, transaction_type, customer_id, model_name, model_version, fraud_probability, uncertainty, ml_status, decision, decision_reason, created_at) VALUES
@@ -7206,7 +7188,7 @@ INSERT INTO risk.risk_evaluations (id, transaction_id, transaction_type, custome
   ('aed99198-9c74-4944-9857-448ccfb3cf0f', 'a247541d-c8ad-4899-b630-794d6147adeb', 'PURCHASE', '8dcdcd03-969b-4662-8562-8059568cc69b', 'vigilia-purchase-v2', '2.1.0', 0.07319, 0.05065, 'SUCCESS', 'APPROVED', 'LOW_RISK_ACCEPTED', '2026-09-25 11:49:44+00'),
   ('d5aacc67-2a2c-450c-9d40-6357814c31b2', '0c78947b-5b21-49f0-b485-2088e97fb025', 'PURCHASE', '8fb864e4-f173-4856-a25d-36eb9e9a9f83', 'vigilia-purchase-v2', '2.1.0', 0.00509, 0.04544, 'SUCCESS', 'APPROVED', 'LOW_RISK_ACCEPTED', '2026-09-25 15:30:20+00'),
   ('73a0a778-9fd4-41f7-9c86-c572b8068204', '51883a26-8ca3-4a54-99ae-73028ae3297e', 'PURCHASE', 'b5b453ca-3d42-493c-8c9f-d3349bdf0377', 'vigilia-purchase-v2', '2.1.0', 0.05051, 0.02290, 'SUCCESS', 'APPROVED', 'LOW_RISK_ACCEPTED', '2026-09-25 16:59:23+00'),
-  ('fe72e22a-1c50-4de1-b511-1ce8f105ad9a', 'dc0e3375-85d0-491c-b3cd-1d56043d72db', 'TRANSFER', '2af43ab7-5e6f-4a07-8453-6f1d41992fdf', 'vigilia-transfer-v1', '1.4.0', 0.01399, 0.05836, 'SUCCESS', 'APPROVED', 'TRUSTED_BENEFICIARY_P2P', '2026-09-25 18:59:15+00');
+  ('fe72e22a-1c50-4de1-b511-1ce8f105ad9a', 'dc0e3375-85d0-491c-b3cd-1d56043d72db', 'TRANSFER', '2af43ab7-5e6f-4a07-8453-6f1d41992fdf', 'vigilia-transfer-v1', '1.4.0', 0.01399, 0.05836, 'SUCCESS', 'APPROVED', 'TRUSTED_BENEFICIARY_P2P', '2026-09-25 18:59:15+00') ON CONFLICT DO NOTHING;
 INSERT INTO risk.risk_evaluations (id, transaction_id, transaction_type, customer_id, model_name, model_version, fraud_probability, uncertainty, ml_status, decision, decision_reason, created_at) VALUES
   ('a96979cc-22be-4f92-9654-cb1eca94f456', '7bd15655-1671-4639-bcb8-6f9e87690baa', 'PURCHASE', '7de1bdfe-d072-4b5c-a281-40446f962882', 'vigilia-purchase-v2', '2.1.0', 0.06881, 0.05123, 'SUCCESS', 'APPROVED', 'LOW_RISK_ACCEPTED', '2026-09-25 19:13:06+00'),
   ('a49443f2-cade-4237-9865-f407b367fc66', 'f1458426-fb48-4ded-8f03-7337b9f6143b', 'PURCHASE', 'b24445a7-b7e5-4481-b1c6-81ec935f2b0a', 'vigilia-purchase-v2', '2.1.0', 0.06934, 0.01350, 'SUCCESS', 'APPROVED', 'LOW_RISK_ACCEPTED', '2026-09-25 19:15:25+00'),
@@ -7707,7 +7689,7 @@ INSERT INTO risk.risk_evaluations (id, transaction_id, transaction_type, custome
   ('0611ab16-7a6f-4dae-b115-1c580b8aba41', 'bb1e5ae8-17d8-41b8-bb93-cd40d8dff535', 'TRANSFER', 'c8fe3ccd-c8b8-49c6-ad30-49cf43e458fc', 'vigilia-transfer-v1', '1.4.0', 0.08356, 0.04229, 'SUCCESS', 'APPROVED', 'TRUSTED_BENEFICIARY_P2P', '2026-10-17 10:17:20+00'),
   ('34c64309-78b3-4bc1-b3c3-0ff636dfe182', '4a629c5e-da2c-4852-8a19-0939dfc7ab26', 'PURCHASE', 'b24445a7-b7e5-4481-b1c6-81ec935f2b0a', 'vigilia-purchase-v2', '2.1.0', 0.06706, 0.04133, 'SUCCESS', 'APPROVED', 'LOW_RISK_ACCEPTED', '2026-10-17 11:22:15+00'),
   ('0d3f04c1-2745-421a-9521-dfb4c063d440', '238b05b7-2b64-477c-a177-a771af70de70', 'PURCHASE', '8dcdcd03-969b-4662-8562-8059568cc69b', 'vigilia-purchase-v2', '2.1.0', 0.10956, 0.04161, 'SUCCESS', 'APPROVED', 'LOW_RISK_ACCEPTED', '2026-10-17 12:03:36+00'),
-  ('ca44b717-8d41-489a-b797-f69b5e43c7b5', 'fb5abb36-ce79-48b7-b6c8-b8b9d9155664', 'PURCHASE', 'bfc00dc8-04f6-4d86-b866-076514f7ce8d', 'vigilia-purchase-v2', '2.1.0', 0.03045, 0.04636, 'SUCCESS', 'APPROVED', 'REGULAR_BEHAVIOR', '2026-10-17 12:24:54+00');
+  ('ca44b717-8d41-489a-b797-f69b5e43c7b5', 'fb5abb36-ce79-48b7-b6c8-b8b9d9155664', 'PURCHASE', 'bfc00dc8-04f6-4d86-b866-076514f7ce8d', 'vigilia-purchase-v2', '2.1.0', 0.03045, 0.04636, 'SUCCESS', 'APPROVED', 'REGULAR_BEHAVIOR', '2026-10-17 12:24:54+00') ON CONFLICT DO NOTHING;
 INSERT INTO risk.risk_evaluations (id, transaction_id, transaction_type, customer_id, model_name, model_version, fraud_probability, uncertainty, ml_status, decision, decision_reason, created_at) VALUES
   ('a4782efb-911e-4d68-a8d5-e91c8e1267a6', '920479ce-dba0-489e-b593-8f5ab40bc353', 'TRANSFER', 'c73f6e1b-af90-4e3c-9d75-0e9890e0b95f', 'vigilia-transfer-v1', '1.4.0', 0.09934, 0.03554, 'SUCCESS', 'APPROVED', 'TRUSTED_BENEFICIARY_P2P', '2026-10-17 13:12:11+00'),
   ('5ad28c2b-84f4-4638-8e4d-3acab0122d2b', '0b570720-9cd8-458b-a5a1-c8252a9528c3', 'PURCHASE', 'a8b317fa-18d0-452b-9825-bc5430beb45f', 'vigilia-purchase-v2', '2.1.0', 0.04991, 0.02524, 'SUCCESS', 'APPROVED', 'LOW_RISK_ACCEPTED', '2026-10-17 13:18:19+00'),
@@ -8208,7 +8190,7 @@ INSERT INTO risk.risk_evaluations (id, transaction_id, transaction_type, custome
   ('72410052-6d1a-4677-9815-b2d1fcbe2289', '7d024c6d-8bea-45c1-b866-77aa23d4526b', 'PURCHASE', 'fa5d3100-11b7-4948-90e6-e6607c69dee1', 'vigilia-purchase-v2', '2.1.0', 0.05673, 0.04322, 'SUCCESS', 'APPROVED', 'REGULAR_BEHAVIOR', '2026-11-06 21:09:29+00'),
   ('0d78c277-daa2-4f5b-a40c-18f8fc678bef', '26e6a84a-4617-4161-bd03-d33beee9795e', 'TRANSFER', '26242b40-a5cb-43a2-b98d-1ca68b6870b5', 'vigilia-transfer-v1', '1.4.0', 0.08131, 0.03289, 'SUCCESS', 'APPROVED', 'TRUSTED_BENEFICIARY_P2P', '2026-11-06 21:53:33+00'),
   ('6e16a204-8dfb-4181-96cd-7b0e45d9a499', 'b9744cde-d259-4960-aee3-560792ea1324', 'TRANSFER', '7d106c60-8162-4cf1-8394-72e6da587e8a', 'vigilia-transfer-v1', '1.4.0', 0.07737, 0.05818, 'SUCCESS', 'APPROVED', 'TRUSTED_BENEFICIARY_P2P', '2026-11-06 22:11:01+00'),
-  ('10afe0c4-3204-4de9-9ce4-331e2b71aca2', '1e4ae3a7-d123-47c1-b7a1-267e9a1e0036', 'PURCHASE', '2af43ab7-5e6f-4a07-8453-6f1d41992fdf', 'vigilia-purchase-v2', '2.1.0', 0.06911, 0.04335, 'SUCCESS', 'APPROVED', 'LOW_RISK_ACCEPTED', '2026-11-06 23:17:59+00');
+  ('10afe0c4-3204-4de9-9ce4-331e2b71aca2', '1e4ae3a7-d123-47c1-b7a1-267e9a1e0036', 'PURCHASE', '2af43ab7-5e6f-4a07-8453-6f1d41992fdf', 'vigilia-purchase-v2', '2.1.0', 0.06911, 0.04335, 'SUCCESS', 'APPROVED', 'LOW_RISK_ACCEPTED', '2026-11-06 23:17:59+00') ON CONFLICT DO NOTHING;
 INSERT INTO risk.risk_evaluations (id, transaction_id, transaction_type, customer_id, model_name, model_version, fraud_probability, uncertainty, ml_status, decision, decision_reason, created_at) VALUES
   ('1b10114b-fa4c-4d81-8183-76299da90ea1', '8869372a-d34c-4a09-ada5-9cb2882ae449', 'PURCHASE', '5d678bb1-945e-42e4-888a-93ec70d9c9f8', 'vigilia-purchase-v2', '2.1.0', 0.09380, 0.04269, 'SUCCESS', 'APPROVED', 'LOW_RISK_ACCEPTED', '2026-11-07 01:47:21+00'),
   ('719c3657-e38c-4bb3-a084-004aa515b18d', '0a2d36a6-0580-4493-b664-6199ed25459e', 'PURCHASE', '26242b40-a5cb-43a2-b98d-1ca68b6870b5', 'vigilia-purchase-v2', '2.1.0', 0.07056, 0.03861, 'SUCCESS', 'APPROVED', 'LOW_RISK_RECURRING', '2026-11-07 08:55:38+00'),
@@ -8709,7 +8691,7 @@ INSERT INTO risk.risk_evaluations (id, transaction_id, transaction_type, custome
   ('3c32acd9-8f6e-46c5-b5f5-aeeae388d11f', '8188de48-719b-4dd6-97b4-e75be9d18ec2', 'TRANSFER', '83bc9478-dd6a-47b8-a778-043bc5c5b37a', 'vigilia-transfer-v1', '1.4.0', 0.57470, 0.27874, 'SUCCESS', 'PENDING_REVIEW', 'AMOUNT_DEVIATION_ALERT', '2026-11-20 18:32:33+00'),
   ('a47c94bf-c7af-4757-a289-020f4909fb24', '5fcc997d-1cbb-404b-accd-a2af4d64bb63', 'PURCHASE', '83bc9478-dd6a-47b8-a778-043bc5c5b37a', 'vigilia-purchase-v2', '2.1.0', 0.06042, 0.05801, 'SUCCESS', 'APPROVED', 'LOW_RISK_ACCEPTED', '2026-11-20 18:47:33+00'),
   ('30902a12-4155-4e7f-a967-aec00087a6e9', '0e5d8c6a-79db-4862-8d7d-d772608e2f5c', 'TRANSFER', 'fa5d3100-11b7-4948-90e6-e6607c69dee1', 'vigilia-transfer-v1', '1.4.0', 0.10260, 0.05662, 'SUCCESS', 'APPROVED', 'TRUSTED_BENEFICIARY_P2P', '2026-11-20 18:47:48+00'),
-  ('969656c6-eb11-4799-a874-329c3352475d', '77242041-1e43-4bd2-aaf4-07f70fe76149', 'TRANSFER', '89fa6a68-8fb5-427b-beb7-99193f22faf8', 'vigilia-transfer-v1', '1.4.0', 0.02838, 0.01600, 'SUCCESS', 'APPROVED', 'TRUSTED_BENEFICIARY_P2P', '2026-11-20 18:49:29+00');
+  ('969656c6-eb11-4799-a874-329c3352475d', '77242041-1e43-4bd2-aaf4-07f70fe76149', 'TRANSFER', '89fa6a68-8fb5-427b-beb7-99193f22faf8', 'vigilia-transfer-v1', '1.4.0', 0.02838, 0.01600, 'SUCCESS', 'APPROVED', 'TRUSTED_BENEFICIARY_P2P', '2026-11-20 18:49:29+00') ON CONFLICT DO NOTHING;
 INSERT INTO risk.risk_evaluations (id, transaction_id, transaction_type, customer_id, model_name, model_version, fraud_probability, uncertainty, ml_status, decision, decision_reason, created_at) VALUES
   ('fb6509e0-e4a7-48e3-a7e9-840ebec5ec4f', '7f85c4e7-1177-4f21-948f-5ba30d87bc72', 'TRANSFER', 'fa53e34d-e6d5-401d-8b62-1d415e09a9ee', 'vigilia-transfer-v1', '1.4.0', 0.01962, 0.01089, 'SUCCESS', 'APPROVED', 'LOW_RISK_ACCEPTED', '2026-11-20 19:33:20+00'),
   ('cf8dbe46-3025-416e-96e3-0cd251b46eb2', '8639bd41-8b15-4d94-a42d-0cd7fd359f6a', 'PURCHASE', '89fa6a68-8fb5-427b-beb7-99193f22faf8', 'vigilia-purchase-v2', '2.1.0', 0.03133, 0.03931, 'SUCCESS', 'APPROVED', 'REGULAR_BEHAVIOR', '2026-11-20 20:00:07+00'),
@@ -8728,7 +8710,7 @@ INSERT INTO risk.risk_evaluations (id, transaction_id, transaction_type, custome
   ('38b78260-3155-4b64-a04d-556b1c914637', '0b099fcc-ec34-4cf0-ab8e-77a128e60130', 'PURCHASE', 'f1faf665-7115-43f3-92e8-9d1028711733', 'vigilia-purchase-v2', '2.1.0', 0.62960, 0.19731, 'SUCCESS', 'PENDING_REVIEW', 'AMOUNT_DEVIATION_ALERT', '2026-11-21 08:27:19+00'),
   ('3a37d645-a5df-4d4a-8b1b-9e7c223f3caf', '5dc96097-0c90-4028-8185-300d971df5fd', 'PURCHASE', 'f1afdb65-b289-4224-8ac9-778d8da8eee4', 'vigilia-purchase-v2', '2.1.0', 0.50231, 0.19895, 'SUCCESS', 'PENDING_REVIEW', 'HIGH_UNCERTAINTY_NEW_DEVICE', '2026-11-21 10:00:36+00'),
   ('a7c3f26e-8409-4fac-a85c-5e8f00f901be', 'f168c605-ce1a-4669-9bbc-6cbc409ca8f2', 'TRANSFER', '629c2ae3-1d9a-4659-82ec-9f2dfbf6e16f', 'vigilia-transfer-v1', '1.4.0', 0.35545, 0.14700, 'SUCCESS', 'PENDING_REVIEW', 'AMOUNT_DEVIATION_ALERT', '2026-11-21 10:30:51+00'),
-  ('c3d0966d-7f79-46db-aa39-abafcbdd81d0', '996f7e88-67cb-4c39-b54f-1b928442906f', 'PURCHASE', '2af43ab7-5e6f-4a07-8453-6f1d41992fdf', 'vigilia-purchase-v2', '2.1.0', 0.08775, 0.05629, 'SUCCESS', 'APPROVED', 'REGULAR_BEHAVIOR', '2026-11-21 10:58:02+00');
+  ('c3d0966d-7f79-46db-aa39-abafcbdd81d0', '996f7e88-67cb-4c39-b54f-1b928442906f', 'PURCHASE', '2af43ab7-5e6f-4a07-8453-6f1d41992fdf', 'vigilia-purchase-v2', '2.1.0', 0.08775, 0.05629, 'SUCCESS', 'APPROVED', 'REGULAR_BEHAVIOR', '2026-11-21 10:58:02+00') ON CONFLICT DO NOTHING;
 
 -- 12. risk.customer_activity (2018 rows)
 INSERT INTO risk.customer_activity (customer_id, transaction_id, transaction_type, amount, counterparty_id, category, lat, lon, final_status, occurred_at) VALUES
@@ -9231,7 +9213,7 @@ INSERT INTO risk.customer_activity (customer_id, transaction_id, transaction_typ
   ('8dcdcd03-969b-4662-8562-8059568cc69b', 'a247541d-c8ad-4899-b630-794d6147adeb', 'PURCHASE', 18.28, 'MERCHANT', 'GROCERY', 48.080588, 11.543242, 'APPROVED', '2026-09-25 11:49:44+00'),
   ('8fb864e4-f173-4856-a25d-36eb9e9a9f83', '0c78947b-5b21-49f0-b485-2088e97fb025', 'PURCHASE', 28.38, 'MERCHANT', 'TRAVEL', 33.555030, -7.552142, 'APPROVED', '2026-09-25 15:30:20+00'),
   ('b5b453ca-3d42-493c-8c9f-d3349bdf0377', '51883a26-8ca3-4a54-99ae-73028ae3297e', 'PURCHASE', 54.94, 'MERCHANT', 'GROCERY', 48.801265, 2.345333, 'APPROVED', '2026-09-25 16:59:23+00'),
-  ('2af43ab7-5e6f-4a07-8453-6f1d41992fdf', 'dc0e3375-85d0-491c-b3cd-1d56043d72db', 'TRANSFER', 138.08, 'bfc00dc8-04f6-4d86-b866-076514f7ce8d', 'TRANSFER', 34.025118, -6.823101, 'APPROVED', '2026-09-25 18:59:15+00');
+  ('2af43ab7-5e6f-4a07-8453-6f1d41992fdf', 'dc0e3375-85d0-491c-b3cd-1d56043d72db', 'TRANSFER', 138.08, 'bfc00dc8-04f6-4d86-b866-076514f7ce8d', 'TRANSFER', 34.025118, -6.823101, 'APPROVED', '2026-09-25 18:59:15+00') ON CONFLICT DO NOTHING;
 INSERT INTO risk.customer_activity (customer_id, transaction_id, transaction_type, amount, counterparty_id, category, lat, lon, final_status, occurred_at) VALUES
   ('7de1bdfe-d072-4b5c-a281-40446f962882', '7bd15655-1671-4639-bcb8-6f9e87690baa', 'PURCHASE', 43.57, 'MERCHANT', 'FOOD_DELIVERY', 41.403555, 2.139875, 'APPROVED', '2026-09-25 19:13:06+00'),
   ('b24445a7-b7e5-4481-b1c6-81ec935f2b0a', 'f1458426-fb48-4ded-8f03-7337b9f6143b', 'PURCHASE', 40.73, 'MERCHANT', 'FOOD_DELIVERY', 43.319745, 5.318946, 'APPROVED', '2026-09-25 19:15:25+00'),
@@ -9732,7 +9714,7 @@ INSERT INTO risk.customer_activity (customer_id, transaction_id, transaction_typ
   ('c8fe3ccd-c8b8-49c6-ad30-49cf43e458fc', 'bb1e5ae8-17d8-41b8-bb93-cd40d8dff535', 'TRANSFER', 782.49, 'f1faf665-7115-43f3-92e8-9d1028711733', 'TRANSFER', 35.757665, -5.837034, 'APPROVED', '2026-10-17 10:17:20+00'),
   ('b24445a7-b7e5-4481-b1c6-81ec935f2b0a', '4a629c5e-da2c-4852-8a19-0939dfc7ab26', 'PURCHASE', 308.27, 'MERCHANT', 'SHOPPING', 43.292807, 5.375724, 'APPROVED', '2026-10-17 11:22:15+00'),
   ('8dcdcd03-969b-4662-8562-8059568cc69b', '238b05b7-2b64-477c-a177-a771af70de70', 'PURCHASE', 14.53, 'MERCHANT', 'FOOD_DELIVERY', 48.140526, 11.554762, 'APPROVED', '2026-10-17 12:03:36+00'),
-  ('bfc00dc8-04f6-4d86-b866-076514f7ce8d', 'fb5abb36-ce79-48b7-b6c8-b8b9d9155664', 'PURCHASE', 31.88, 'MERCHANT', 'TRAVEL', 43.342732, 5.430814, 'APPROVED', '2026-10-17 12:24:54+00');
+  ('bfc00dc8-04f6-4d86-b866-076514f7ce8d', 'fb5abb36-ce79-48b7-b6c8-b8b9d9155664', 'PURCHASE', 31.88, 'MERCHANT', 'TRAVEL', 43.342732, 5.430814, 'APPROVED', '2026-10-17 12:24:54+00') ON CONFLICT DO NOTHING;
 INSERT INTO risk.customer_activity (customer_id, transaction_id, transaction_type, amount, counterparty_id, category, lat, lon, final_status, occurred_at) VALUES
   ('c73f6e1b-af90-4e3c-9d75-0e9890e0b95f', '920479ce-dba0-489e-b593-8f5ab40bc353', 'TRANSFER', 106.17, '4c66e0a8-a013-4c6e-9eda-4e161b3dbd5c', 'TRANSFER', 48.866401, 2.334184, 'APPROVED', '2026-10-17 13:12:11+00'),
   ('a8b317fa-18d0-452b-9825-bc5430beb45f', '0b570720-9cd8-458b-a5a1-c8252a9528c3', 'PURCHASE', 17.92, 'MERCHANT', 'GROCERY', 45.713879, 4.870619, 'APPROVED', '2026-10-17 13:18:19+00'),
@@ -10233,7 +10215,7 @@ INSERT INTO risk.customer_activity (customer_id, transaction_id, transaction_typ
   ('fa5d3100-11b7-4948-90e6-e6607c69dee1', '7d024c6d-8bea-45c1-b866-77aa23d4526b', 'PURCHASE', 13.03, 'MERCHANT', 'TRAVEL', 48.845879, 2.409802, 'APPROVED', '2026-11-06 21:09:29+00'),
   ('26242b40-a5cb-43a2-b98d-1ca68b6870b5', '26e6a84a-4617-4161-bd03-d33beee9795e', 'TRANSFER', 643.77, '4c66e0a8-a013-4c6e-9eda-4e161b3dbd5c', 'TRANSFER', 31.645808, -7.968019, 'APPROVED', '2026-11-06 21:53:33+00'),
   ('7d106c60-8162-4cf1-8394-72e6da587e8a', 'b9744cde-d259-4960-aee3-560792ea1324', 'TRANSFER', 98.35, '4c66e0a8-a013-4c6e-9eda-4e161b3dbd5c', 'TRANSFER', 52.510053, 13.421280, 'APPROVED', '2026-11-06 22:11:01+00'),
-  ('2af43ab7-5e6f-4a07-8453-6f1d41992fdf', '1e4ae3a7-d123-47c1-b7a1-267e9a1e0036', 'PURCHASE', 75.53, 'MERCHANT', 'GROCERY', 33.991043, -6.785285, 'APPROVED', '2026-11-06 23:17:59+00');
+  ('2af43ab7-5e6f-4a07-8453-6f1d41992fdf', '1e4ae3a7-d123-47c1-b7a1-267e9a1e0036', 'PURCHASE', 75.53, 'MERCHANT', 'GROCERY', 33.991043, -6.785285, 'APPROVED', '2026-11-06 23:17:59+00') ON CONFLICT DO NOTHING;
 INSERT INTO risk.customer_activity (customer_id, transaction_id, transaction_type, amount, counterparty_id, category, lat, lon, final_status, occurred_at) VALUES
   ('5d678bb1-945e-42e4-888a-93ec70d9c9f8', '8869372a-d34c-4a09-ada5-9cb2882ae449', 'PURCHASE', 30.01, 'MERCHANT', 'FOOD_DELIVERY', 43.263365, 5.328511, 'APPROVED', '2026-11-07 01:47:21+00'),
   ('26242b40-a5cb-43a2-b98d-1ca68b6870b5', '0a2d36a6-0580-4493-b664-6199ed25459e', 'PURCHASE', 17.98, 'MERCHANT', 'ENTERTAINMENT', 31.645808, -7.968019, 'APPROVED', '2026-11-07 08:55:38+00'),
@@ -10734,7 +10716,7 @@ INSERT INTO risk.customer_activity (customer_id, transaction_id, transaction_typ
   ('83bc9478-dd6a-47b8-a778-043bc5c5b37a', '8188de48-719b-4dd6-97b4-e75be9d18ec2', 'TRANSFER', 834.22, '2af43ab7-5e6f-4a07-8453-6f1d41992fdf', 'TRANSFER', 40.429772, -3.723744, 'PENDING_REVIEW', '2026-11-20 18:32:33+00'),
   ('83bc9478-dd6a-47b8-a778-043bc5c5b37a', '5fcc997d-1cbb-404b-accd-a2af4d64bb63', 'PURCHASE', 101.98, 'MERCHANT', 'GROCERY', 40.428981, -3.679712, 'APPROVED', '2026-11-20 18:47:33+00'),
   ('fa5d3100-11b7-4948-90e6-e6607c69dee1', '0e5d8c6a-79db-4862-8d7d-d772608e2f5c', 'TRANSFER', 80.04, '5283aac7-bc0a-4a5d-ae99-6e3ee3b137fc', 'TRANSFER', 48.867038, 2.362855, 'APPROVED', '2026-11-20 18:47:48+00'),
-  ('89fa6a68-8fb5-427b-beb7-99193f22faf8', '77242041-1e43-4bd2-aaf4-07f70fe76149', 'TRANSFER', 71.50, '06e745f9-88bc-439c-9f4c-3b79fb10987f', 'TRANSFER', 45.754553, 4.839042, 'APPROVED', '2026-11-20 18:49:29+00');
+  ('89fa6a68-8fb5-427b-beb7-99193f22faf8', '77242041-1e43-4bd2-aaf4-07f70fe76149', 'TRANSFER', 71.50, '06e745f9-88bc-439c-9f4c-3b79fb10987f', 'TRANSFER', 45.754553, 4.839042, 'APPROVED', '2026-11-20 18:49:29+00') ON CONFLICT DO NOTHING;
 INSERT INTO risk.customer_activity (customer_id, transaction_id, transaction_type, amount, counterparty_id, category, lat, lon, final_status, occurred_at) VALUES
   ('fa53e34d-e6d5-401d-8b62-1d415e09a9ee', '7f85c4e7-1177-4f21-948f-5ba30d87bc72', 'TRANSFER', 13.03, 'ebff8d15-30cb-4755-a232-b17a25074181', 'TRANSFER', 34.026675, -6.859228, 'APPROVED', '2026-11-20 19:33:20+00'),
   ('89fa6a68-8fb5-427b-beb7-99193f22faf8', '8639bd41-8b15-4d94-a42d-0cd7fd359f6a', 'PURCHASE', 31.79, 'MERCHANT', 'TRAVEL', 45.729982, 4.849257, 'APPROVED', '2026-11-20 20:00:07+00'),
@@ -10753,7 +10735,7 @@ INSERT INTO risk.customer_activity (customer_id, transaction_id, transaction_typ
   ('f1faf665-7115-43f3-92e8-9d1028711733', '0b099fcc-ec34-4cf0-ab8e-77a128e60130', 'PURCHASE', 989.89, 'MERCHANT', 'ELECTRONICS', 48.848831, 2.362549, 'PENDING_REVIEW', '2026-11-21 08:27:19+00'),
   ('f1afdb65-b289-4224-8ac9-778d8da8eee4', '5dc96097-0c90-4028-8185-300d971df5fd', 'PURCHASE', 1195.43, 'MERCHANT', 'SHOPPING', 43.260768, 5.388803, 'PENDING_REVIEW', '2026-11-21 10:00:36+00'),
   ('629c2ae3-1d9a-4659-82ec-9f2dfbf6e16f', 'f168c605-ce1a-4669-9bbc-6cbc409ca8f2', 'TRANSFER', 1934.24, 'f1afdb65-b289-4224-8ac9-778d8da8eee4', 'TRANSFER', 48.872594, 2.339825, 'PENDING_REVIEW', '2026-11-21 10:30:51+00'),
-  ('2af43ab7-5e6f-4a07-8453-6f1d41992fdf', '996f7e88-67cb-4c39-b54f-1b928442906f', 'PURCHASE', 39.15, 'MERCHANT', 'FOOD_DELIVERY', 34.059960, -6.807485, 'APPROVED', '2026-11-21 10:58:02+00');
+  ('2af43ab7-5e6f-4a07-8453-6f1d41992fdf', '996f7e88-67cb-4c39-b54f-1b928442906f', 'PURCHASE', 39.15, 'MERCHANT', 'FOOD_DELIVERY', 34.059960, -6.807485, 'APPROVED', '2026-11-21 10:58:02+00') ON CONFLICT DO NOTHING;
 
 -- Backfill human review cases & initial historical decisions for PENDING_REVIEW evaluations
 WITH analyst AS (
@@ -10851,6 +10833,6 @@ FROM risk.review_cases rc
 JOIN risk.risk_evaluations re ON re.id = rc.risk_evaluation_id
 WHERE rc.status = 'RESOLVED'
   AND NOT EXISTS (SELECT 1 FROM risk.review_decisions rd WHERE rd.case_id = rc.id)
-ON CONFLICT (case_id) DO NOTHING;
+ON CONFLICT DO NOTHING;
 
 COMMIT;
