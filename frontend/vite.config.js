@@ -47,6 +47,7 @@ export default defineConfig(({ mode }) => {
           paymentResult:      'payment-result.html',
           monitor:            'monitor/dashboard.html',
           liveTransactions:   'monitor/live-transactions.html',
+          alertsIncidents:    'monitor/alerts-incidents.html',
           analystOverview:      'analyst/analyst-overview.html',
           analystReviewQueue:   'analyst/review-queue.html',
           analystInvestigation: 'analyst/case-investigation.html',

@@ -7,7 +7,7 @@ import logoUrl from '../../../assets/vigilia-logo-mark.png';
 class VigiliaTopNavbar extends HTMLElement {
   connectedCallback() {
     const placeholder = this.getAttribute('search-placeholder') || 'Search customers, cards, searches, logs, or anything...';
-    const notificationCount = this.getAttribute('notifications') || '1';
+    const notificationCount = this.getAttribute('notifications') || '';
     const showBrand = this.getAttribute('show-brand') === 'true';
 
     // Retrieve active user info from auth helper or localStorage
@@ -77,7 +77,7 @@ class VigiliaTopNavbar extends HTMLElement {
                 <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
                 <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
               </svg>
-              <span class="notification-badge" id="notificationBadge">${notificationCount}</span>
+              <span class="notification-badge" id="notificationBadge" style="display:none;">${notificationCount}</span>
             </button>
 
             <!-- Notifications Dropdown Panel -->
@@ -85,7 +85,7 @@ class VigiliaTopNavbar extends HTMLElement {
               <div class="notification-panel-header">
                 <div class="notif-title-row">
                   <span class="notif-panel-title">Notifications</span>
-                  <span class="notif-unread-tag" id="notifUnreadTag">${notificationCount} New</span>
+                  <span class="notif-unread-tag" id="notifUnreadTag" style="display:none;"></span>
                 </div>
                 <button type="button" class="notif-clear-btn" id="notifClearBtn">Mark all as read</button>
               </div>
@@ -184,9 +184,6 @@ class VigiliaTopNavbar extends HTMLElement {
     const notifBtn = this.querySelector('#notificationBtn');
     const notifPanel = this.querySelector('#notificationPanel');
     const notifClearBtn = this.querySelector('#notifClearBtn');
-    const notifBadge = this.querySelector('#notificationBadge');
-    const notifUnreadTag = this.querySelector('#notifUnreadTag');
-
     if (notifBtn && notifPanel) {
       notifBtn.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -201,12 +198,6 @@ class VigiliaTopNavbar extends HTMLElement {
           e.stopPropagation();
           const items = this.querySelectorAll('.notif-item');
           items.forEach(i => i.classList.remove('unread'));
-          if (notifBadge) notifBadge.style.display = 'none';
-          if (notifUnreadTag) {
-            notifUnreadTag.textContent = 'All caught up';
-            notifUnreadTag.style.background = 'rgba(16, 185, 129, 0.12)';
-            notifUnreadTag.style.color = '#10b981';
-          }
         });
       }
 

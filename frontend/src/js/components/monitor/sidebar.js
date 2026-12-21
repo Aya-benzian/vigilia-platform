@@ -45,8 +45,7 @@ class VigiliaSidebar extends HTMLElement {
       {
         id: 'alerts',
         title: 'Alerts & Incidents',
-        href: '#',
-        badge: '3',
+        href: '/monitor/alerts-incidents.html',
         icon: `
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
@@ -140,7 +139,9 @@ class VigiliaSidebar extends HTMLElement {
     const renderNav = (items) => items.map(item => {
       const isActive = item.id === activeRoute;
       const activeClass = isActive ? 'nav-item active' : 'nav-item';
-      const badgeHtml = item.badge ? `<span class="nav-item-badge">${item.badge}</span>` : '';
+      const badgeHtml = item.id === 'alerts'
+        ? '<span class="nav-item-badge" id="monitorAlertsBadge" style="display:none;"></span>'
+        : (item.badge ? `<span class="nav-item-badge">${item.badge}</span>` : '');
       return `
         <a href="${item.href}" class="${activeClass}" title="${item.title}" data-page="${item.title}">
           <span class="nav-item-icon-wrap">${item.icon}</span>

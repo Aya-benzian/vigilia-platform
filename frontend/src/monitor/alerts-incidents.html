@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vigilia — Alerts &amp; Incidents</title>
+  <link rel="icon" type="image/png" href="../favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/variables.css" />
+  <link rel="stylesheet" href="/css/layout.css" />
+  <link rel="stylesheet" href="/css/dashboard.css" />
+  <style>
+    .alerts-page { display:grid; gap:22px; max-width:1600px; margin:0 auto; }
+    .alerts-hero { display:flex; align-items:flex-end; justify-content:space-between; gap:24px; flex-wrap:wrap; }
+    .alerts-hero h1 { margin:8px 0 0; color:var(--stage-text-primary,#0f172a); font-size:clamp(26px,3vw,36px); font-weight:700; letter-spacing:-.045em; }
+    .alerts-hero p { margin:7px 0 0; color:var(--stage-text-muted,#64748b); font-size:14px; }
+    .alerts-toolbar { display:flex; align-items:center; gap:9px; flex-wrap:wrap; }
+    .alerts-control { min-height:40px; border:1px solid #dbe3ed; border-radius:10px; background:#fff; color:#334155; padding:0 12px; font:inherit; font-size:13px; box-shadow:0 1px 2px rgba(15,23,42,.025); transition:border-color .16s,box-shadow .16s; }
+    .alerts-control:focus { outline:none; border-color:#c67a52; box-shadow:0 0 0 3px rgba(198,122,82,.13); }
+    .alerts-search { width:min(245px,70vw); }
+    .alerts-refresh { display:inline-flex; align-items:center; justify-content:center; gap:8px; cursor:pointer; font-weight:650; }
+    .alerts-refresh:hover { border-color:#cbd5e1; background:#f8fafc; }
+    .alerts-refresh:disabled { cursor:wait; opacity:.65; }
+    .alerts-summary { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; }
+    .summary-card { position:relative; display:flex; min-height:112px; align-items:center; gap:14px; padding:18px 20px; border:1px solid var(--stage-card-border,rgba(226,232,240,.85)); border-radius:16px; background:#fff; box-shadow:var(--stage-shadow,0 4px 16px -2px rgba(15,23,42,.04)); color:inherit; text-align:left; cursor:pointer; transition:transform .16s,border-color .16s,box-shadow .16s; }
+    .summary-card:hover { transform:translateY(-2px); border-color:#cbd5e1; box-shadow:var(--stage-shadow-hover,0 6px 20px -2px rgba(15,23,42,.08)); }
+    .summary-card.is-selected { border-color:#c67a52; box-shadow:0 0 0 3px rgba(198,122,82,.12),var(--stage-shadow); }
+    .summary-card.is-selected::after { position:absolute; right:14px; top:14px; width:7px; height:7px; border-radius:50%; background:#c67a52; content:""; }
+    .summary-icon { display:grid; width:42px; height:42px; flex:0 0 42px; place-items:center; border-radius:12px; }
+    .summary-icon svg { width:19px; height:19px; }
+    .summary-critical .summary-icon { color:#b91c1c; background:#fef2f2; }
+    .summary-warning .summary-icon { color:#b45309; background:#fffbeb; }
+    .summary-active .summary-icon { color:#1d4ed8; background:#eff6ff; }
+    .summary-resolved .summary-icon { color:#047857; background:#ecfdf5; }
+    .summary-copy { display:grid; gap:5px; min-width:0; }
+    .summary-label { color:#64748b; font-size:12px; font-weight:600; }
+    .summary-value { color:#0f172a; font-size:25px; font-weight:700; line-height:1; letter-spacing:-.04em; font-variant-numeric:tabular-nums; }
+    .alerts-card { overflow:hidden; border:1px solid var(--stage-card-border,rgba(226,232,240,.85)); border-radius:16px; background:#fff; box-shadow:var(--stage-shadow,0 4px 16px -2px rgba(15,23,42,.04)); }
+    .alerts-card-head { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:18px 20px; border-bottom:1px solid #eef2f7; }
+    .alerts-card-title { display:flex; align-items:center; gap:10px; color:#0f172a; font-size:15px; font-weight:650; }
+    .alerts-count { border-radius:999px; padding:4px 9px; background:#f1f5f9; color:#475569; font-size:11px; font-weight:650; }
+    .alerts-updated { color:#94a3b8; font-size:12px; }
+    .alerts-table-wrap { overflow:auto; }
+    .alerts-table { width:100%; border-collapse:collapse; text-align:left; white-space:nowrap; }
+    .alerts-table th { padding:12px 16px; background:#f8fafc; color:#64748b; font-size:10px; font-weight:700; letter-spacing:.065em; text-transform:uppercase; }
+    .alerts-table th:first-child { padding-left:20px; }
+    .alerts-table td { position:relative; padding:15px 16px; border-top:1px solid #f1f5f9; color:#475569; font-size:13px; }
+    .alerts-table td:first-child { padding-left:20px; }
+    .alerts-table tbody tr { cursor:pointer; transition:background .12s; }
+    .alerts-table tbody tr:hover,.alerts-table tbody tr:focus { background:#f8fafc; outline:none; }
+    .alerts-table tbody tr:focus-visible { box-shadow:inset 0 0 0 2px rgba(198,122,82,.5); }
+    .alerts-table tbody tr[data-severity="critical"] td:first-child::before,.alerts-table tbody tr[data-severity="error"] td:first-child::before { position:absolute; top:8px; bottom:8px; left:0; width:3px; border-radius:0 3px 3px 0; background:#ef4444; content:""; }
+    .alerts-table tbody tr[data-severity="warning"] td:first-child::before { position:absolute; top:8px; bottom:8px; left:0; width:3px; border-radius:0 3px 3px 0; background:#f59e0b; content:""; }
+    .alerts-table tbody tr[data-severity="info"] td:first-child::before { position:absolute; top:8px; bottom:8px; left:0; width:3px; border-radius:0 3px 3px 0; background:#2563eb; content:""; }
+    .alerts-table tbody tr[data-severity="other"] td:first-child::before { position:absolute; top:8px; bottom:8px; left:0; width:3px; border-radius:0 3px 3px 0; background:#94a3b8; content:""; }
+    .alert-name { color:#0f172a!important; font-weight:650; }
+    .alert-service { color:#334155!important; font-weight:550; }
+    .alert-pill { display:inline-flex; align-items:center; gap:6px; border-radius:999px; padding:4px 9px; font-size:11px; font-weight:700; text-transform:capitalize; }
+    .alert-pill::before { width:6px; height:6px; border-radius:50%; background:currentColor; content:""; }
+    .severity-critical,.severity-error { color:#b91c1c; background:#fef2f2; }
+    .severity-warning { color:#b45309; background:#fffbeb; }
+    .severity-info { color:#1d4ed8; background:#eff6ff; }
+    .severity-default { color:#475569; background:#f1f5f9; }
+    .state-active { color:#047857; background:#ecfdf5; }
+    .state-suppressed { color:#7c3aed; background:#f5f3ff; }
+    .state-unprocessed { color:#b45309; background:#fffbeb; }
+    .state-resolved { color:#475569; background:#f1f5f9; }
+    .sort-button { display:inline-flex; align-items:center; gap:5px; border:0; padding:0; background:transparent; color:inherit; font:inherit; letter-spacing:inherit; text-transform:inherit; cursor:pointer; }
+    .sort-button:hover { color:#0f172a; }
+    .sort-indicator { color:#c67a52; font-size:11px; }
+    .alert-duration { color:#334155!important; font-variant-numeric:tabular-nums; }
+    .alerts-message { padding:58px 20px; text-align:center; color:#64748b; }
+    .alerts-message strong { display:block; margin-bottom:6px; color:#0f172a; font-size:15px; }
+    .alerts-message.error strong { color:#b91c1c; }
+    .alerts-message[hidden] { display:none; }
+    .alerts-drawer-backdrop { position:fixed; z-index:1200; inset:0; display:flex; justify-content:flex-end; background:rgba(15,23,42,.42); backdrop-filter:blur(2px); }
+    .alerts-drawer-backdrop[hidden] { display:none; }
+    .alerts-drawer { display:flex; width:min(520px,100%); height:100%; flex-direction:column; overflow:hidden; border-left:1px solid rgba(226,232,240,.9); background:#fff; box-shadow:-16px 0 42px rgba(15,23,42,.16); animation:alerts-drawer-in .2s ease-out; }
+    @keyframes alerts-drawer-in { from { transform:translateX(24px); opacity:.7; } to { transform:translateX(0); opacity:1; } }
+    .drawer-head { display:flex; align-items:flex-start; justify-content:space-between; gap:18px; padding:24px 24px 20px; border-bottom:1px solid #eef2f7; }
+    .drawer-kicker { display:block; margin-bottom:8px; color:#c67a52; font-size:10px; font-weight:750; letter-spacing:.1em; text-transform:uppercase; }
+    .drawer-title { margin:0; color:#0f172a; font-size:21px; font-weight:700; letter-spacing:-.035em; overflow-wrap:anywhere; }
+    .drawer-close { display:grid; width:36px; height:36px; flex:0 0 36px; place-items:center; border:1px solid #e2e8f0; border-radius:10px; background:#fff; color:#64748b; cursor:pointer; }
+    .drawer-close:hover { background:#f8fafc; color:#0f172a; }
+    .drawer-body { display:grid; gap:23px; overflow:auto; padding:22px 24px 30px; }
+    .drawer-badges { display:flex; gap:8px; flex-wrap:wrap; }
+    .drawer-section { display:grid; gap:10px; }
+    .drawer-section h3 { margin:0; color:#64748b; font-size:10px; font-weight:750; letter-spacing:.075em; text-transform:uppercase; }
+    .drawer-detail-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    .drawer-detail { min-width:0; padding:12px 13px; border:1px solid #edf1f6; border-radius:10px; background:#fbfcfe; }
+    .drawer-detail dt { margin-bottom:5px; color:#94a3b8; font-size:10px; font-weight:650; text-transform:uppercase; letter-spacing:.04em; }
+    .drawer-detail dd { margin:0; color:#334155; font-size:13px; font-weight:550; overflow-wrap:anywhere; }
+    .drawer-code { font-family:var(--font-mono)!important; font-size:12px!important; }
+    .drawer-data-list { display:grid; gap:8px; margin:0; }
+    .drawer-data-row { display:grid; grid-template-columns:minmax(100px,.8fr) minmax(0,1.2fr); gap:12px; padding:9px 11px; border-radius:8px; background:#f8fafc; font-size:12px; }
+    .drawer-data-row dt { color:#64748b; overflow-wrap:anywhere; }
+    .drawer-data-row dd { margin:0; color:#334155; font-weight:550; overflow-wrap:anywhere; }
+    .drawer-note { padding:12px 13px; border:1px solid #edf1f6; border-radius:10px; background:#fbfcfe; color:#475569; font-size:13px; line-height:1.55; white-space:pre-wrap; overflow-wrap:anywhere; }
+    .drawer-source { display:inline-flex; width:max-content; align-items:center; gap:7px; color:#b85f37; font-size:13px; font-weight:650; text-decoration:none; }
+    .drawer-source:hover { color:#92462a; text-decoration:underline; }
+    .drawer-no-data { color:#94a3b8; font-size:12px; }
+    @media(max-width:1100px) { .alerts-summary { grid-template-columns:repeat(2,minmax(0,1fr)); } .alerts-hero { align-items:flex-start; } }
+    @media(max-width:700px) { .alerts-page { gap:17px; } .alerts-toolbar { width:100%; } .alerts-search { width:100%; flex:1 1 100%; } .alerts-control:not(.alerts-search) { flex:1 1 auto; } .alerts-summary { gap:10px; } .summary-card { min-height:98px; gap:10px; padding:14px; } .summary-icon { width:36px; height:36px; flex-basis:36px; } .summary-value { font-size:22px; } .alerts-card-head { align-items:flex-start; flex-direction:column; padding:16px; } .alerts-table th,.alerts-table td { padding-left:12px; padding-right:12px; } .alerts-table td:first-child,.alerts-table th:first-child { padding-left:16px; } .drawer-head { padding:20px 18px 17px; } .drawer-body { padding:18px; } }
+    @media(max-width:420px) { .alerts-summary { grid-template-columns:1fr; } .summary-card { min-height:82px; } .drawer-detail-grid { grid-template-columns:1fr; } }
+  </style>
+  <script>
+    (function() {
+      try {
+        var token = localStorage.getItem('vigilia_token') || sessionStorage.getItem('vigilia_token');
+        if (!token) window.location.replace('/login.html?redirect=' + encodeURIComponent(window.location.pathname));
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <div class="app-shell">
+    <vigilia-sidebar active="alerts" workspace="MONITOR WORKSPACE"></vigilia-sidebar>
+    <div class="app-main-wrapper">
+      <vigilia-top-navbar search-placeholder="Search alerts and incidents..."></vigilia-top-navbar>
+      <main class="main-stage">
+        <div class="alerts-page">
+          <header class="alerts-hero">
+            <div>
+              <span class="hero-observability-pill">OBSERVABILITY</span>
+              <h1>Alerts &amp; Incidents</h1>
+              <p>Review current platform alerts reported by Alertmanager.</p>
+            </div>
+            <div class="alerts-toolbar">
+              <input class="alerts-control alerts-search" id="alertsSearch" type="search" placeholder="Search alerts..." aria-label="Search alerts" />
+              <select class="alerts-control" id="severityFilter" aria-label="Filter by severity">
+                <option value="all">All severities</option><option value="critical">Critical</option><option value="warning">Warning</option><option value="info">Info</option><option value="other">Other</option>
+              </select>
+              <select class="alerts-control" id="statusFilter" aria-label="Filter by status">
+                <option value="all">All statuses</option><option value="active">Active</option><option value="suppressed">Suppressed</option><option value="unprocessed">Unprocessed</option><option value="resolved">Resolved</option>
+              </select>
+              <button class="alerts-control alerts-refresh" id="refreshAlerts" type="button" aria-label="Refresh alerts">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9a7 7 0 0 1 11.7-2L20 12M4 12l2.7 5a7 7 0 0 0 11.7-2"/></svg>Refresh
+              </button>
+            </div>
+          </header>
+
+          <section class="alerts-summary" aria-label="Alert summary">
+            <button class="summary-card summary-critical" type="button" data-summary-filter="critical" aria-pressed="false">
+              <span class="summary-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 2.8 19a1.5 1.5 0 0 0 1.3 2.2h15.8a1.5 1.5 0 0 0 1.3-2.2L12 3Z"/><path d="M12 9v5m0 3h.01"/></svg></span><span class="summary-copy"><span class="summary-label">Critical</span><strong class="summary-value" id="summaryCritical">—</strong></span>
+            </button>
+            <button class="summary-card summary-warning" type="button" data-summary-filter="warning" aria-pressed="false">
+              <span class="summary-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 2.8 19a1.5 1.5 0 0 0 1.3 2.2h15.8a1.5 1.5 0 0 0 1.3-2.2L12 3Z"/><path d="M12 9v5m0 3h.01"/></svg></span><span class="summary-copy"><span class="summary-label">Warning</span><strong class="summary-value" id="summaryWarning">—</strong></span>
+            </button>
+            <button class="summary-card summary-active" type="button" data-summary-filter="active" aria-pressed="false">
+              <span class="summary-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg></span><span class="summary-copy"><span class="summary-label">Active total</span><strong class="summary-value" id="summaryActive">—</strong></span>
+            </button>
+            <button class="summary-card summary-resolved" type="button" data-summary-filter="resolved24h" aria-pressed="false">
+              <span class="summary-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span class="summary-copy"><span class="summary-label">Resolved 24h</span><strong class="summary-value" id="summaryResolved">—</strong></span>
+            </button>
+          </section>
+
+          <section class="alerts-card" aria-label="Alert list">
+            <div class="alerts-card-head"><div class="alerts-card-title">Alert feed <span class="alerts-count" id="alertsCount">0 alerts</span></div><span class="alerts-updated" id="alertsUpdated">Not yet updated</span></div>
+            <div class="alerts-message" id="alertsLoading" role="status"><strong>Loading alerts…</strong>Connecting to Alertmanager.</div>
+            <div class="alerts-message" id="alertsEmpty" hidden><strong id="alertsEmptyTitle">No active alerts</strong><span id="alertsEmptyText">Everything is operating normally. Alertmanager reports no active alerts.</span></div>
+            <div class="alerts-message error" id="alertsError" role="alert" hidden><strong>Could not load alerts</strong><span id="alertsErrorText">Check the Alertmanager connection and try again.</span></div>
+            <div class="alerts-table-wrap" id="alertsTableWrap" hidden>
+              <table class="alerts-table">
+                <thead><tr><th scope="col"><button class="sort-button" type="button" data-sort="severity">Severity <span class="sort-indicator" id="sortSeverity"></span></button></th><th scope="col">Alert</th><th scope="col">Service</th><th scope="col">Status</th><th scope="col">Started</th><th scope="col"><button class="sort-button" type="button" data-sort="duration">Duration <span class="sort-indicator" id="sortDuration"></span></button></th></tr></thead>
+                <tbody id="alertsRows"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+  <div class="alerts-drawer-backdrop" id="alertDrawerBackdrop" hidden>
+    <aside class="alerts-drawer" id="alertDrawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle">
+      <div class="drawer-head">
+        <div><span class="drawer-kicker">Alert details</span><h2 class="drawer-title" id="drawerTitle">Alert</h2></div>
+        <button class="drawer-close" id="closeAlertDrawer" type="button" aria-label="Close alert details"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m18 6-12 12M6 6l12 12"/></svg></button>
+      </div>
+      <div class="drawer-body" id="drawerBody"></div>
+    </aside>
+  </div>
+  <script type="module" src="../js/auth.js"></script>
+  <script type="module" src="../js/api-client.js"></script>
+  <script type="module" src="../js/components/monitor/top-navbar.js"></script>
+  <script type="module" src="../js/components/monitor/sidebar.js"></script>
+  <script type="module" src="../js/monitor-api.js"></script>
+  <script type="module" src="../js/monitor-alert-count.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const rows = document.getElementById('alertsRows');
+      const loading = document.getElementById('alertsLoading');
+      const empty = document.getElementById('alertsEmpty');
+      const error = document.getElementById('alertsError');
+      const table = document.getElementById('alertsTableWrap');
+      const refresh = document.getElementById('refreshAlerts');
+      const search = document.getElementById('alertsSearch');
+      const severityFilter = document.getElementById('severityFilter');
+      const statusFilter = document.getElementById('statusFilter');
+      const count = document.getElementById('alertsCount');
+      const updated = document.getElementById('alertsUpdated');
+      const emptyTitle = document.getElementById('alertsEmptyTitle');
+      const emptyText = document.getElementById('alertsEmptyText');
+      const summaryCards = [...document.querySelectorAll('[data-summary-filter]')];
+      const drawerBackdrop = document.getElementById('alertDrawerBackdrop');
+      const drawerTitle = document.getElementById('drawerTitle');
+      const drawerBody = document.getElementById('drawerBody');
+      const closeDrawerButton = document.getElementById('closeAlertDrawer');
+      let alerts = [];
+      let summaryFilter = null;
+      let sortState = { key: 'severity', direction: 'desc' };
+      let lastFocusedRow = null;
+
+      const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[ch]);
+      const getSeverity = alert => String(alert.labels?.severity || alert.annotations?.severity || 'other').toLowerCase();
+      const getStatus = alert => String(alert.status?.state || alert.state || (alert.endsAt && Date.parse(alert.endsAt) <= Date.now() ? 'resolved' : 'active')).toLowerCase();
+      const isActive = alert => getStatus(alert) !== 'resolved';
+      const getService = alert => alert.labels?.service || alert.labels?.job || alert.labels?.instance || '—';
+      const formatDate = value => {
+        const date = new Date(value);
+        return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('en-US', { dateStyle: 'full', timeStyle: 'medium' });
+      };
+      const durationSeconds = alert => {
+        const start = Date.parse(alert.startsAt);
+        if (Number.isNaN(start)) return 0;
+        const resolved = getStatus(alert) === 'resolved';
+        const endAt = Date.parse(alert.endsAt);
+        const end = resolved && Number.isFinite(endAt) && endAt >= start ? endAt : Date.now();
+        return Math.max(0, Math.floor((end - start) / 1000));
+      };
+      const formatDuration = alert => {
+        if (Number.isNaN(Date.parse(alert.startsAt))) return '—';
+        const seconds = durationSeconds(alert);
+        const days = Math.floor(seconds / 86400), hours = Math.floor((seconds % 86400) / 3600), minutes = Math.floor((seconds % 3600) / 60), remainder = seconds % 60;
+        if (days) return `${days}d ${hours}h`;
+        if (hours) return `${hours}h ${String(minutes).padStart(2, '0')}m`;
+        if (minutes) return `${minutes}m ${remainder}s`;
+        return `${remainder}s`;
+      };
+      const formatRelative = value => {
+        const timestamp = Date.parse(value);
+        if (!Number.isFinite(timestamp)) return '—';
+        const elapsedSeconds = Math.round((Date.now() - timestamp) / 1000);
+        const units = [[31536000, 'year'], [2592000, 'month'], [86400, 'day'], [3600, 'hour'], [60, 'minute'], [1, 'second']];
+        const [factor, unit] = units.find(([size]) => Math.abs(elapsedSeconds) >= size) || units[units.length - 1];
+        return new Intl.RelativeTimeFormat('en', { numeric: 'auto' }).format(-Math.round(elapsedSeconds / factor), unit);
+      };
+      const severityRank = severity => ({ critical:5, error:5, warning:4, info:3, notice:2, debug:1, other:0 }[severity] ?? 0);
+      const sortAlerts = list => {
+        if (!sortState) return list;
+        const direction = sortState.direction === 'asc' ? 1 : -1;
+        return [...list].sort((left, right) => {
+          const a = sortState.key === 'severity' ? severityRank(getSeverity(left)) : durationSeconds(left);
+          const b = sortState.key === 'severity' ? severityRank(getSeverity(right)) : durationSeconds(right);
+          return (a - b) * direction;
+        });
+      };
+      const updateSummary = () => {
+        const now = Date.now(), since = now - 86400000;
+        document.getElementById('summaryCritical').textContent = String(alerts.filter(alert => getSeverity(alert) === 'critical' && isActive(alert)).length);
+        document.getElementById('summaryWarning').textContent = String(alerts.filter(alert => getSeverity(alert) === 'warning' && isActive(alert)).length);
+        document.getElementById('summaryActive').textContent = String(alerts.filter(isActive).length);
+        document.getElementById('summaryResolved').textContent = String(alerts.filter(alert => {
+          const ended = Date.parse(alert.endsAt);
+          return getStatus(alert) === 'resolved' && Number.isFinite(ended) && ended >= since && ended <= now;
+        }).length);
+      };
+      const summaryMatches = alert => {
+        if (summaryFilter === 'critical') return getSeverity(alert) === 'critical' && isActive(alert);
+        if (summaryFilter === 'warning') return getSeverity(alert) === 'warning' && isActive(alert);
+        if (summaryFilter === 'active') return isActive(alert);
+        if (summaryFilter === 'resolved24h') {
+          const ended = Date.parse(alert.endsAt);
+          return getStatus(alert) === 'resolved' && Number.isFinite(ended) && ended >= Date.now() - 86400000;
+        }
+        return true;
+      };
+      const syncSummarySelection = () => summaryCards.forEach(card => {
+        const selected = card.dataset.summaryFilter === summaryFilter;
+        card.classList.toggle('is-selected', selected);
+        card.setAttribute('aria-pressed', String(selected));
+      });
+      const render = () => {
+        const query = search.value.trim().toLowerCase();
+        const hasFilters = Boolean(query) || severityFilter.value !== 'all' || statusFilter.value !== 'all' || Boolean(summaryFilter);
+        const visible = sortAlerts(alerts.filter(alert => {
+          const severity = getSeverity(alert), status = getStatus(alert);
+          const text = [alert.labels?.alertname, getService(alert), alert.annotations?.summary, alert.annotations?.description, severity, status, ...Object.values(alert.labels || {})].join(' ').toLowerCase();
+          const severityMatch = severityFilter.value === 'all' || (severityFilter.value === 'other' ? !['critical','error','warning','info','notice','debug'].includes(severity) : severity === severityFilter.value);
+          const statusMatch = statusFilter.value === 'all' || (statusFilter.value === 'active' ? isActive(alert) : status === statusFilter.value);
+          return severityMatch && statusMatch && (!query || text.includes(query)) && summaryMatches(alert);
+        }));
+        rows.innerHTML = visible.map(alert => {
+          const severity = getSeverity(alert), status = getStatus(alert);
+          const severityClass = ['critical','error','warning','info'].includes(severity) ? `severity-${severity}` : 'severity-default';
+          const statusClass = ['active','suppressed','unprocessed','resolved'].includes(status) ? `state-${status}` : 'severity-default';
+          const startedAt = Date.parse(alert.startsAt);
+          const fullDate = Number.isFinite(startedAt) ? formatDate(alert.startsAt) : '—';
+          const severityBar = ['critical','error','warning','info'].includes(severity) ? severity : 'other';
+          return `<tr tabindex="0" role="button" aria-label="Open ${escapeHtml(alert.labels?.alertname || 'alert')} details" data-alert-index="${alerts.indexOf(alert)}" data-severity="${severityBar}"><td><span class="alert-pill ${severityClass}">${escapeHtml(severity)}</span></td><td class="alert-name" title="${escapeHtml(alert.annotations?.summary || '')}">${escapeHtml(alert.labels?.alertname || 'Unnamed alert')}</td><td class="alert-service">${escapeHtml(getService(alert))}</td><td><span class="alert-pill ${statusClass}">${escapeHtml(status)}</span></td><td><time datetime="${escapeHtml(alert.startsAt || '')}" title="${escapeHtml(fullDate)}">${escapeHtml(formatRelative(alert.startsAt))}</time></td><td class="alert-duration">${escapeHtml(formatDuration(alert))}</td></tr>`;
+        }).join('');
+        count.textContent = `${alerts.length} ${alerts.length === 1 ? 'active alert' : 'active alerts'}`;
+        table.hidden = visible.length === 0;
+        empty.hidden = visible.length !== 0;
+        if (visible.length === 0) {
+          emptyTitle.textContent = alerts.length === 0 && !hasFilters ? 'No active alerts' : 'No alerts found';
+          emptyText.textContent = alerts.length === 0 && !hasFilters
+            ? 'Everything is operating normally. Alertmanager reports no active alerts.'
+            : hasFilters
+              ? 'No alerts match the selected filters.'
+              : 'Everything is operating normally. Alertmanager reports no active alerts.';
+        }
+        document.getElementById('sortSeverity').textContent = sortState?.key === 'severity' ? (sortState.direction === 'asc' ? '↑' : '↓') : '';
+        document.getElementById('sortDuration').textContent = sortState?.key === 'duration' ? (sortState.direction === 'asc' ? '↑' : '↓') : '';
+        syncSummarySelection();
+      };
+      const drawerValue = value => `<dd>${escapeHtml(value || '—')}</dd>`;
+      const detailBlock = (label, value, extraClass = '') => `<div class="drawer-detail"><dt>${escapeHtml(label)}</dt>${drawerValue(value).replace('<dd>', `<dd class="${extraClass}">`)}</div>`;
+      const dataRows = values => {
+        const entries = Object.entries(values || {});
+        return entries.length
+          ? `<dl class="drawer-data-list">${entries.map(([key, value]) => `<div class="drawer-data-row"><dt>${escapeHtml(key)}</dt><dd>${escapeHtml(value)}</dd></div>`).join('')}</dl>`
+          : '<span class="drawer-no-data">No data provided.</span>';
+      };
+      const openDrawer = alert => {
+        lastFocusedRow = document.activeElement;
+        const severity = getSeverity(alert), status = getStatus(alert);
+        const severityClass = ['critical','error','warning','info'].includes(severity) ? `severity-${severity}` : 'severity-default';
+        const statusClass = ['active','suppressed','unprocessed','resolved'].includes(status) ? `state-${status}` : 'severity-default';
+        const started = formatDate(alert.startsAt);
+        const source = (() => { try { const url = new URL(alert.generatorURL); return ['http:', 'https:'].includes(url.protocol) ? url.href : null; } catch { return null; } })();
+        drawerTitle.textContent = alert.labels?.alertname || 'Unnamed alert';
+        drawerBody.innerHTML = `<div class="drawer-badges"><span class="alert-pill ${severityClass}">${escapeHtml(severity)}</span><span class="alert-pill ${statusClass}">${escapeHtml(status)}</span></div><section class="drawer-section"><h3>Overview</h3><dl class="drawer-detail-grid">${detailBlock('Service', getService(alert))}${detailBlock('Started', started)}${detailBlock('Duration', formatDuration(alert))}</dl></section><section class="drawer-section"><h3>Labels</h3>${dataRows(alert.labels)}</section><section class="drawer-section"><h3>Annotations</h3>${dataRows({ summary: alert.annotations?.summary, description: alert.annotations?.description })}</section>${source ? `<section class="drawer-section"><h3>Source</h3><a class="drawer-source" href="${escapeHtml(source)}" target="_blank" rel="noopener noreferrer">Open alert source <span aria-hidden="true">↗</span></a></section>` : ''}`;
+        drawerBackdrop.hidden = false;
+        document.body.style.overflow = 'hidden';
+        closeDrawerButton.focus();
+      };
+      const closeDrawer = () => {
+        if (drawerBackdrop.hidden) return;
+        drawerBackdrop.hidden = true;
+        document.body.style.overflow = '';
+        lastFocusedRow?.focus?.();
+      };
+      rows.addEventListener('click', event => {
+        const row = event.target.closest('tr');
+        if (row) openDrawer(alerts[Number(row.dataset.alertIndex)]);
+      });
+      rows.addEventListener('keydown', event => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        const row = event.target.closest('tr');
+        if (!row) return;
+        event.preventDefault();
+        row.click();
+      });
+      document.querySelectorAll('[data-sort]').forEach(button => button.addEventListener('click', () => {
+        const key = button.dataset.sort;
+        sortState = { key, direction: sortState?.key === key && sortState.direction === 'desc' ? 'asc' : 'desc' };
+        render();
+      }));
+      summaryCards.forEach(card => card.addEventListener('click', () => {
+        const selected = card.dataset.summaryFilter;
+        summaryFilter = summaryFilter === selected ? null : selected;
+        search.value = '';
+        severityFilter.value = 'all';
+        statusFilter.value = selected === 'active' ? 'active' : selected === 'resolved24h' ? 'resolved' : 'all';
+        if (summaryFilter !== selected) statusFilter.value = 'all';
+        if (selected === 'critical' && summaryFilter) severityFilter.value = 'critical';
+        if (selected === 'warning' && summaryFilter) severityFilter.value = 'warning';
+        render();
+      }));
+      const clearSummarySelection = () => { summaryFilter = null; syncSummarySelection(); };
+      search.addEventListener('input', () => { clearSummarySelection(); render(); });
+      severityFilter.addEventListener('change', () => { clearSummarySelection(); render(); });
+      statusFilter.addEventListener('change', () => { clearSummarySelection(); render(); });
+      closeDrawerButton.addEventListener('click', closeDrawer);
+      drawerBackdrop.addEventListener('click', event => { if (event.target === drawerBackdrop) closeDrawer(); });
+      document.addEventListener('keydown', event => { if (event.key === 'Escape') closeDrawer(); });
+      refresh.addEventListener('click', () => {
+        loading.hidden = false; error.hidden = true; empty.hidden = true; table.hidden = true; refresh.disabled = true;
+        window.VigiliaMonitorAlertCount?.refresh();
+      });
+      document.addEventListener('vigilia:monitor-alerts-updated', event => {
+        loading.hidden = false; error.hidden = true; empty.hidden = true; table.hidden = true; refresh.disabled = true;
+        const { alerts: nextAlerts, error: fetchError } = event.detail;
+        if (fetchError) {
+          document.getElementById('alertsErrorText').textContent = fetchError.message || 'Check the Alertmanager connection and try again.';
+          error.hidden = false;
+        } else {
+          alerts = nextAlerts;
+          updateSummary();
+          updated.textContent = `Updated ${new Date().toLocaleTimeString('en-US')}`;
+          render();
+        }
+        loading.hidden = true;
+        refresh.disabled = false;
+      });
+    });
+  </script>
+</body>
+</html>

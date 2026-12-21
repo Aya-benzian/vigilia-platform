@@ -70,7 +70,7 @@
         return await res.json();
       } catch (e) {
         console.warn('[VigiliaMonitor] Alertmanager fetch failed:', e);
-        return [];
+        throw e;
       }
     },
 
