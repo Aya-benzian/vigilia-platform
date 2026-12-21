@@ -387,4 +387,47 @@ class MlPredictionClientTest {
         // Verify purchaseFeatureCalculator was NEVER called during explain!
         verify(purchaseFeatureCalculator, never()).compute(any());
     }
+
+    @Test
+    @DisplayName("Prediction validation: null, NaN, out-of-range fraud_probability, requestId mismatch, and HTTP 409/422 return null safely")
+    void predict_invalidResponseOrContractError_returnsNullSafely() {
+        RiskEvaluationRequest req = buildPurchaseRequest();
+        String reqId = req.getTransactionId().toString();
+        when(purchaseFeatureCalculator.compute(any())).thenReturn(java.util.Map.of("amount", 100.0));
+
+        when(restClient.post()).thenReturn(requestBodyUriSpec);
+        when(requestBodyUriSpec.uri(any(String.class))).thenReturn(requestBodySpec);
+        when(requestBodySpec.contentType(any())).thenReturn(requestBodySpec);
+        when(requestBodySpec.body(any(Object.class))).thenReturn(requestBodySpec);
+        when(requestBodySpec.retrieve()).thenReturn(responseSpec);
+
+        // 1. Null fraud_probability
+        MlPredictionClient.MlPredictionResponse nullProb = buildMlResponse(reqId);
+        nullProb.setFraudProbability(null);
+        when(responseSpec.body(MlPredictionClient.MlPredictionResponse.class)).thenReturn(nullProb);
+        assertThat(client.predict(req)).isNull();
+
+        // 2. Non-finite / out-of-range fraud_probability
+        for (Double badProb : new Double[]{Double.NaN, Double.POSITIVE_INFINITY, -0.01, 1.01}) {
+            MlPredictionClient.MlPredictionResponse outOfBounds = buildMlResponse(reqId);
+            outOfBounds.setFraudProbability(badProb);
+            when(responseSpec.body(MlPredictionClient.MlPredictionResponse.class)).thenReturn(outOfBounds);
+            assertThat(client.predict(req)).isNull();
+        }
+
+        // 3. Correlation request_id mismatch
+        MlPredictionClient.MlPredictionResponse mismatchedId = buildMlResponse(UUID.randomUUID().toString());
+        when(responseSpec.body(MlPredictionClient.MlPredictionResponse.class)).thenReturn(mismatchedId);
+        assertThat(client.predict(req)).isNull();
+
+        // 4. HTTP 409 FEATURE_SPEC_MISMATCH & 422 FEATURE_VALIDATION_ERROR
+        for (org.springframework.http.HttpStatus status : new org.springframework.http.HttpStatus[]{
+                org.springframework.http.HttpStatus.CONFLICT,
+                org.springframework.http.HttpStatus.UNPROCESSABLE_ENTITY}) {
+            doThrow(org.springframework.web.client.HttpClientErrorException.create(
+                    status, status.getReasonPhrase(), org.springframework.http.HttpHeaders.EMPTY, new byte[0], null))
+                    .when(responseSpec).body(MlPredictionClient.MlPredictionResponse.class);
+            assertThat(client.predict(req)).isNull();
+        }
+    }
 }

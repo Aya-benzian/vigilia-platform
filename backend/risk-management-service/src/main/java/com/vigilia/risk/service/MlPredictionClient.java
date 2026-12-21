@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
@@ -87,6 +88,10 @@ public class MlPredictionClient {
                 log.warn("[ML] Unknown transactionType={}; skipping ML call", transactionType);
                 return null;
             }
+        } catch (HttpClientErrorException ex) {
+            log.error("[ML] Contract/validation error status={} for transactionId={}, type={}: {}",
+                    ex.getStatusCode().value(), request.getTransactionId(), transactionType, ex.getMessage());
+            return null;
         } catch (RestClientException ex) {
             log.warn("[ML] Call failed for transactionId={}, type={}: {}",
                     request.getTransactionId(), transactionType, ex.getMessage());

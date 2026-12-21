@@ -37,7 +37,7 @@ public class RestClientConfig {
     @Value("${risk.ml.connect-timeout-ms:1000}")
     private int mlConnectTimeoutMs;
 
-    @Value("${risk.ml.explain-timeout-ms:1500}")
+    @Value("${risk.ml.explain-timeout-ms:${risk.ml.timeout-ms:1500}}")
     private int mlExplainReadTimeoutMs;
 
     /**

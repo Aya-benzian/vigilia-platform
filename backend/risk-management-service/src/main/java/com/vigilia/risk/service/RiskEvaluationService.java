@@ -151,16 +151,17 @@ public class RiskEvaluationService {
 
         // 3. ML prediction (PURCHASE or TRANSFER)
         MlPredictionResponse ml = mlClient.predict(request);
-        if (ml == null) {
-            log.warn("[RISK] ML failure → PENDING_REVIEW for transactionId={}", transactionId);
+        if (!hasValidPrediction(ml)) {
+            log.warn("[RISK] ML failure or invalid probability → PENDING_REVIEW for transactionId={}", transactionId);
             return persistAndOpenReview(request, policy, "ML_FAILURE", null, null, null,
                     "FALLBACK_ML_FAILURE", "HIGH");
         }
 
         // 3b. SHAP Explainability (isolated, non-blocking)
+        MlExplanationResponse shapResponse = null;
         List<ShapContribution> shapValues = null;
         try {
-            MlExplanationResponse shapResponse = mlClient.explain(request, ml);
+            shapResponse = mlClient.explain(request, ml);
             if (shapResponse != null && shapResponse.getContributions() != null) {
                 shapValues = shapResponse.getContributions();
                 log.debug("[RISK] SHAP contributions retrieved for transactionId={}, count={}",
@@ -178,7 +179,7 @@ public class RiskEvaluationService {
         // 4. High uncertainty → review
         if (uncertainty != null && uncertainty.compareTo(uncertaintyThresh) >= 0) {
             log.info("[RISK] High uncertainty={} for transactionId={}", uncertainty, transactionId);
-            return persistAndOpenReview(request, policy, mlStatus, ml, probability, shapValues,
+            return persistAndOpenReview(request, policy, mlStatus, ml, probability, shapResponse, shapValues,
                     "UNCERTAINTY", "MEDIUM");
         }
 
@@ -186,53 +187,46 @@ public class RiskEvaluationService {
         if (probability != null && probability.compareTo(rejectThreshold) >= 0) {
             log.info("[RISK] REJECTED probability={} >= threshold={} for transactionId={}",
                     probability, rejectThreshold, transactionId);
-            return persist(request, policy, mlStatus, ml, probability, shapValues,
+            return persist(request, policy, mlStatus, ml, probability, shapResponse, shapValues,
                     RiskStatus.REJECTED, "POLICY_REJECT", null, null);
         }
 
         // 5b. Deterministic Guardrail: Severe Balance Drain on Transfer (Account Takeover Protection)
         // If a transfer drains >= 80% of available balance and amount is non-trivial (>= 200 EUR),
         // it must NEVER be auto-approved, preventing false-negative leaks when calibration under-scores.
-        if (request.getTransactionType() == TransactionType.TRANSFER
-                && request.getSenderBalance() != null
-                && request.getSenderBalance() > 0.0
-                && request.getAmount() != null
-                && request.getAmount().compareTo(BigDecimal.valueOf(200)) >= 0) {
-            double drainRatio = request.getAmount().doubleValue() / request.getSenderBalance();
-            if (drainRatio >= 0.80) {
-                log.warn("[RISK] Severe balance drain detected: drainRatio={} >= 0.80 for transactionId={}",
-                        drainRatio, transactionId);
-                return persistAndOpenReview(request, policy, mlStatus, ml, probability, shapValues,
-                        "HIGH_RISK_BALANCE_DRAIN", "CRITICAL");
-            }
+        if (isSevereBalanceDrain(request)) {
+            log.warn("[RISK] Severe balance drain detected (>= 80%%) for transactionId={}", transactionId);
+            return persistAndOpenReview(request, policy, mlStatus, ml, probability, shapResponse, shapValues,
+                    "HIGH_RISK_BALANCE_DRAIN", "CRITICAL");
         }
 
-        // 5c. Conformal Prediction ambiguity guardrail (AMBIGUOUS or EMPTY conformal set -> never auto-approve)
+        // 5c. Conformal Prediction fraud singleton below reject threshold → never auto-approve
+        if (isConformalFraudSignal(ml)) {
+            log.info("[RISK] Conformal FRAUD singleton below rejectThreshold (status={}, set={}) for transactionId={}",
+                    ml.getConformalStatus(), ml.getPredictionSet(), transactionId);
+            return persistAndOpenReview(request, policy, mlStatus, ml, probability, shapResponse, shapValues,
+                    "CONFORMAL_FRAUD_SIGNAL", "HIGH");
+        }
+
+        // 5d. Conformal Prediction ambiguity guardrail (AMBIGUOUS or EMPTY conformal set -> never auto-approve)
         if (isConformalAmbiguous(ml)) {
             log.info("[RISK] Conformal ambiguity detected (status={}, set={}, isAmbiguous={}) for transactionId={}",
                     ml.getConformalStatus(), ml.getPredictionSet(), ml.getIsAmbiguous(), transactionId);
-            return persistAndOpenReview(request, policy, mlStatus, ml, probability, shapValues,
+            return persistAndOpenReview(request, policy, mlStatus, ml, probability, shapResponse, shapValues,
                     "CONFORMAL_AMBIGUOUS", "MEDIUM");
-        }
-
-        // A conformal singleton fraud label is a positive fraud classification.
-        // Keep it separate from the calibrated probability thresholds.
-        if (isConformalFraud(ml)) {
-            return persist(request, policy, mlStatus, ml, probability, shapValues,
-                    RiskStatus.REJECTED, "CONFORMAL_FRAUD", null, null);
         }
 
         // 6. Approve
         if (probability != null && probability.compareTo(approveThreshold) <= 0) {
             log.info("[RISK] APPROVED probability={} <= threshold={} for transactionId={}",
                     probability, approveThreshold, transactionId);
-            return persist(request, policy, mlStatus, ml, probability, shapValues,
+            return persist(request, policy, mlStatus, ml, probability, shapResponse, shapValues,
                     RiskStatus.APPROVED, "POLICY_APPROVE", null, null);
         }
 
         // 7. Ambiguous zone
         log.info("[RISK] Ambiguous zone probability={} for transactionId={}", probability, transactionId);
-        return persistAndOpenReview(request, policy, mlStatus, ml, probability, shapValues,
+        return persistAndOpenReview(request, policy, mlStatus, ml, probability, shapResponse, shapValues,
                 "AMBIGUOUS_ZONE", "MEDIUM");
     }
 
@@ -279,7 +273,7 @@ public class RiskEvaluationService {
                                            String decisionReason,
                                            ReviewCaseEntity reviewCase,
                                            String priority) {
-        return persist(req, policy, mlStatus, ml, probability, null, decision, decisionReason, reviewCase, priority);
+        return persist(req, policy, mlStatus, ml, probability, null, null, decision, decisionReason, reviewCase, priority);
     }
 
     private RiskEvaluationResponse persist(RiskEvaluationRequest req,
@@ -287,12 +281,13 @@ public class RiskEvaluationService {
                                            String mlStatus,
                                            MlPredictionResponse ml,
                                            BigDecimal probability,
+                                           MlExplanationResponse shapResponse,
                                            List<ShapContribution> shapValues,
                                            RiskStatus decision,
                                            String decisionReason,
                                            ReviewCaseEntity reviewCase,
                                            String priority) {
-        RiskEvaluationEntity entity = buildEvaluationEntity(req, policy, mlStatus, ml, probability, shapValues, decision, decisionReason);
+        RiskEvaluationEntity entity = buildEvaluationEntity(req, policy, mlStatus, ml, probability, shapResponse, shapValues, decision, decisionReason);
         entity = evaluationRepository.save(entity);
 
         if (reviewCase != null) {
@@ -348,6 +343,18 @@ public class RiskEvaluationService {
                                                         List<ShapContribution> shapValues,
                                                         String decisionReason,
                                                         String priority) {
+        return persistAndOpenReview(req, policy, mlStatus, ml, probability, null, shapValues, decisionReason, priority);
+    }
+
+    private RiskEvaluationResponse persistAndOpenReview(RiskEvaluationRequest req,
+                                                        DecisionPolicyEntity policy,
+                                                        String mlStatus,
+                                                        MlPredictionResponse ml,
+                                                        BigDecimal probability,
+                                                        MlExplanationResponse shapResponse,
+                                                        List<ShapContribution> shapValues,
+                                                        String decisionReason,
+                                                        String priority) {
         ReviewCaseEntity reviewCase = new ReviewCaseEntity();
         reviewCase.setTransactionId(req.getTransactionId());
         Instant openedAt = Instant.now();
@@ -360,7 +367,7 @@ public class RiskEvaluationService {
             reviewCase.setClaimedAt(openedAt);
             reviewCase.setStatus("CLAIMED");
         }
-        return persist(req, policy, mlStatus, ml, probability, shapValues,
+        return persist(req, policy, mlStatus, ml, probability, shapResponse, shapValues,
                 RiskStatus.PENDING_REVIEW, decisionReason, reviewCase, priority);
     }
 
@@ -381,7 +388,7 @@ public class RiskEvaluationService {
                                                        BigDecimal probability,
                                                        RiskStatus decision,
                                                        String decisionReason) {
-        return buildEvaluationEntity(req, policy, mlStatus, ml, probability, null, decision, decisionReason);
+        return buildEvaluationEntity(req, policy, mlStatus, ml, probability, null, null, decision, decisionReason);
     }
 
     private RiskEvaluationEntity buildEvaluationEntity(RiskEvaluationRequest req,
@@ -389,6 +396,7 @@ public class RiskEvaluationService {
                                                        String mlStatus,
                                                        MlPredictionResponse ml,
                                                        BigDecimal probability,
+                                                       MlExplanationResponse shapResponse,
                                                        List<ShapContribution> shapValues,
                                                        RiskStatus decision,
                                                        String decisionReason) {
@@ -402,10 +410,19 @@ public class RiskEvaluationService {
         e.setDecisionReason(decisionReason);
         e.setTraceId(MDC.get("correlationId"));
 
-        e.setFeatureSpecVersion(ml != null && ml.getFeatureSpecVersion() != null
-                ? ml.getFeatureSpecVersion() : FEATURE_SPEC_VERSION);
+        String specVersion = ml != null && ml.getFeatureSpecVersion() != null
+                ? ml.getFeatureSpecVersion() : FEATURE_SPEC_VERSION;
+        e.setFeatureSpecVersion(specVersion);
         e.setFeatures(extractSanitizedFeaturesJson(req));
         e.setShapValues(shapValues);
+        if (shapResponse != null && shapValues != null) {
+            e.setExplanationModelName(shapResponse.getModelName());
+            e.setExplanationModelVersion(shapResponse.getModelVersion());
+            e.setExplanationFeatureSpecVersion(
+                    ml != null && ml.getFeatureSpecVersion() != null
+                            ? ml.getFeatureSpecVersion()
+                            : (req.getTransactionType() == TransactionType.TRANSFER ? "transfer-v2" : "purchase-v2"));
+        }
 
         if (ml != null) {
             e.setModelName(ml.getModelName());
@@ -530,8 +547,43 @@ public class RiskEvaluationService {
                 entity.getDecisionReason(),
                 entity.getCreatedAt()
         );
+        response.setFeatureSpecVersion(entity.getFeatureSpecVersion());
         response.setShapValues(entity.getShapValues());
+        response.setPredictionSet(entity.getPredictionSet());
+        response.setConformalStatus(entity.getConformalStatus());
+        response.setIsAmbiguous(entity.getIsAmbiguous());
         return response;
+    }
+
+    private boolean hasValidPrediction(MlPredictionResponse ml) {
+        if (ml == null || ml.getFraudProbability() == null) {
+            return false;
+        }
+        double prob = ml.getFraudProbability();
+        return Double.isFinite(prob) && prob >= 0.0 && prob <= 1.0;
+    }
+
+    private boolean isSevereBalanceDrain(RiskEvaluationRequest request) {
+        if (request.getTransactionType() != TransactionType.TRANSFER
+                || request.getSenderBalance() == null
+                || !Double.isFinite(request.getSenderBalance())
+                || request.getSenderBalance() <= 0.0
+                || request.getAmount() == null
+                || request.getAmount().compareTo(BigDecimal.valueOf(200)) < 0) {
+            return false;
+        }
+        // Exact comparison equivalent to amount / senderBalance >= 0.80 without binary rounding error
+        BigDecimal balance = BigDecimal.valueOf(request.getSenderBalance());
+        return request.getAmount().multiply(BigDecimal.valueOf(5))
+                .compareTo(balance.multiply(BigDecimal.valueOf(4))) >= 0;
+    }
+
+    private boolean isConformalFraudSignal(MlPredictionResponse ml) {
+        List<String> set = ml.getPredictionSet();
+        if (set == null || set.size() != 1) {
+            return false;
+        }
+        return "FRAUD".equalsIgnoreCase(set.get(0));
     }
 
     private boolean isConformalAmbiguous(MlPredictionResponse ml) {
@@ -539,18 +591,15 @@ public class RiskEvaluationService {
             return true;
         }
         String status = ml.getConformalStatus();
-        return "AMBIGUOUS".equalsIgnoreCase(status) || "EMPTY".equalsIgnoreCase(status)
-                || (ml.getPredictionSet() != null && ml.getPredictionSet().size() != 1);
-    }
-
-    private boolean isConformalFraud(MlPredictionResponse ml) {
-        return ml.getPredictionSet() != null
-                && ml.getPredictionSet().size() == 1
-                && "FRAUD".equalsIgnoreCase(ml.getPredictionSet().get(0));
+        if ("AMBIGUOUS".equalsIgnoreCase(status) || "EMPTY".equalsIgnoreCase(status)) {
+            return true;
+        }
+        List<String> set = ml.getPredictionSet();
+        return set != null && set.size() != 1;
     }
 
     private BigDecimal toBigDecimal(Double value) {
-        if (value == null) return null;
+        if (value == null || !Double.isFinite(value)) return null;
         return BigDecimal.valueOf(value);
     }
 }

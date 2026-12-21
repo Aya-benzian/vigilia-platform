@@ -824,7 +824,7 @@ class RiskEvaluationServiceTest {
     }
 
     @Test
-    @DisplayName("Conformal: ambiguity goes to review, FRAUD singleton rejects, LEGITIMATE singleton follows policy")
+    @DisplayName("Conformal: ambiguity and FRAUD singleton go to review; LEGITIMATE singleton follows policy")
     void evaluate_conformalRespectsRejectThresholdAndApprovesSingleton() {
         DecisionPolicyEntity policy = buildPolicy();
         when(evaluationRepository.existsByTransactionId(any())).thenReturn(false);
@@ -868,10 +868,10 @@ class RiskEvaluationServiceTest {
         fraudSingleton.setIsAmbiguous(false);
         when(mlClient.predict(any())).thenReturn(fraudSingleton);
 
-        RiskEvaluationResponse fraudRejected = service.evaluate(buildRequest(new BigDecimal("45.00")));
-        assertThat(fraudRejected.getDecision()).isEqualTo(RiskStatus.REJECTED);
-        assertThat(fraudRejected.getDecisionReason()).isEqualTo("CONFORMAL_FRAUD");
-        verify(reviewCaseRepository, never()).save(any());
+        RiskEvaluationResponse fraudReview = service.evaluate(buildRequest(new BigDecimal("45.00")));
+        assertThat(fraudReview.getDecision()).isEqualTo(RiskStatus.PENDING_REVIEW);
+        assertThat(fraudReview.getDecisionReason()).isEqualTo("CONFORMAL_FRAUD_SIGNAL");
+        verify(reviewCaseRepository, times(1)).save(any());
     }
 
     @Test
@@ -910,5 +910,105 @@ class RiskEvaluationServiceTest {
         verify(customerActivityService).recordActivity(
                 eq(paddedReq.getCustomerId()), eq(paddedReq.getTransactionId()), eq("PURCHASE"),
                 eq(paddedReq.getAmount()), isNull(), eq("groceries"), any(), any(), eq("APPROVED"), any());
+    }
+
+    @Test
+    @DisplayName("Invalid ML fraudProbability (null, NaN, out-of-bounds) falls back to PENDING_REVIEW / FALLBACK_ML_FAILURE")
+    void evaluate_invalidFraudProbability_fallsBackSafelyToPendingReview() {
+        DecisionPolicyEntity policy = buildPolicy();
+        when(evaluationRepository.existsByTransactionId(any())).thenReturn(false);
+        when(policyRepository.findByTransactionTypeAndIsActiveTrue("PURCHASE")).thenReturn(Optional.of(policy));
+        when(customerActivityService.countTransactionsInLastHour(any())).thenReturn(0L);
+        when(evaluationRepository.save(any())).thenAnswer(inv -> {
+            RiskEvaluationEntity e = inv.getArgument(0);
+            e.setId(UUID.randomUUID());
+            e.setCreatedAt(Instant.now());
+            return e;
+        });
+        when(reviewCaseRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        for (Double invalidProb : new Double[]{null, Double.NaN, Double.POSITIVE_INFINITY, -0.05, 1.05}) {
+            MlPredictionResponse invalidMl = buildMlResponse(0.05, 0.05);
+            invalidMl.setFraudProbability(invalidProb);
+            when(mlClient.predict(any())).thenReturn(invalidMl);
+
+            RiskEvaluationResponse res = service.evaluate(buildRequest(new BigDecimal("100.00")));
+            assertThat(res.getDecision()).isEqualTo(RiskStatus.PENDING_REVIEW);
+            assertThat(res.getDecisionReason()).isEqualTo("FALLBACK_ML_FAILURE");
+        }
+    }
+
+    @Test
+    @DisplayName("Conformal: FRAUD singleton set [\"FRAUD\"] below rejectThreshold routes to HIGH PENDING_REVIEW (never APPROVED)")
+    void evaluate_conformalFraudSingletonBelowRejectThreshold_routesToHighReview() {
+        DecisionPolicyEntity policy = buildPolicy();
+        when(evaluationRepository.existsByTransactionId(any())).thenReturn(false);
+        when(policyRepository.findByTransactionTypeAndIsActiveTrue("PURCHASE")).thenReturn(Optional.of(policy));
+        when(customerActivityService.countTransactionsInLastHour(any())).thenReturn(0L);
+        when(evaluationRepository.save(any())).thenAnswer(inv -> {
+            RiskEvaluationEntity e = inv.getArgument(0);
+            e.setId(UUID.randomUUID());
+            e.setCreatedAt(Instant.now());
+            return e;
+        });
+        ArgumentCaptor<com.vigilia.risk.entity.ReviewCaseEntity> caseCaptor =
+                ArgumentCaptor.forClass(com.vigilia.risk.entity.ReviewCaseEntity.class);
+        when(reviewCaseRepository.save(caseCaptor.capture())).thenAnswer(inv -> inv.getArgument(0));
+
+        MlPredictionResponse ml = buildMlResponse(0.20, 0.0); // <= approveThreshold 0.30, yet Conformal says ["FRAUD"]
+        ml.setUncertainty(null);
+        ml.setPredictionSet(java.util.List.of("FRAUD"));
+        ml.setConformalStatus("SINGLETON");
+        ml.setIsAmbiguous(false);
+        when(mlClient.predict(any())).thenReturn(ml);
+
+        RiskEvaluationResponse res = service.evaluate(buildRequest(new BigDecimal("85.00")));
+
+        assertThat(res.getDecision()).isEqualTo(RiskStatus.PENDING_REVIEW);
+        assertThat(res.getDecisionReason()).isEqualTo("CONFORMAL_FRAUD_SIGNAL");
+        assertThat(res.getPredictionSet()).containsExactly("FRAUD");
+        assertThat(res.getConformalStatus()).isEqualTo("SINGLETON");
+        assertThat(res.getIsAmbiguous()).isFalse();
+        assertThat(caseCaptor.getValue().getPriority()).isEqualTo("HIGH");
+    }
+
+    @Test
+    @DisplayName("SHAP metadata (V7): records explanation_model_name and explanation_model_version when SHAP succeeds")
+    void evaluate_recordsExplanationModelMetadataAndExact80PctDrain() {
+        DecisionPolicyEntity policy = buildPolicy();
+        policy.setTransactionType("TRANSFER");
+        when(evaluationRepository.existsByTransactionId(any())).thenReturn(false);
+        when(policyRepository.findByTransactionTypeAndIsActiveTrue("TRANSFER")).thenReturn(Optional.of(policy));
+        when(customerActivityService.countTransactionsInLastHour(any())).thenReturn(0L);
+
+        MlPredictionResponse ml = buildMlResponse(0.05, 0.0);
+        ml.setFeatureSpecVersion("transfer-v2");
+        when(mlClient.predict(any())).thenReturn(ml);
+        when(mlClient.explain(any(), any())).thenReturn(new com.vigilia.risk.dto.MlExplanationResponse(
+                "req-1", "transfer-fraud-model", "3", 0.01,
+                java.util.List.of(new com.vigilia.risk.dto.ShapContribution("balance_drain_pct", 0.80, 0.12))));
+
+        ArgumentCaptor<RiskEvaluationEntity> evalCaptor = ArgumentCaptor.forClass(RiskEvaluationEntity.class);
+        when(evaluationRepository.save(evalCaptor.capture())).thenAnswer(inv -> {
+            RiskEvaluationEntity e = inv.getArgument(0);
+            e.setId(UUID.randomUUID());
+            e.setCreatedAt(Instant.now());
+            return e;
+        });
+        when(reviewCaseRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        // 201.60 / 252.00 == exact 0.80 (avoids binary IEEE-754 under-rounding below 0.80)
+        RiskEvaluationRequest req = buildRequest(new BigDecimal("201.60"));
+        req.setTransactionType(TransactionType.TRANSFER);
+        req.setSenderBalance(252.0);
+
+        RiskEvaluationResponse res = service.evaluate(req);
+
+        assertThat(res.getDecision()).isEqualTo(RiskStatus.PENDING_REVIEW);
+        assertThat(res.getDecisionReason()).isEqualTo("HIGH_RISK_BALANCE_DRAIN");
+        RiskEvaluationEntity saved = evalCaptor.getValue();
+        assertThat(saved.getExplanationModelName()).isEqualTo("transfer-fraud-model");
+        assertThat(saved.getExplanationModelVersion()).isEqualTo("3");
+        assertThat(saved.getExplanationFeatureSpecVersion()).isEqualTo("transfer-v2");
     }
 }
