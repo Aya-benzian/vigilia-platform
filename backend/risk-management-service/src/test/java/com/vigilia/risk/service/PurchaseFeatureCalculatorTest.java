@@ -180,4 +180,24 @@ class PurchaseFeatureCalculatorTest {
         paddedReq.setMerchantCategory("  groceries  ");
         assertThat(calculator.compute(paddedReq).get("merchant_category")).isEqualTo("groceries");
     }
+
+    @Test
+    @DisplayName("Cas limites: montants decimaux, population negative et coordonnees non finies restent finis sans NaN")
+    void edgeCases_decimalAmountsNegativeCityPopAndNonFiniteCoords_stayFinite() {
+        when(activityRepository.findPurchaseHistoryBefore(any(), any())).thenReturn(List.of());
+
+        RiskEvaluationRequest req = buildRequest("   ", Double.NaN, 2.3522, 48.8600, 2.3500);
+        req.setAmount(new BigDecimal("19.995"));
+        req.setCityPopulation(-500);
+
+        Map<String, Object> f = calculator.compute(req);
+
+        assertThat(f).hasSize(29);
+        assertThat((Double) f.get("amount")).isCloseTo(19.995, offset(1e-9));
+        assertThat((Double) f.get("log_amount")).isCloseTo(Math.log1p(19.995), offset(1e-9));
+        assertThat((Double) f.get("city_pop_log")).isEqualTo(0.0);
+        assertThat((Double) f.get("distance_home_merchant_km")).isEqualTo(0.0);
+        assertThat(f.get("merchant_visit_count")).isEqualTo(0);
+        assertThat(f.get("is_new_merchant")).isEqualTo(1);
+    }
 }

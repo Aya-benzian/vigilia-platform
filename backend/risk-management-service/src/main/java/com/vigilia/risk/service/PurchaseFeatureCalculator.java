@@ -65,7 +65,9 @@ public class PurchaseFeatureCalculator {
     public Map<String, Object> compute(RiskEvaluationRequest req) {
         UUID customerId  = req.getCustomerId();
         Instant txTime   = req.getTimestamp();
-        double  amount   = req.getAmount() != null ? req.getAmount().doubleValue() : 0.0;
+        double  rawAmount = req.getAmount() != null ? req.getAmount().doubleValue() : 0.0;
+        double  amount    = Double.isFinite(rawAmount) && rawAmount > 0.0 ? rawAmount : 0.0;
+        String  merchantId = trimmedCategoryOrNull(req.getMerchantId());
 
         ZonedDateTime zdt = txTime.atZone(ZoneOffset.UTC);
         int hourOfDay  = zdt.getHour();
@@ -89,7 +91,8 @@ public class PurchaseFeatureCalculator {
         f.put("is_night",                   hourOfDay <= 5 ? 1 : 0);
         f.put("customer_age",               req.getCustomerAge() != null ? req.getCustomerAge().doubleValue() : 0.0);
         f.put("distance_home_merchant_km",  computeDistanceKm(req));
-        f.put("city_pop_log",               Math.log1p(req.getCityPopulation() != null ? req.getCityPopulation() : 0));
+        int cityPop = req.getCityPopulation() != null && req.getCityPopulation() > 0 ? req.getCityPopulation() : 0;
+        f.put("city_pop_log",               Math.log1p(cityPop));
         f.put("merchant_category",          normalizedCategory);
 
         // 2. Spending stats (5)
@@ -103,7 +106,7 @@ public class PurchaseFeatureCalculator {
         // 3. Habits (5)
         double distKm = computeDistanceKm(req);
         double[] habitStats = computeHabitStats(history, amount, hourOfDay,
-                trimmedCategory, req.getMerchantId(), distKm, req);
+                trimmedCategory, merchantId, distKm, req);
         f.put("hour_share",                 habitStats[0]);
         f.put("category_share",             habitStats[1]);
         f.put("merchant_visit_count",       (int) habitStats[2]);
@@ -171,9 +174,14 @@ public class PurchaseFeatureCalculator {
      * Haversine great-circle distance in km between customer home and merchant.
      * Mirrors isolated_features.py#haversine_km exactly.
      */
+    /** Out-of-bounds/non-finite/non-negative guard keeps Haversine finite for all DTO inputs. */
     private double computeDistanceKm(RiskEvaluationRequest req) {
         if (req.getCustomerLatitude() == null || req.getCustomerLongitude() == null
                 || req.getMerchantLatitude() == null || req.getMerchantLongitude() == null) {
+            return 0.0;
+        }
+        if (!Double.isFinite(req.getCustomerLatitude()) || !Double.isFinite(req.getCustomerLongitude())
+                || !Double.isFinite(req.getMerchantLatitude()) || !Double.isFinite(req.getMerchantLongitude())) {
             return 0.0;
         }
         return haversineKm(
@@ -280,7 +288,7 @@ public class PurchaseFeatureCalculator {
         return new double[]{hourShare, catShare, merchantVisitCount, avgDist, distZscore};
     }
 
-    /** Whether a history entry matches a given merchant ID. Currently always false since merchantId is not stored. */
+    /** Whether a history entry matches the given non-blank merchant ID via counterpartyId. */
     private boolean matchesMerchantId(CustomerActivityEntity h, String merchantId) {
         return merchantId != null && merchantId.equals(h.getCounterpartyId());
     }

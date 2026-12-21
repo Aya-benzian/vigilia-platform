@@ -510,5 +510,74 @@ class MlServingContractIntegrationTest {
 
         assertThat(reviewCaseRepository.count()).isEqualTo(malformed.length);
     }
+
+    @Test
+    @DisplayName("Simulated HTTP invalid fraud_probability: null falls back safely to PENDING_REVIEW / FALLBACK_ML_FAILURE")
+    void nullFraudProbability_triggersSafePendingReviewFallback() throws Exception {
+        UUID txId = UUID.randomUUID();
+        ACTIVE_HANDLER.set((path, body) -> {
+            String reqId = String.valueOf(body.get("request_id"));
+            return new StubResponse(200, "application/json", """
+                    {
+                      "request_id": "%s",
+                      "label": null,
+                      "fraud_probability": null,
+                      "uncertainty": null,
+                      "model_name": "purchase-fraud-model",
+                      "model_version": "3",
+                      "feature_spec_version": "purchase-v2",
+                      "inference_ms": 5.0
+                    }
+                    """.formatted(reqId));
+        });
+
+        mockMvc.perform(post("/api/v1/risk/evaluate")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(purchaseRequest(txId, "groceries"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.decision", is(RiskStatus.PENDING_REVIEW.name())))
+                .andExpect(jsonPath("$.decisionReason", is("FALLBACK_ML_FAILURE")));
+
+        assertThat(reviewCaseRepository.count()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("Simulated HTTP Conformal FRAUD singleton below approveThreshold routes to CONFORMAL_FRAUD_SIGNAL")
+    void conformalFraudSingletonLowProb_neverAutoApproves() throws Exception {
+        UUID txId = UUID.randomUUID();
+        ACTIVE_HANDLER.set((path, body) -> {
+            String reqId = String.valueOf(body.get("request_id"));
+            if ("/predict/purchase".equals(path)) {
+                return new StubResponse(200, "application/json", """
+                        {
+                          "request_id": "%s",
+                          "label": null,
+                          "fraud_probability": 0.18,
+                          "uncertainty": null,
+                          "model_name": "purchase-fraud-model",
+                          "model_version": "3",
+                          "feature_spec_version": "purchase-v2",
+                          "inference_ms": 7.1,
+                          "prediction_set": ["FRAUD"],
+                          "conformal_status": "SINGLETON",
+                          "is_ambiguous": false
+                        }
+                        """.formatted(reqId));
+            }
+            return new StubResponse(503, "application/problem+json",
+                    "{\"code\":\"MODEL_NOT_READY\",\"status\":503,\"detail\":\"skip\"}");
+        });
+
+        mockMvc.perform(post("/api/v1/risk/evaluate")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(purchaseRequest(txId, "shopping_net"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.decision", is(RiskStatus.PENDING_REVIEW.name())))
+                .andExpect(jsonPath("$.decisionReason", is("CONFORMAL_FRAUD_SIGNAL")))
+                .andExpect(jsonPath("$.conformalStatus", is("SINGLETON")))
+                .andExpect(jsonPath("$.isAmbiguous", is(false)));
+
+        assertThat(reviewCaseRepository.count()).isEqualTo(1);
+    }
 }
 

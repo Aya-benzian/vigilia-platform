@@ -64,8 +64,9 @@ public class TransferFeatureCalculator {
     public Map<String, Object> compute(RiskEvaluationRequest req) {
         UUID senderId    = req.getCustomerId();
         Instant txTime   = req.getTimestamp();
-        double  amount   = req.getAmount() != null ? req.getAmount().doubleValue() : 0.0;
-        String  recipientId = req.getRecipientId(); // may be null for cold-start
+        double  rawAmount = req.getAmount() != null ? req.getAmount().doubleValue() : 0.0;
+        double  amount    = Double.isFinite(rawAmount) && rawAmount > 0.0 ? rawAmount : 0.0;
+        String  recipientId = PurchaseFeatureCalculator.trimmedCategoryOrNull(req.getRecipientId()); // null/blank -> cold-start
 
         ZonedDateTime zdt = txTime.atZone(ZoneOffset.UTC);
         int hourOfDay  = zdt.getHour();
@@ -119,7 +120,8 @@ public class TransferFeatureCalculator {
         f.put("sender_txn_count_24h",   (int) senderTxn24h);
 
         // 6. Balance & reliability (4)
-        double senderBalance = req.getSenderBalance() != null ? req.getSenderBalance() : 0.0;
+        double rawBalance    = req.getSenderBalance() != null ? req.getSenderBalance() : 0.0;
+        double senderBalance = (Double.isFinite(rawBalance) && rawBalance > 0.0) ? rawBalance : 0.0;
         double balanceRatio  = amount / Math.max(senderBalance, 1.0);
         int isNewRecipient   = (int) recipientRelStats[0];
         int historyLength    = senderHistory.size();

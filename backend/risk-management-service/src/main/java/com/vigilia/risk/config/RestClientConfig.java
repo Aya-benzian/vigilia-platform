@@ -1,9 +1,11 @@
 package com.vigilia.risk.config;
 
 import org.slf4j.MDC;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Primary;
 import org.springframework.http.client.ClientHttpRequestFactory;
 import org.springframework.http.client.ClientHttpRequestInterceptor;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -31,6 +33,9 @@ public class RestClientConfig {
 
     @Value("${risk.ml.timeout-ms:1500}")
     private int mlReadTimeoutMs;
+
+    @Value("${risk.ml.explain-timeout-ms:${risk.ml.timeout-ms:1500}}")
+    private int mlExplainReadTimeoutMs;
 
     @Value("${risk.ml.connect-timeout-ms:1000}")
     private int mlConnectTimeoutMs;
@@ -67,10 +72,25 @@ public class RestClientConfig {
      * This builder is injected into MlPredictionClient.
      */
     @Bean
-    public RestClient.Builder restClientBuilder(ClientHttpRequestFactory mlClientHttpRequestFactory,
+    @Primary
+    public RestClient.Builder restClientBuilder(@Qualifier("mlClientHttpRequestFactory") ClientHttpRequestFactory mlClientHttpRequestFactory,
                                                 ClientHttpRequestInterceptor correlationIdInterceptor) {
         return RestClient.builder()
                 .requestFactory(mlClientHttpRequestFactory)
+                .requestInterceptor(correlationIdInterceptor);
+    }
+
+    /**
+     * Separate RestClient.Builder for non-blocking SHAP /explain/* calls so explain read timeout
+     * can be tuned independently via {@code risk.ml.explain-timeout-ms} without raising prediction latency.
+     */
+    @Bean("mlExplainRestClientBuilder")
+    public RestClient.Builder mlExplainRestClientBuilder(ClientHttpRequestInterceptor correlationIdInterceptor) {
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(mlConnectTimeoutMs);
+        factory.setReadTimeout(mlExplainReadTimeoutMs);
+        return RestClient.builder()
+                .requestFactory(factory)
                 .requestInterceptor(correlationIdInterceptor);
     }
 

@@ -6,9 +6,12 @@ import com.vigilia.risk.dto.MlExplanationResponse;
 import com.vigilia.risk.dto.RiskEvaluationRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
@@ -47,18 +50,28 @@ public class MlPredictionClient {
     private static final Logger log = LoggerFactory.getLogger(MlPredictionClient.class);
 
     private final RestClient restClient;
+    private RestClient explainRestClient;
     private final PurchaseFeatureCalculator purchaseFeatureCalculator;
     private final TransferFeatureCalculator transferFeatureCalculator;
 
     @Value("${risk.ml.url:http://ml-serving:8000}")
     private String mlBaseUrl;
 
+    @Autowired
     public MlPredictionClient(RestClient.Builder restClientBuilder,
                               PurchaseFeatureCalculator purchaseFeatureCalculator,
                               TransferFeatureCalculator transferFeatureCalculator) {
         this.restClient = restClientBuilder.build();
+        this.explainRestClient = this.restClient;
         this.purchaseFeatureCalculator = purchaseFeatureCalculator;
         this.transferFeatureCalculator = transferFeatureCalculator;
+    }
+
+    @Autowired(required = false)
+    public void configureExplainRestClient(@Qualifier("mlExplainRestClientBuilder") RestClient.Builder explainBuilder) {
+        if (explainBuilder != null) {
+            this.explainRestClient = explainBuilder.build();
+        }
     }
 
     /**
@@ -83,6 +96,11 @@ public class MlPredictionClient {
                 log.warn("[ML] Unknown transactionType={}; skipping ML call", transactionType);
                 return null;
             }
+        } catch (HttpClientErrorException ex) {
+            // 409 FEATURE_SPEC_MISMATCH or 422 FEATURE_VALIDATION_ERROR indicates a schema/spec contract drift
+            log.error("[ML] Contract/validation error status={} for transactionId={}, type={}: {}",
+                    ex.getStatusCode().value(), request.getTransactionId(), transactionType, ex.getMessage());
+            return null;
         } catch (RestClientException ex) {
             log.warn("[ML] Call failed for transactionId={}, type={}: {}",
                     request.getTransactionId(), transactionType, ex.getMessage());
@@ -98,58 +116,66 @@ public class MlPredictionClient {
      * Direct purchase prediction endpoint (/predict/purchase) with explicit requestId and features.
      */
     public MlPredictionResponse predictPurchase(String requestId, Map<String, Object> features) {
-        Map<String, Object> body = Map.of(
-                "request_id",           requestId,
-                "feature_spec_version", "purchase-v2",
-                "features",             features
-        );
-
-        log.debug("[ML] POST /predict/purchase transactionId/requestId={} featureCount={}",
-                requestId, features.size());
-
-        MlPredictionResponse response = restClient.post()
-                .uri(mlBaseUrl + "/predict/purchase")
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(body)
-                .retrieve()
-                .body(MlPredictionResponse.class);
-
-        if (response != null) {
-            response.setFeatures(features);
-            if (response.getRequestId() == null) {
-                response.setRequestId(requestId);
-            }
-        }
-        return response;
+        return executePredictCall("/predict/purchase", "purchase-v2", requestId, features);
     }
 
     /**
      * Direct transfer prediction endpoint (/predict/transfer) with explicit requestId and features.
      */
     public MlPredictionResponse predictTransfer(String requestId, Map<String, Object> features) {
+        return executePredictCall("/predict/transfer", "transfer-v2", requestId, features);
+    }
+
+    private MlPredictionResponse executePredictCall(String path,
+                                                    String specVersion,
+                                                    String requestId,
+                                                    Map<String, Object> features) {
         Map<String, Object> body = Map.of(
                 "request_id",           requestId,
-                "feature_spec_version", "transfer-v2",
+                "feature_spec_version", specVersion,
                 "features",             features
         );
 
-        log.debug("[ML] POST /predict/transfer transactionId/requestId={} featureCount={}",
-                requestId, features.size());
+        log.debug("[ML] POST {} requestId={} featureCount={}", path, requestId, features.size());
 
         MlPredictionResponse response = restClient.post()
-                .uri(mlBaseUrl + "/predict/transfer")
+                .uri(mlBaseUrl + path)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(body)
                 .retrieve()
                 .body(MlPredictionResponse.class);
 
-        if (response != null) {
-            response.setFeatures(features);
-            if (response.getRequestId() == null) {
-                response.setRequestId(requestId);
-            }
+        if (!isValidPredictionResponse(response, requestId, path)) {
+            return null;
+        }
+
+        response.setFeatures(features);
+        if (response.getRequestId() == null) {
+            response.setRequestId(requestId);
         }
         return response;
+    }
+
+    private boolean isValidPredictionResponse(MlPredictionResponse response, String expectedRequestId, String path) {
+        if (response == null) {
+            log.warn("[ML] Null response body from {} for requestId={}", path, expectedRequestId);
+            return false;
+        }
+        Double prob = response.getFraudProbability();
+        if (prob == null || !Double.isFinite(prob) || prob < 0.0 || prob > 1.0) {
+            log.warn("[ML] Invalid fraud_probability={} from {} for requestId={}; falling back to review",
+                    prob, path, expectedRequestId);
+            return false;
+        }
+        if (expectedRequestId != null
+                && response.getRequestId() != null
+                && !response.getRequestId().isBlank()
+                && !expectedRequestId.equals(response.getRequestId())) {
+            log.warn("[ML] Request ID correlation mismatch on {}: expected={}, received={}",
+                    path, expectedRequestId, response.getRequestId());
+            return false;
+        }
+        return true;
     }
 
     /**
@@ -242,7 +268,7 @@ public class MlPredictionClient {
 
             log.debug("[ML-SHAP] POST {} requestId={} featureCount={}", path, requestId, features.size());
 
-            MlExplanationResponse response = restClient.post()
+            MlExplanationResponse response = explainRestClient.post()
                     .uri(mlBaseUrl + path)
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(body)
