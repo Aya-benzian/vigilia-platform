@@ -215,6 +215,13 @@ public class RiskEvaluationService {
                     "CONFORMAL_AMBIGUOUS", "MEDIUM");
         }
 
+        // A conformal singleton fraud label is a positive fraud classification.
+        // Keep it separate from the calibrated probability thresholds.
+        if (isConformalFraud(ml)) {
+            return persist(request, policy, mlStatus, ml, probability, shapValues,
+                    RiskStatus.REJECTED, "CONFORMAL_FRAUD", null, null);
+        }
+
         // 6. Approve
         if (probability != null && probability.compareTo(approveThreshold) <= 0) {
             log.info("[RISK] APPROVED probability={} <= threshold={} for transactionId={}",
@@ -532,7 +539,14 @@ public class RiskEvaluationService {
             return true;
         }
         String status = ml.getConformalStatus();
-        return "AMBIGUOUS".equalsIgnoreCase(status) || "EMPTY".equalsIgnoreCase(status);
+        return "AMBIGUOUS".equalsIgnoreCase(status) || "EMPTY".equalsIgnoreCase(status)
+                || (ml.getPredictionSet() != null && ml.getPredictionSet().size() != 1);
+    }
+
+    private boolean isConformalFraud(MlPredictionResponse ml) {
+        return ml.getPredictionSet() != null
+                && ml.getPredictionSet().size() == 1
+                && "FRAUD".equalsIgnoreCase(ml.getPredictionSet().get(0));
     }
 
     private BigDecimal toBigDecimal(Double value) {

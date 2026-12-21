@@ -161,6 +161,21 @@ class PurchaseFeatureCalculatorTest {
     }
 
     @Test
+    @DisplayName("Amount rounding: sends the two-decimal transaction amount without cent drift")
+    void amountWithCentsIsPreservedInMlFeatures() {
+        RiskEvaluationRequest req = buildRequest("M-CENTS", 48.8566, 2.3522, 48.8600, 2.3500);
+        req.setAmount(new BigDecimal("12.34"));
+        when(activityRepository.findPurchaseHistoryBefore(eq(req.getCustomerId()), any()))
+                .thenReturn(List.of());
+
+        Map<String, Object> features = calculator.compute(req);
+
+        assertThat(features.get("amount")).isEqualTo(12.34);
+        assertThat(features.get("customer_avg_amount")).isEqualTo(0.0);
+        assertThat(features.get("amount_to_avg_ratio")).isEqualTo(12.34);
+    }
+
+    @Test
     @DisplayName("Compatibility: null, empty, or blank merchantCategory normalizes to 'unknown' (prevents M2 HTTP 422)")
     void normalizesNullEmptyAndBlankMerchantCategoryToUnknown() {
         when(activityRepository.findPurchaseHistoryBefore(any(), any())).thenReturn(List.of());

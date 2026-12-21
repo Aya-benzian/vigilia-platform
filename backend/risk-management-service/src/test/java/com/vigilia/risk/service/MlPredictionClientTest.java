@@ -28,6 +28,7 @@ import static org.mockito.Mockito.*;
 class MlPredictionClientTest {
 
     @Mock private RestClient restClient;
+    @Mock private RestClient explainRestClient;
     @Mock private RestClient.RequestBodyUriSpec requestBodyUriSpec;
     @Mock private RestClient.RequestBodySpec requestBodySpec;
     @Mock private RestClient.ResponseSpec responseSpec;
@@ -40,8 +41,10 @@ class MlPredictionClientTest {
     void setUp() {
         RestClient.Builder builder = mock(RestClient.Builder.class);
         when(builder.build()).thenReturn(restClient);
+        RestClient.Builder explainBuilder = mock(RestClient.Builder.class);
+        when(explainBuilder.build()).thenReturn(explainRestClient);
 
-        client = new MlPredictionClient(builder, purchaseFeatureCalculator, transferFeatureCalculator);
+        client = new MlPredictionClient(builder, explainBuilder, purchaseFeatureCalculator, transferFeatureCalculator);
         ReflectionTestUtils.setField(client, "mlBaseUrl", "http://ml-serving:8000");
     }
 
@@ -115,7 +118,10 @@ class MlPredictionClientTest {
         expected.setRequestId(req.getTransactionId().toString());
         expected.setLabel("LEGITIMATE");
         expected.setFraudProbability(0.08);
+        expected.setModelName("transfer-fraud-model");
+        expected.setModelVersion("3");
         expected.setFeatureSpecVersion("transfer-v2");
+        expected.setInferenceMs(12.0);
 
         when(restClient.post()).thenReturn(requestBodyUriSpec);
         when(requestBodyUriSpec.uri("http://ml-serving:8000/predict/transfer")).thenReturn(requestBodySpec);
@@ -160,6 +166,42 @@ class MlPredictionClientTest {
         assertThat(response.getPredictionSet()).containsExactly("LEGITIMATE");
         assertThat(response.getConformalStatus()).isEqualTo("SINGLETON");
         assertThat(response.getIsAmbiguous()).isFalse();
+    }
+
+    @Test
+    @DisplayName("PURCHASE: semantically invalid probability or feature spec fails closed")
+    void predict_purchase_invalidPredictionFailsClosed() {
+        RiskEvaluationRequest req = buildPurchaseRequest();
+        when(purchaseFeatureCalculator.compute(any())).thenReturn(java.util.Map.of("amount", 100.0));
+        MlPredictionClient.MlPredictionResponse invalid = buildMlResponse(req.getTransactionId().toString());
+        invalid.setFraudProbability(-0.01);
+
+        when(restClient.post()).thenReturn(requestBodyUriSpec);
+        when(requestBodyUriSpec.uri("http://ml-serving:8000/predict/purchase")).thenReturn(requestBodySpec);
+        when(requestBodySpec.contentType(any())).thenReturn(requestBodySpec);
+        when(requestBodySpec.body(any(Object.class))).thenReturn(requestBodySpec);
+        when(requestBodySpec.retrieve()).thenReturn(responseSpec);
+        when(responseSpec.body(MlPredictionClient.MlPredictionResponse.class)).thenReturn(invalid);
+
+        assertThat(client.predict(req)).isNull();
+    }
+
+    @Test
+    @DisplayName("PURCHASE: mismatched feature spec or request ID fails closed")
+    void predict_purchase_mismatchedContractFailsClosed() {
+        RiskEvaluationRequest req = buildPurchaseRequest();
+        when(purchaseFeatureCalculator.compute(any())).thenReturn(java.util.Map.of("amount", 100.0));
+        MlPredictionClient.MlPredictionResponse invalid = buildMlResponse(req.getTransactionId().toString());
+        invalid.setFeatureSpecVersion("purchase-v1");
+
+        when(restClient.post()).thenReturn(requestBodyUriSpec);
+        when(requestBodyUriSpec.uri("http://ml-serving:8000/predict/purchase")).thenReturn(requestBodySpec);
+        when(requestBodySpec.contentType(any())).thenReturn(requestBodySpec);
+        when(requestBodySpec.body(any(Object.class))).thenReturn(requestBodySpec);
+        when(requestBodySpec.retrieve()).thenReturn(responseSpec);
+        when(responseSpec.body(MlPredictionClient.MlPredictionResponse.class)).thenReturn(invalid);
+
+        assertThat(client.predict(req)).isNull();
     }
 
     @Test
@@ -222,7 +264,7 @@ class MlPredictionClientTest {
                 )
         );
 
-        when(restClient.post()).thenReturn(requestBodyUriSpec);
+        when(explainRestClient.post()).thenReturn(requestBodyUriSpec);
         when(requestBodyUriSpec.uri("http://ml-serving:8000/explain/purchase")).thenReturn(requestBodySpec);
         when(requestBodySpec.contentType(any())).thenReturn(requestBodySpec);
         when(requestBodySpec.body(any(Object.class))).thenReturn(requestBodySpec);
@@ -249,7 +291,7 @@ class MlPredictionClientTest {
                 java.util.List.of(new ShapContribution("dest_risk_score", 0.8, 0.45))
         );
 
-        when(restClient.post()).thenReturn(requestBodyUriSpec);
+        when(explainRestClient.post()).thenReturn(requestBodyUriSpec);
         when(requestBodyUriSpec.uri("http://ml-serving:8000/explain/transfer")).thenReturn(requestBodySpec);
         when(requestBodySpec.contentType(any())).thenReturn(requestBodySpec);
         when(requestBodySpec.body(any(Object.class))).thenReturn(requestBodySpec);
@@ -269,7 +311,7 @@ class MlPredictionClientTest {
         String reqId = UUID.randomUUID().toString();
         java.util.Map<String, Object> features = java.util.Map.of("amount", 100.0);
 
-        when(restClient.post()).thenReturn(requestBodyUriSpec);
+        when(explainRestClient.post()).thenReturn(requestBodyUriSpec);
         when(requestBodyUriSpec.uri(any(String.class))).thenReturn(requestBodySpec);
         when(requestBodySpec.contentType(any())).thenReturn(requestBodySpec);
         when(requestBodySpec.body(any(Object.class))).thenReturn(requestBodySpec);
@@ -294,7 +336,7 @@ class MlPredictionClientTest {
                 mismatchedId, "purchase-fraud-model", "1", 0.05, java.util.List.of()
         );
 
-        when(restClient.post()).thenReturn(requestBodyUriSpec);
+        when(explainRestClient.post()).thenReturn(requestBodyUriSpec);
         when(requestBodyUriSpec.uri(any(String.class))).thenReturn(requestBodySpec);
         when(requestBodySpec.contentType(any())).thenReturn(requestBodySpec);
         when(requestBodySpec.body(any(Object.class))).thenReturn(requestBodySpec);
@@ -321,7 +363,7 @@ class MlPredictionClientTest {
                 java.util.List.of(new ShapContribution("amt", 100.0, 0.2))
         );
 
-        when(restClient.post()).thenReturn(requestBodyUriSpec);
+        when(explainRestClient.post()).thenReturn(requestBodyUriSpec);
         when(requestBodyUriSpec.uri("http://ml-serving:8000/explain/purchase")).thenReturn(requestBodySpec);
         when(requestBodySpec.contentType(any())).thenReturn(requestBodySpec);
 
