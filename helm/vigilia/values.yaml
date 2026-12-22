@@ -4,8 +4,9 @@
 # ─────────────────────────────────────────────────────────────────────────────
 
 global:
-  imageRegistry: "ghcr.io/vigilia-platform"
-  imageTag: "latest"
+  imageRegistry: "ghcr.io/aya-benzian"
+  # Must be set to a CI-published immutable tag, for example sha-a1b2c3d.
+  imageTag: ""
   imagePullPolicy: IfNotPresent
   # Set to the name of a docker-registry secret for GHCR private pulls
   imagePullSecret: ""

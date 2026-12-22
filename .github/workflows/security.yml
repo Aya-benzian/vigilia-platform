@@ -78,6 +78,7 @@ jobs:
           scan-type: fs
           scan-ref: .
           format: table
+          exit-code: 1
           severity: CRITICAL,HIGH
           ignore-unfixed: true   # skip CVEs with no fix available yet
           trivyignores: .trivyignore
@@ -90,6 +91,7 @@ jobs:
           scan-ref: .
           format: sarif
           output: trivy-fs.sarif
+          exit-code: 1
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           trivyignores: .trivyignore
@@ -120,6 +122,7 @@ jobs:
           scan-type: config
           scan-ref: .
           format: table
+          exit-code: 1
           severity: CRITICAL,HIGH
           trivyignores: .trivyignore
           # Paths scanned automatically: all Dockerfiles, docker-compose.yml,
@@ -133,6 +136,7 @@ jobs:
           scan-ref: .
           format: sarif
           output: trivy-config.sarif
+          exit-code: 1
           severity: CRITICAL,HIGH
           trivyignores: .trivyignore
 

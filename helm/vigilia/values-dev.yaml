@@ -6,8 +6,9 @@
 # ─────────────────────────────────────────────────────────────────────────────
 
 global:
-  imageRegistry: "ghcr.io/vigilia-platform"
-  imageTag: "develop-latest"
+  imageRegistry: "ghcr.io/aya-benzian"
+  # Pass the exact CI image tag at deploy time: --set global.imageTag=sha-<commit>
+  imageTag: ""
   imagePullPolicy: Always
 
 namespace: vigilia-dev

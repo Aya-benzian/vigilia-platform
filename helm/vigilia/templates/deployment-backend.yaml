@@ -35,7 +35,7 @@ spec:
       {{- end }}
       containers:
         - name: auth-service
-          image: "{{ .Values.global.imageRegistry }}/{{ .Values.authService.image }}:{{ .Values.global.imageTag }}"
+          image: "{{ .Values.global.imageRegistry }}/{{ .Values.authService.image }}:{{ include "vigilia.imageTag" . }}"
           imagePullPolicy: {{ .Values.global.imagePullPolicy }}
           ports:
             - containerPort: {{ .Values.authService.port }}
@@ -105,7 +105,7 @@ spec:
       {{- end }}
       containers:
         - name: customer-service
-          image: "{{ .Values.global.imageRegistry }}/{{ .Values.customerService.image }}:{{ .Values.global.imageTag }}"
+          image: "{{ .Values.global.imageRegistry }}/{{ .Values.customerService.image }}:{{ include "vigilia.imageTag" . }}"
           imagePullPolicy: {{ .Values.global.imagePullPolicy }}
           ports:
             - containerPort: {{ .Values.customerService.port }}
@@ -170,7 +170,7 @@ spec:
       {{- end }}
       containers:
         - name: transaction-service
-          image: "{{ .Values.global.imageRegistry }}/{{ .Values.transactionService.image }}:{{ .Values.global.imageTag }}"
+          image: "{{ .Values.global.imageRegistry }}/{{ .Values.transactionService.image }}:{{ include "vigilia.imageTag" . }}"
           imagePullPolicy: {{ .Values.global.imagePullPolicy }}
           ports:
             - containerPort: {{ .Values.transactionService.port }}
@@ -240,7 +240,7 @@ spec:
       {{- end }}
       containers:
         - name: risk-management-service
-          image: "{{ .Values.global.imageRegistry }}/{{ .Values.riskManagementService.image }}:{{ .Values.global.imageTag }}"
+          image: "{{ .Values.global.imageRegistry }}/{{ .Values.riskManagementService.image }}:{{ include "vigilia.imageTag" . }}"
           imagePullPolicy: {{ .Values.global.imagePullPolicy }}
           ports:
             - containerPort: {{ .Values.riskManagementService.port }}
@@ -310,7 +310,7 @@ spec:
       {{- end }}
       containers:
         - name: notification-service
-          image: "{{ .Values.global.imageRegistry }}/{{ .Values.notificationService.image }}:{{ .Values.global.imageTag }}"
+          image: "{{ .Values.global.imageRegistry }}/{{ .Values.notificationService.image }}:{{ include "vigilia.imageTag" . }}"
           imagePullPolicy: {{ .Values.global.imagePullPolicy }}
           ports:
             - containerPort: {{ .Values.notificationService.port }}
@@ -375,7 +375,7 @@ spec:
       {{- end }}
       containers:
         - name: audit-service
-          image: "{{ .Values.global.imageRegistry }}/{{ .Values.auditService.image }}:{{ .Values.global.imageTag }}"
+          image: "{{ .Values.global.imageRegistry }}/{{ .Values.auditService.image }}:{{ include "vigilia.imageTag" . }}"
           imagePullPolicy: {{ .Values.global.imagePullPolicy }}
           ports:
             - containerPort: {{ .Values.auditService.port }}

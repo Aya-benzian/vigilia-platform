@@ -27,7 +27,7 @@ spec:
       {{- end }}
       containers:
         - name: api-gateway
-          image: "{{ .Values.global.imageRegistry }}/{{ .Values.apiGateway.image }}:{{ .Values.global.imageTag }}"
+          image: "{{ .Values.global.imageRegistry }}/{{ .Values.apiGateway.image }}:{{ include "vigilia.imageTag" . }}"
           imagePullPolicy: {{ .Values.global.imagePullPolicy }}
           ports:
             - containerPort: {{ .Values.apiGateway.port }}

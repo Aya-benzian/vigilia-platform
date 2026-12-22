@@ -423,9 +423,9 @@ jobs:
   docker-push:
     name: "GHCR — push ${{ matrix.image.name }}"
     runs-on: ubuntu-latest
-    # Only run on push events (merges), not on pull_request events
-    if: github.event_name == 'push' && needs.backend.result == 'success' && needs.ml-serving.result == 'success' && needs.ml-training.result == 'success' && needs.frontend.result == 'success' && (needs.sonar.result == 'success' || needs.sonar.result == 'skipped')
-    needs: [backend, ml-serving, ml-training, frontend, sonar]
+    # Publish only after tests, quality gate, and the image vulnerability scan pass.
+    if: github.event_name == 'push' && needs.backend.result == 'success' && needs.ml-serving.result == 'success' && needs.ml-training.result == 'success' && needs.frontend.result == 'success' && (needs.sonar.result == 'success' || needs.sonar.result == 'skipped') && needs.docker-build.result == 'success'
+    needs: [backend, ml-serving, ml-training, frontend, sonar, docker-build]
 
     permissions:
       contents: read

@@ -27,7 +27,7 @@ spec:
       {{- end }}
       containers:
         - name: ml-serving
-          image: "{{ .Values.global.imageRegistry }}/{{ .Values.mlServing.image }}:{{ .Values.global.imageTag }}"
+          image: "{{ .Values.global.imageRegistry }}/{{ .Values.mlServing.image }}:{{ include "vigilia.imageTag" . }}"
           imagePullPolicy: {{ .Values.global.imagePullPolicy }}
           ports:
             - containerPort: {{ .Values.mlServing.port }}
@@ -81,7 +81,7 @@ spec:
       {{- end }}
       containers:
         - name: frontend
-          image: "{{ .Values.global.imageRegistry }}/{{ .Values.frontend.image }}:{{ .Values.global.imageTag }}"
+          image: "{{ .Values.global.imageRegistry }}/{{ .Values.frontend.image }}:{{ include "vigilia.imageTag" . }}"
           imagePullPolicy: {{ .Values.global.imagePullPolicy }}
           ports:
             - containerPort: {{ .Values.frontend.port }}

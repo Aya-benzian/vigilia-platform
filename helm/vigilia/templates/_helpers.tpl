@@ -1,0 +1,7 @@
+{{- define "vigilia.imageTag" -}}
+{{- $tag := required "global.imageTag is required; pass a CI-published sha-<7-char-commit> tag" .Values.global.imageTag -}}
+{{- if not (regexMatch "^sha-[0-9a-f]{7}$" $tag) -}}
+{{- fail "global.imageTag must use the immutable CI format sha-<7-char-lowercase-commit>" -}}
+{{- end -}}
+{{- $tag -}}
+{{- end -}}
