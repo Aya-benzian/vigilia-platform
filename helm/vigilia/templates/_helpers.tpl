@@ -6,6 +6,10 @@
 {{- $tag -}}
 {{- end -}}
 
+{{- define "vigilia.workloadServiceAccountName" -}}
+{{- printf "%s-%s" .root.Release.Name .component | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+
 {{- define "vigilia.podSecurityContext" -}}
 securityContext:
   runAsNonRoot: true

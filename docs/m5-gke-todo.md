@@ -53,7 +53,7 @@
 - [x] Allow the repository's federated identity to impersonate `gha-gke-deployer` using `roles/iam.workloadIdentityUser`.
 - [x] Grant `gha-gke-deployer` read-only GKE cluster access using `roles/container.clusterViewer`.
 - [x] Grant the deployer Helm's required permissions only in namespace `vigilia` with the `gha-helm-deployer` Role and RoleBinding.
-- [ ] Configure GitHub Actions access using Workload Identity Federation with limited permissions.
+- [x] Configure GitHub Actions access using Workload Identity Federation with limited permissions.
 - [x] Enable GKE Secret Manager synchronization on `vigilia-m5-dev`.
 - [x] Enable the Secret Manager API for the GKE project.
 - [x] Create the `secret-sync` Kubernetes service account in namespace `vigilia`.
@@ -62,9 +62,9 @@
 - [x] Grant `secret-sync` access to only the four corresponding Secret Manager entries.
 - [x] Add Helm templates for the SecretProviderClass and SecretSync; disable Helm's inline Kubernetes Secret when Secret Manager sync is enabled.
 - [x] Add a manual GitHub Actions WIF/RBAC check that does not deploy workloads.
-- [ ] Run the WIF/RBAC check successfully from `develop` and confirm it is denied access outside namespace `vigilia`.
-- [ ] Add least-privilege Kubernetes service accounts and required role bindings.
-- [ ] Add pod security contexts and network policies where compatible with the workloads.
+- [x] Run the WIF/RBAC check successfully from `develop` and confirm it is denied access outside namespace `vigilia`.
+- [x] Add least-privilege Kubernetes service accounts and required role bindings (workload accounts have no API permissions and do not mount tokens; no app RoleBindings are needed).
+- [x] Add pod security contexts and network policies where compatible with the workloads.
 
 **Complete when:** GitHub Actions has scoped cluster access and application secrets have a documented delivery path.
 
@@ -72,7 +72,9 @@
 
 **Replacement status:** The old empty Standard cluster was deleted, and the replacement Autopilot cluster creation completed successfully. Autopilot mode and DNS-only endpoint configuration are verified.
 
-**GitHub federation:** Pool `github-actions` has providers `vigilia-main` and `vigilia-develop`, each restricted to repo ID `1404645262` on its matching branch. The dedicated `gha-gke-deployer` service account can be impersonated by the mapped repository identity and has the read-only `roles/container.clusterViewer` project role. The `gha-helm-deployer` Kubernetes Role and RoleBinding were created in namespace `vigilia`. `.github/workflows/gke-wif-check.yml` provides a manual, non-deploying authentication and namespace-RBAC check; it must run successfully from `develop` before WIF is considered verified.
+**GitHub federation:** Pool `github-actions` has providers `vigilia-main` and `vigilia-develop`, each restricted to repo ID `1404645262` on its matching branch. The dedicated `gha-gke-deployer` service account can be impersonated by the mapped repository identity and has the read-only `roles/container.clusterViewer` project role. The `gha-helm-deployer` Kubernetes Role and RoleBinding were created in namespace `vigilia`. The manual `.github/workflows/gke-wif-check.yml` succeeded from `develop` in run `51117208701`: deployment reads and creates are allowed in `vigilia`, while create is denied in `default`.
+
+**Workload isolation:** The Helm chart creates a separate tokenless ServiceAccount for each of its ten current workloads. These applications do not call the Kubernetes API, so they receive no Roles or RoleBindings. All ten Deployments use the existing non-root, RuntimeDefault seccomp, no-privilege-escalation, read-only-root-filesystem, drop-all-capabilities settings. NetworkPolicies deny cross-namespace ingress, allow same-namespace service traffic, and allow the ingress controller namespace to reach only the frontend and API gateway ports. Egress remains open until application and MLflow flows are mapped. The ingress controller namespace defaults to `ingress-nginx` and can be overridden; confirm it when installing ingress in Phase 3.
 
 **Secret delivery:** GKE Secret Manager synchronization is enabled on the Autopilot cluster. Four development secrets were created in Secret Manager and `secret-sync` has per-secret `roles/secretmanager.secretAccessor` bindings. The SecretProviderClass and SecretSync resources were applied, and `kubectl get secret vigilia-secrets -n vigilia` showed an `Opaque` Secret with four data entries. Helm's development values target namespace `vigilia`, and the chart templates sync those entries; the native Helm Secret is omitted when sync is enabled. Do not store secret values in Helm values or Git.
 
@@ -148,5 +150,6 @@
 | 2026-12-22 | Phase 2 / Secret Manager sync | Enabled GKE Secret Manager synchronization on `vigilia-m5-dev`, enabled `secretmanager.googleapis.com`, created KSA `secret-sync` in namespace `vigilia`, and created four dev secrets with version `1`. | Add per-secret IAM bindings and SecretProviderClass/SecretSync resources before deployment. |
 | 2026-12-22 | Phase 2 / Secret Manager sync config | Granted `secret-sync` per-secret access to all four development secrets. Applied the SecretProviderClass and SecretSync; `vigilia-secrets` exists with four data entries. Added Helm templates and corrected dev namespace to `vigilia`. | Wire and verify GitHub Actions federation for the integration branch before deploying platform workloads. |
 | 2026-12-22 | Phase 2 / WIF branches | Created `vigilia-develop`, restricted to repo ID `1404645262` and `refs/heads/develop`; kept existing `vigilia-main` restricted to `main`. Added a workflow that checks WIF and namespace RBAC without deploying. | Run the workflow from `develop` after it is present on that branch. |
+| 2026-12-22 | Phase 2 / WIF permissions verified | Workflow run `51117208701` authenticated through WIF; `get` and `create` deployments in `vigilia` returned `yes`; `create` in `default` returned `no` with GKE's explanatory permission message. | Phase 2 manifests are complete; confirm ingress controller namespace when planning Phase 3. |
 |  |  |  |  |
 
