@@ -47,5 +47,5 @@ window.VigiliaMonitorAlertCount = { refresh };
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', refresh, { once: true });
 } else {
-  refresh();
+  void refresh();
 }
