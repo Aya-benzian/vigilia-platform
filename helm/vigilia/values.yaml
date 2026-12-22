@@ -19,7 +19,9 @@ namespace: vigilia
 # mapped and can be restricted safely.
 networkPolicy:
   enabled: true
-  ingressControllerNamespace: ingress-nginx
+  gkeIngressSourceCidrs:
+    - "35.191.0.0/16"
+    - "130.211.0.0/22"
 
 # ── ConfigMap values (non-sensitive) ─────────────────────────────────────────
 config:
@@ -228,15 +230,10 @@ postgres:
 # ─────────────────────────────────────────────────────────────────────────────
 ingress:
   enabled: true
-  className: "nginx"
+  # GKE Ingress is managed by GKE; omit spec.ingressClassName and use its class annotation.
+  className: ""
   annotations:
-    kubernetes.io/ingress.class: "nginx"
-    nginx.ingress.kubernetes.io/ssl-redirect: "true"
-    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
-    nginx.ingress.kubernetes.io/proxy-body-size: "20m"
-    nginx.ingress.kubernetes.io/proxy-connect-timeout: "15"
-    nginx.ingress.kubernetes.io/proxy-read-timeout: "60"
-    nginx.ingress.kubernetes.io/proxy-send-timeout: "60"
+    kubernetes.io/ingress.class: "gce"
   hosts:
     - host: "vigilia.local"
       paths:
