@@ -303,6 +303,8 @@ def run_conformal_calibration(
     
     # 1. Load pipeline and data
     pipeline = _load_champion_pipeline(domain)
+    versioned_model = (ARTIFACTS_DIR / f"{domain}_evaluation_v2_pipeline.pkl").exists()
+    card_path = ARTIFACTS_DIR / f"{domain}_model_card.json"
     d_cal_conf, d_test, feature_cols, cal_dataset_id = _load_data_splits(domain)
     
     model_name = PURCHASE_MODEL_NAME if domain == "purchase" else TRANSFER_MODEL_NAME
@@ -323,6 +325,20 @@ def run_conformal_calibration(
 
     # 3. Compute finite-sample quantile
     q_hat, rank_k, quantile_status = compute_conformal_quantile(scores_cal, alpha=alpha)
+    if card_path.exists():
+        with open(card_path, "r", encoding="utf-8") as fh:
+            source_card = json.load(fh)
+        source_conformal = source_card.get("conformal", {})
+        source_q_hat = source_conformal.get("q_hat") if isinstance(source_conformal, dict) else None
+        if source_q_hat is not None:
+            if q_hat is None or not np.isclose(q_hat, float(source_q_hat), rtol=1e-10, atol=1e-15):
+                raise ValueError(
+                    f"Active {domain} pipeline q_hat ({q_hat}) does not match canonical model card "
+                    f"q_hat ({source_q_hat}); refusing to overwrite conformal metadata."
+                )
+            # Preserve the canonical source-of-truth value exactly when the
+            # independently recomputed order statistic differs only by FP noise.
+            q_hat = float(source_q_hat)
     logger.info(f"Conformal Quantile q_hat: {q_hat} | rank_k: {rank_k}/{n_cal} | status: {quantile_status}")
 
     # 4. Evaluate on independent D_test
@@ -350,11 +366,6 @@ def run_conformal_calibration(
     )
 
     # 5. Fetch MLflow champion model version & run_id
-    versioned_model = (ARTIFACTS_DIR / f"{domain}_evaluation_v2_pipeline.pkl").exists()
-    card_path = (
-        ARTIFACTS_DIR.parent / "reports" / "chronological_evaluation_v2" / f"{domain}_evaluation_v2_model_card.json"
-        if versioned_model else ARTIFACTS_DIR / f"{domain}_model_card.json"
-    )
     card_data = {}
     if card_path.exists():
         with open(card_path, "r", encoding="utf-8") as fh:
@@ -413,20 +424,23 @@ def run_conformal_calibration(
     }
 
     # Save to local artifacts
-    domain_artifact_path = (
-        ARTIFACTS_DIR.parent / "reports" / "chronological_evaluation_v2" / f"{domain}_conformal_config.json"
-        if versioned_model else ARTIFACTS_DIR / f"{domain}_conformal_config.json"
-    )
-    domain_artifact_path.parent.mkdir(parents=True, exist_ok=True)
-    with open(domain_artifact_path, "w", encoding="utf-8") as fh:
-        json.dump(config, fh, indent=2)
-    logger.info(f"Saved local artifact to: {domain_artifact_path}")
+    artifact_paths = [ARTIFACTS_DIR / f"{domain}_conformal_config.json"]
+    if versioned_model:
+        artifact_paths.append(
+            ARTIFACTS_DIR.parent / "reports" / "chronological_evaluation_v2" / f"{domain}_conformal_config.json"
+        )
+    for domain_artifact_path in artifact_paths:
+        domain_artifact_path.parent.mkdir(parents=True, exist_ok=True)
+        with open(domain_artifact_path, "w", encoding="utf-8") as fh:
+            json.dump(config, fh, indent=2)
+        logger.info(f"Saved local artifact to: {domain_artifact_path}")
 
     # Sync conformal coverage into {domain}_model_card.json when present
     if card_path.exists():
         with open(card_path, "r", encoding="utf-8") as fh:
             card_data = json.load(fh)
         card_data["conformal"] = {
+            **(card_data.get("conformal", {}) if isinstance(card_data.get("conformal"), dict) else {}),
             "method": "split_conformal",
             "alpha": alpha,
             "q_hat": q_hat,
@@ -447,6 +461,36 @@ def run_conformal_calibration(
         card_data["model_version"] = model_version_str
         with open(card_path, "w", encoding="utf-8") as fh:
             json.dump(card_data, fh, indent=2)
+
+    if versioned_model:
+        versioned_card_path = (
+            ARTIFACTS_DIR.parent / "reports" / "chronological_evaluation_v2"
+            / f"{domain}_evaluation_v2_model_card.json"
+        )
+        if versioned_card_path.exists():
+            with open(versioned_card_path, "r", encoding="utf-8") as fh:
+                versioned_card = json.load(fh)
+            versioned_card["conformal"] = {
+                **(versioned_card.get("conformal", {}) if isinstance(versioned_card.get("conformal"), dict) else {}),
+                "method": "split_conformal",
+                "alpha": alpha,
+                "q_hat": q_hat,
+                "empirical_coverage": eval_metrics["empirical_test_coverage"],
+                "class_coverage": eval_metrics["class_coverage"],
+                "mean_set_size": eval_metrics["mean_set_size"],
+                "mondrian": {
+                    "method": "class_conditional_mondrian",
+                    "alpha": alpha,
+                    "q_hat_legitimate": mondrian_q["legitimate"]["q_hat"],
+                    "q_hat_fraud": mondrian_q["fraud"]["q_hat"],
+                    "empirical_coverage": mondrian_metrics["empirical_test_coverage"],
+                    "class_coverage": mondrian_metrics["class_coverage"],
+                    "mean_set_size": mondrian_metrics["mean_set_size"],
+                },
+            }
+            versioned_card["model_version"] = model_version_str
+            with open(versioned_card_path, "w", encoding="utf-8") as fh:
+                json.dump(versioned_card, fh, indent=2)
 
     # 7. Publish to MLflow
     if publish_mlflow and champion_run_id:
