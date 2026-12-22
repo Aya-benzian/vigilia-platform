@@ -54,6 +54,11 @@ class CheckoutSessionControllerTest {
         controller.pay(sessionId, request);
         org.mockito.Mockito.verify(service).pay(sessionId, customerId, "192.0.2.4");
 
+        when(request.getHeader("X-Forwarded-For")).thenReturn(null);
+        when(request.getRemoteAddr()).thenReturn("192.0.2.8");
+        controller.pay(sessionId, request);
+        org.mockito.Mockito.verify(service).pay(sessionId, customerId, "192.0.2.8");
+
         when(security.resolveCurrentUserId(request)).thenReturn(null);
         assertThatThrownBy(() -> controller.pay(sessionId, request)).isInstanceOf(UnauthorizedException.class);
     }
