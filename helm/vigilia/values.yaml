@@ -14,6 +14,13 @@ global:
 # ── Namespace ─────────────────────────────────────────────────────────────────
 namespace: vigilia
 
+# Ingress is isolated to the namespace and the ingress controller. Egress stays
+# open for DNS, service calls, and external integrations until those flows are
+# mapped and can be restricted safely.
+networkPolicy:
+  enabled: true
+  ingressControllerNamespace: ingress-nginx
+
 # ── ConfigMap values (non-sensitive) ─────────────────────────────────────────
 config:
   appEnv: "production"

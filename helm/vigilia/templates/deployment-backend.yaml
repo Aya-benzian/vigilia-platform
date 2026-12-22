@@ -29,6 +29,7 @@ spec:
       labels:
         app: auth-service
     spec:
+      serviceAccountName: {{ include "vigilia.workloadServiceAccountName" (dict "root" $ "component" "auth-service") }}
       {{ include "vigilia.podSecurityContext" . | nindent 6 }}
       volumes:
         - name: tmp
@@ -107,6 +108,7 @@ spec:
       labels:
         app: customer-service
     spec:
+      serviceAccountName: {{ include "vigilia.workloadServiceAccountName" (dict "root" $ "component" "customer-service") }}
       {{ include "vigilia.podSecurityContext" . | nindent 6 }}
       volumes:
         - name: tmp
@@ -180,6 +182,7 @@ spec:
       labels:
         app: transaction-service
     spec:
+      serviceAccountName: {{ include "vigilia.workloadServiceAccountName" (dict "root" $ "component" "transaction-service") }}
       {{ include "vigilia.podSecurityContext" . | nindent 6 }}
       volumes:
         - name: tmp
@@ -258,6 +261,7 @@ spec:
       labels:
         app: risk-management-service
     spec:
+      serviceAccountName: {{ include "vigilia.workloadServiceAccountName" (dict "root" $ "component" "risk-management-service") }}
       {{ include "vigilia.podSecurityContext" . | nindent 6 }}
       volumes:
         - name: tmp
@@ -336,6 +340,7 @@ spec:
       labels:
         app: notification-service
     spec:
+      serviceAccountName: {{ include "vigilia.workloadServiceAccountName" (dict "root" $ "component" "notification-service") }}
       {{ include "vigilia.podSecurityContext" . | nindent 6 }}
       volumes:
         - name: tmp
@@ -409,6 +414,7 @@ spec:
       labels:
         app: audit-service
     spec:
+      serviceAccountName: {{ include "vigilia.workloadServiceAccountName" (dict "root" $ "component" "audit-service") }}
       {{ include "vigilia.podSecurityContext" . | nindent 6 }}
       volumes:
         - name: tmp

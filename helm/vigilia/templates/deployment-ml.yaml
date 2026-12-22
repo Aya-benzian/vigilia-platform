@@ -21,6 +21,7 @@ spec:
       labels:
         app: ml-serving
     spec:
+      serviceAccountName: {{ include "vigilia.workloadServiceAccountName" (dict "root" $ "component" "ml-serving") }}
       {{ include "vigilia.podSecurityContext" . | nindent 6 }}
       volumes:
         - name: tmp
@@ -83,6 +84,7 @@ spec:
       labels:
         app: frontend
     spec:
+      serviceAccountName: {{ include "vigilia.workloadServiceAccountName" (dict "root" $ "component" "frontend") }}
       {{ include "vigilia.podSecurityContext" . | nindent 6 }}
       volumes:
         - name: tmp
@@ -153,6 +155,7 @@ spec:
       labels:
         app: postgres
     spec:
+      serviceAccountName: {{ include "vigilia.workloadServiceAccountName" (dict "root" $ "component" "postgres") }}
       {{ include "vigilia.podSecurityContext" . | nindent 6 }}
       volumes:
         - name: tmp
