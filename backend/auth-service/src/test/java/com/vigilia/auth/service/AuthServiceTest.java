@@ -5,6 +5,7 @@ import com.vigilia.auth.dto.EmailUpdateRequest;
 import com.vigilia.auth.dto.LoginRequest;
 import com.vigilia.auth.dto.RefreshTokenRequest;
 import com.vigilia.auth.dto.RegisterRequest;
+import com.vigilia.auth.dto.UserSummaryDto;
 import com.vigilia.auth.entity.LoginAttemptEntity;
 import com.vigilia.auth.entity.PasswordResetTokenEntity;
 import com.vigilia.auth.entity.RefreshTokenEntity;
@@ -131,6 +132,7 @@ class AuthServiceTest {
     void testRegisterSuccess() {
         RegisterRequest request = new RegisterRequest("sara@example.com", rawPassword);
         request.setRole(null);
+        request.setFullName(" Test Customer ");
 
         when(userRepository.existsByEmailIgnoreCase("sara@example.com")).thenReturn(false);
         when(passwordEncoder.encode(rawPassword)).thenReturn(encodedPassword);
@@ -148,6 +150,7 @@ class AuthServiceTest {
         assertEquals(sampleUser.getId(), response.getUserId());
         assertEquals("sara@example.com", response.getEmail());
         assertEquals("CUSTOMER", response.getRole());
+        assertEquals("Test Customer", sampleUser.getFullName());
         assertEquals("mocked-jwt", response.getAccessToken());
         assertNotNull(response.getRefreshToken());
 
@@ -396,7 +399,7 @@ class AuthServiceTest {
         try {
             when(userRepository.findByEmailIgnoreCase("sara@example.com")).thenReturn(Optional.of(sampleUser));
             when(passwordResetTokenRepository.existsByUserIdAndCreatedAtAfter(eq(sampleUser.getId()), any()))
-                    .thenReturn(false);
+                    .thenReturn(false, true);
             when(passwordResetTokenRepository.save(any())).thenAnswer(invocation -> {
                 PasswordResetTokenEntity created = invocation.getArgument(0);
                 assertEquals(64, created.getTokenHash().length());
@@ -404,6 +407,7 @@ class AuthServiceTest {
             });
 
             authService.requestPasswordReset(" SARA@example.com ");
+            authService.requestPasswordReset("sara@example.com");
             verify(passwordResetEmailService, never()).sendAsync(anyString(), anyString());
             TransactionSynchronization synchronization = TransactionSynchronizationManager.getSynchronizations().get(0);
             synchronization.afterCommit();
@@ -438,6 +442,22 @@ class AuthServiceTest {
         assertFalse(authService.isPasswordResetTokenValid(null));
         assertFalse(authService.isPasswordResetTokenValid("  "));
         assertThrows(InvalidTokenException.class, () -> authService.resetPassword(" ", "new-password"));
+    }
+
+    @Test
+    void updatesFullNameAndOnlyGrantsMerchantRoleToActiveAccounts() {
+        when(userRepository.findById(sampleUser.getId())).thenReturn(Optional.of(sampleUser));
+        when(userRepository.save(sampleUser)).thenReturn(sampleUser);
+
+        UserSummaryDto named = authService.updateCurrentUserFullName(sampleUser.getId(), "  Sara Noor  ");
+        assertEquals("Sara Noor", named.getFullName());
+
+        UserSummaryDto merchant = authService.grantMerchantRole(sampleUser.getId());
+        assertEquals("MERCHANT", merchant.getRole());
+
+        sampleUser.setIsActive(false);
+        assertThrows(AccessDeniedException.class, () -> authService.grantMerchantRole(sampleUser.getId()));
+        verify(userRepository, times(2)).save(sampleUser);
     }
 
     private String hashToken(String value) throws Exception {

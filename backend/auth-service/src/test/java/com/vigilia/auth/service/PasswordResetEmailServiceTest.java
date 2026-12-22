@@ -46,4 +46,27 @@ class PasswordResetEmailServiceTest {
 
         service.sendAsync("customer@example.test", "opaque-reset-token");
     }
+
+    @Test
+    void failedMailProviderRequestIsHandledWithoutEscapingAsyncWorker() throws Exception {
+        CountDownLatch requestReceived = new CountDownLatch(1);
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v3/smtp/email", exchange -> {
+            exchange.sendResponseHeaders(503, -1);
+            exchange.close();
+            requestReceived.countDown();
+        });
+        server.start();
+        try {
+            var service = new PasswordResetEmailService(RestClient.builder(), true,
+                    "http://127.0.0.1:" + server.getAddress().getPort() + "/v3/smtp/email", "test-key",
+                    "security@example.test", "Vigilia", "https://vigilia.example");
+
+            service.sendAsync("customer@example.test", "opaque-reset-token");
+
+            org.junit.jupiter.api.Assertions.assertTrue(requestReceived.await(5, TimeUnit.SECONDS));
+        } finally {
+            server.stop(0);
+        }
+    }
 }

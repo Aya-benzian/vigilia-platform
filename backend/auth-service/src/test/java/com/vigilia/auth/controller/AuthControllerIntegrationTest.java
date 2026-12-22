@@ -228,6 +228,29 @@ class AuthControllerIntegrationTest {
     }
 
     @Test
+    void updatesFullNameAndAllowsAdminToProvisionMerchantRole() throws Exception {
+        UUID userId = UUID.randomUUID();
+        UserSummaryDto summary = new UserSummaryDto(userId, "sara@example.com", "MERCHANT", true, java.time.Instant.now());
+        summary.setFullName("Sara Noor");
+        when(authService.updateCurrentUserFullName(userId, "Sara Noor")).thenReturn(summary);
+        when(authService.grantMerchantRole(userId)).thenReturn(summary);
+        String customerToken = jwtTokenProvider.generateAccessToken(userId, "sara@example.com", "CUSTOMER");
+        String adminToken = jwtTokenProvider.generateAccessToken(UUID.randomUUID(), "admin@example.com", "ADMIN");
+
+        mockMvc.perform(patch("/api/v1/auth/me/name")
+                        .header("Authorization", "Bearer " + customerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\"Sara Noor\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.fullName").value("Sara Noor"));
+
+        mockMvc.perform(post("/api/v1/auth/admin/users/" + userId + "/merchant-role")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.role").value("MERCHANT"));
+    }
+
+    @Test
     @DisplayName("GET /api/v1/auth/internal/users/{userId}/contact - Requires internal service token and returns email")
     void testInternalUserContactEndpoint() throws Exception {
         UUID userId = UUID.randomUUID();
