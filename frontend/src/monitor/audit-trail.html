@@ -251,11 +251,17 @@
           render();
         } catch (err) {
           const code = Number(err?.status);
+          document.getElementById('decisionCount').textContent = 'Unavailable';
+          const message = String(err?.message || 'The risk service request failed.')
+            .replace(/^HTTP\s+\d{3}:?\s*/i, '');
           document.getElementById('auditErrorText').textContent = code > 0
-            ? `HTTP ${code}: ${err.message || 'The risk service request failed.'}`
+            ? `HTTP ${code}${message ? `: ${message}` : ''}`
             : `No HTTP response: ${err?.message || 'Check the risk service connection and try again.'}`;
           error.hidden = false;
         } finally {
+          if (document.getElementById('decisionCount').textContent === 'Loading…') {
+            document.getElementById('decisionCount').textContent = 'Unavailable';
+          }
           loading.hidden = true;
           refresh.disabled = false;
         }
