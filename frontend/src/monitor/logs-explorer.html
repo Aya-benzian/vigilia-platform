@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vigilia — Logs Explorer</title>
+  <link rel="icon" type="image/png" href="../favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/variables.css" />
+  <link rel="stylesheet" href="/css/layout.css" />
+  <link rel="stylesheet" href="/css/dashboard.css" />
+  <style>
+    .logs-page { display:grid; gap:22px; max-width:1600px; margin:0 auto; }
+    .logs-hero { display:flex; align-items:flex-end; justify-content:space-between; gap:22px; flex-wrap:wrap; }
+    .logs-hero h1 { margin:8px 0 0; color:var(--stage-text-primary,#0f172a); font-size:clamp(26px,3vw,36px); font-weight:700; letter-spacing:-.045em; }
+    .logs-hero p { margin:7px 0 0; color:var(--stage-text-muted,#64748b); font-size:14px; }
+    .logs-toolbar { display:flex; align-items:center; gap:9px; flex-wrap:wrap; }
+    .logs-control { min-height:40px; min-width:130px; border:1px solid #dbe3ed; border-radius:10px; background:#fff; color:#334155; padding:0 12px; font:inherit; font-size:13px; box-shadow:0 1px 2px rgba(15,23,42,.025); }
+    .logs-control:focus { outline:none; border-color:#c67a52; box-shadow:0 0 0 3px rgba(198,122,82,.13); }
+    .logs-search { width:min(230px,70vw); }
+    .logs-control:disabled { cursor:not-allowed; opacity:.56; background:#f8fafc; }
+    .logs-refresh { display:inline-flex; align-items:center; justify-content:center; gap:8px; cursor:pointer; font-weight:650; }
+    .logs-refresh:disabled { cursor:not-allowed; }
+    .logs-card { min-width:0; overflow:hidden; border:1px solid var(--stage-card-border,rgba(226,232,240,.85)); border-radius:16px; background:#fff; box-shadow:var(--stage-shadow,0 4px 16px -2px rgba(15,23,42,.04)); }
+    .logs-card-head { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:18px 20px; border-bottom:1px solid #eef2f7; }
+    .logs-card-title { color:#0f172a; font-size:15px; font-weight:650; }
+    .logs-source-state { display:inline-flex; align-items:center; gap:7px; border-radius:999px; padding:5px 10px; background:#fff7ed; color:#9a3412; font-size:11px; font-weight:700; white-space:nowrap; }
+    .logs-source-state::before { width:6px; height:6px; border-radius:50%; background:currentColor; content:""; }
+    .logs-table-wrap { overflow:auto; }
+    .logs-table { width:100%; border-collapse:collapse; text-align:left; }
+    .logs-table th { padding:12px 16px; background:#f8fafc; color:#64748b; font-size:10px; font-weight:700; letter-spacing:.065em; text-transform:uppercase; white-space:nowrap; }
+    .logs-table td { padding:14px 16px; border-top:1px solid #f1f5f9; color:#475569; font-size:13px; }
+    .logs-time { white-space:nowrap; font-variant-numeric:tabular-nums; }
+    .logs-level { display:inline-flex; align-items:center; border-radius:6px; padding:4px 7px; background:#f1f5f9; color:#475569; font-size:10px; font-weight:750; letter-spacing:.04em; }
+    .logs-service { color:#0f172a!important; font-weight:650; white-space:nowrap; }
+    .logs-message-cell { min-width:260px; max-width:700px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .logs-empty { padding:56px 22px; color:#64748b; text-align:center; }
+    .logs-empty-icon { display:grid; width:46px; height:46px; margin:0 auto 14px; place-items:center; border-radius:14px; background:#f1f5f9; color:#64748b; }
+    .logs-empty-icon svg { width:22px; height:22px; }
+    .logs-empty strong { display:block; margin-bottom:7px; color:#0f172a; font-size:15px; }
+    .logs-empty p { max-width:560px; margin:0 auto; font-size:13px; line-height:1.6; }
+    .logs-empty code { border-radius:5px; padding:2px 5px; background:#f1f5f9; color:#334155; font-family:var(--font-mono); font-size:11px; }
+    .logs-loading,.logs-error { padding:16px 20px; color:#64748b; font-size:12px; }
+    .logs-loading strong,.logs-error strong { color:#0f172a; }
+    .logs-error { border-top:1px solid #fecaca; background:#fef2f2; color:#991b1b; }
+    .logs-error strong { color:#b91c1c; }
+    .logs-pagination { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 18px; border-top:1px solid #eef2f7; color:#64748b; font-size:12px; }
+    .logs-page-controls { display:flex; align-items:center; gap:8px; }
+    .logs-page-button { min-height:34px; border:1px solid #dbe3ed; border-radius:8px; background:#fff; color:#334155; padding:0 11px; font:inherit; cursor:pointer; }
+    .logs-page-button:disabled { cursor:not-allowed; opacity:.5; }
+    .logs-drawer-backdrop { position:fixed; z-index:1000; inset:0; display:flex; justify-content:flex-end; background:rgba(15,23,42,.38); }
+    .logs-drawer-backdrop[hidden] { display:none; }
+    .logs-drawer { width:min(480px,100%); height:100%; overflow:auto; background:#fff; box-shadow:-18px 0 45px rgba(15,23,42,.16); }
+    .logs-drawer-head { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:20px; border-bottom:1px solid #eef2f7; }
+    .logs-drawer-head h2 { margin:0; color:#0f172a; font-size:17px; }
+    .logs-drawer-close { display:grid; width:36px; height:36px; place-items:center; border:1px solid #e2e8f0; border-radius:9px; background:#fff; color:#475569; cursor:pointer; }
+    .logs-drawer-body { display:grid; gap:18px; padding:20px; }
+    .logs-detail-field { display:grid; gap:6px; }
+    .logs-detail-label { color:#94a3b8; font-size:10px; font-weight:700; letter-spacing:.07em; text-transform:uppercase; }
+    .logs-detail-value { overflow-wrap:anywhere; color:#334155; font-size:13px; line-height:1.55; }
+    [hidden] { display:none!important; }
+    @media(max-width:1050px) { .logs-hero { align-items:flex-start; } .logs-toolbar { width:100%; } .logs-search { flex:1 1 100%; width:100%; } .logs-control { flex:1 1 auto; } }
+    @media(max-width:700px) { .logs-page { gap:17px; } .logs-card-head { align-items:flex-start; flex-direction:column; padding:16px; } .logs-empty { padding:42px 18px; } .logs-pagination { align-items:flex-start; flex-direction:column; } .logs-table th,.logs-table td { padding-left:12px; padding-right:12px; } }
+  </style>
+  <script>
+    (function() {
+      try {
+        var token = localStorage.getItem('vigilia_token') || sessionStorage.getItem('vigilia_token');
+        if (!token) window.location.replace('/login.html?redirect=' + encodeURIComponent(window.location.pathname));
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <div class="app-shell">
+    <vigilia-sidebar active="logs-explorer" workspace="MONITOR WORKSPACE"></vigilia-sidebar>
+    <div class="app-main-wrapper">
+      <vigilia-top-navbar search-placeholder="Search logs..."></vigilia-top-navbar>
+      <main class="main-stage">
+        <div class="logs-page">
+          <header class="logs-hero">
+            <div>
+              <span class="hero-observability-pill">OBSERVABILITY</span>
+              <h1>Logs Explorer</h1>
+              <p>Search and inspect application log events across platform services.</p>
+            </div>
+            <div class="logs-toolbar" aria-label="Log filters">
+              <input class="logs-control logs-search" id="logSearch" type="search" placeholder="Search messages..." aria-label="Search log messages" disabled />
+              <select class="logs-control" id="logLevelFilter" aria-label="Filter by log level" disabled>
+                <option value="all">All levels</option><option>DEBUG</option><option>INFO</option><option>WARN</option><option>ERROR</option>
+              </select>
+              <select class="logs-control" id="logServiceFilter" aria-label="Filter by service" disabled>
+                <option value="all">All services</option>
+              </select>
+              <select class="logs-control" id="logTimeRange" aria-label="Select time range" disabled>
+                <option value="15m">Last 15 minutes</option><option value="1h">Last hour</option><option value="24h" selected>Last 24 hours</option><option value="7d">Last 7 days</option>
+              </select>
+              <button class="logs-control logs-refresh" id="refreshLogs" type="button" disabled aria-label="Refresh logs">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9a7 7 0 0 1 11.7-2L20 12M4 12l2.7 5a7 7 0 0 0 11.7-2"/></svg>Refresh
+              </button>
+            </div>
+          </header>
+
+          <section class="logs-card" aria-label="Application logs">
+            <div class="logs-card-head">
+              <span class="logs-card-title">Log events</span>
+              <span class="logs-source-state">No log source connected</span>
+            </div>
+            <div class="logs-loading" id="logsLoading" role="status"><strong>Checking available log sources…</strong></div>
+            <div class="logs-error" id="logsError" role="alert" hidden><strong>Could not load logs</strong><span id="logsErrorText"></span></div>
+            <div class="logs-empty" id="logsEmpty" hidden>
+              <span class="logs-empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></span>
+              <strong>No log source is available</strong>
+              <p>The platform has no browser-accessible log collector or query API. The Audit Service currently exposes only <code>/health/live</code>, which returns service health rather than log events. Filters, pagination, refresh, and row details will be available when a log source is connected.</p>
+            </div>
+            <div class="logs-table-wrap" id="logsTableWrap" hidden>
+              <table class="logs-table">
+                <thead><tr><th scope="col">Time</th><th scope="col">Level</th><th scope="col">Service</th><th scope="col">Message</th></tr></thead>
+                <tbody id="logsRows"></tbody>
+              </table>
+            </div>
+            <footer class="logs-pagination">
+              <span id="logsPageSummary">No log entries</span>
+              <div class="logs-page-controls">
+                <button class="logs-page-button" id="logsPrevious" type="button" disabled>Previous</button>
+                <span id="logsPageNumber">Page 0 of 0</span>
+                <button class="logs-page-button" id="logsNext" type="button" disabled>Next</button>
+              </div>
+            </footer>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div class="logs-drawer-backdrop" id="logDrawerBackdrop" hidden>
+    <aside class="logs-drawer" role="dialog" aria-modal="true" aria-labelledby="logDrawerTitle">
+      <div class="logs-drawer-head"><h2 id="logDrawerTitle">Log details</h2><button class="logs-drawer-close" id="closeLogDrawer" type="button" aria-label="Close log details">×</button></div>
+      <div class="logs-drawer-body">
+        <div class="logs-detail-field"><span class="logs-detail-label">Time</span><span class="logs-detail-value" id="logDetailTime">—</span></div>
+        <div class="logs-detail-field"><span class="logs-detail-label">Level</span><span class="logs-detail-value" id="logDetailLevel">—</span></div>
+        <div class="logs-detail-field"><span class="logs-detail-label">Service</span><span class="logs-detail-value" id="logDetailService">—</span></div>
+        <div class="logs-detail-field"><span class="logs-detail-label">Message</span><span class="logs-detail-value" id="logDetailMessage">—</span></div>
+      </div>
+    </aside>
+  </div>
+
+  <script type="module" src="../js/auth.js"></script>
+  <script type="module" src="../js/api-client.js"></script>
+  <script type="module" src="../js/components/monitor/top-navbar.js"></script>
+  <script type="module" src="../js/components/monitor/sidebar.js"></script>
+  <script type="module" src="../js/monitor-api.js"></script>
+  <script type="module" src="../js/monitor-alert-count.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const loading = document.getElementById('logsLoading');
+      const empty = document.getElementById('logsEmpty');
+      const error = document.getElementById('logsError');
+      const drawer = document.getElementById('logDrawerBackdrop');
+
+      const showHttpError = (status, message) => {
+        const code = Number(status);
+        document.getElementById('logsErrorText').textContent = `${Number.isFinite(code) && code > 0 ? `HTTP ${code}: ` : ''}${message || 'The log source request failed.'}`;
+        loading.hidden = true;
+        empty.hidden = true;
+        error.hidden = false;
+      };
+
+      const load = async () => {
+        loading.hidden = false;
+        empty.hidden = true;
+        error.hidden = true;
+        // No log endpoint or collector is currently exposed to the frontend.
+        // Avoid querying an invented endpoint or rendering synthetic log rows.
+        await Promise.resolve();
+        loading.hidden = true;
+        empty.hidden = false;
+      };
+
+      const closeDrawer = () => { drawer.hidden = true; };
+      document.getElementById('closeLogDrawer').addEventListener('click', closeDrawer);
+      drawer.addEventListener('click', event => { if (event.target === drawer) closeDrawer(); });
+      document.addEventListener('keydown', event => { if (event.key === 'Escape') closeDrawer(); });
+      window.addEventListener('unhandledrejection', event => {
+        const response = event.reason?.response;
+        showHttpError(response?.status || event.reason?.status, event.reason?.message);
+      });
+      load();
+    });
+  </script>
+</body>
+</html>
