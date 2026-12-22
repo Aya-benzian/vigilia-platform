@@ -91,7 +91,9 @@ jobs:
           scan-ref: .
           format: sarif
           output: trivy-fs.sarif
-          exit-code: 1
+          # SARIF includes findings at every severity; the table scan above is
+          # the enforcement gate for CRITICAL and HIGH vulnerabilities.
+          exit-code: 0
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           trivyignores: .trivyignore
@@ -136,7 +138,9 @@ jobs:
           scan-ref: .
           format: sarif
           output: trivy-config.sarif
-          exit-code: 1
+          # SARIF includes findings at every severity; the table scan above is
+          # the enforcement gate for CRITICAL and HIGH misconfigurations.
+          exit-code: 0
           severity: CRITICAL,HIGH
           trivyignores: .trivyignore
 
