@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vigilia — Audit Trail</title>
+  <link rel="icon" type="image/png" href="../favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/variables.css" />
+  <link rel="stylesheet" href="/css/layout.css" />
+  <link rel="stylesheet" href="/css/dashboard.css" />
+  <style>
+    .audit-page { display:grid; gap:22px; max-width:1600px; margin:0 auto; }
+    .audit-hero { display:flex; align-items:flex-end; justify-content:space-between; gap:22px; flex-wrap:wrap; }
+    .audit-hero h1 { margin:8px 0 0; color:var(--stage-text-primary,#0f172a); font-size:clamp(26px,3vw,36px); font-weight:700; letter-spacing:-.045em; }
+    .audit-hero p { margin:7px 0 0; color:var(--stage-text-muted,#64748b); font-size:14px; }
+    .audit-toolbar { display:flex; align-items:center; gap:9px; flex-wrap:wrap; }
+    .audit-control { min-height:40px; min-width:138px; border:1px solid #dbe3ed; border-radius:10px; background:#fff; color:#334155; padding:0 12px; font:inherit; font-size:13px; box-shadow:0 1px 2px rgba(15,23,42,.025); }
+    .audit-control:focus { outline:none; border-color:#c67a52; box-shadow:0 0 0 3px rgba(198,122,82,.13); }
+    .audit-search { width:min(250px,70vw); }
+    .audit-refresh { display:inline-flex; align-items:center; justify-content:center; gap:8px; cursor:pointer; font-weight:650; }
+    .audit-refresh:hover { border-color:#cbd5e1; background:#f8fafc; }
+    .audit-refresh:disabled { cursor:wait; opacity:.65; }
+    .audit-filter-note { flex:1 1 100%; margin:0; color:#94a3b8; font-size:11px; }
+    .audit-card { min-width:0; overflow:hidden; border:1px solid var(--stage-card-border,rgba(226,232,240,.85)); border-radius:16px; background:#fff; box-shadow:var(--stage-shadow,0 4px 16px -2px rgba(15,23,42,.04)); }
+    .audit-card-head { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:18px 20px; border-bottom:1px solid #eef2f7; }
+    .audit-card-title { display:flex; align-items:center; gap:10px; color:#0f172a; font-size:15px; font-weight:650; }
+    .audit-count { border-radius:999px; padding:4px 9px; background:#f1f5f9; color:#475569; font-size:11px; font-weight:650; }
+    .audit-table-wrap { overflow:auto; }
+    .audit-table { width:100%; border-collapse:collapse; text-align:left; white-space:nowrap; }
+    .audit-table th { padding:12px 16px; background:#f8fafc; color:#64748b; font-size:10px; font-weight:700; letter-spacing:.065em; text-transform:uppercase; }
+    .audit-table td { padding:14px 16px; border-top:1px solid #f1f5f9; color:#475569; font-size:13px; }
+    .audit-table tbody tr { cursor:pointer; transition:background .15s ease; }
+    .audit-table tbody tr:hover,.audit-table tbody tr:focus { outline:none; background:#f8fafc; }
+    .audit-date { color:#334155!important; font-variant-numeric:tabular-nums; }
+    .audit-actor { color:#334155!important; font-family:var(--font-mono); font-size:11px!important; }
+    .audit-decision { display:inline-flex; align-items:center; border-radius:999px; padding:5px 9px; background:#eff6ff; color:#1d4ed8; font-size:10px; font-weight:750; letter-spacing:.035em; }
+    .decision-approved { background:#ecfdf5; color:#047857; }
+    .decision-rejected { background:#fef2f2; color:#b91c1c; }
+    .audit-reason { color:#475569!important; font-family:var(--font-mono); font-size:11px!important; }
+    .audit-message { padding:54px 20px; color:#64748b; text-align:center; }
+    .audit-message strong { display:block; margin-bottom:6px; color:#0f172a; font-size:15px; }
+    .audit-message.error { border-top:1px solid #fecaca; background:#fef2f2; color:#991b1b; }
+    .audit-message.error strong { color:#b91c1c; }
+    .audit-pagination { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 18px; border-top:1px solid #eef2f7; color:#64748b; font-size:12px; }
+    .audit-page-controls { display:flex; align-items:center; gap:8px; }
+    .audit-page-button { min-height:34px; border:1px solid #dbe3ed; border-radius:8px; background:#fff; color:#334155; padding:0 11px; font:inherit; cursor:pointer; }
+    .audit-page-button:hover:not(:disabled) { background:#f8fafc; }
+    .audit-page-button:disabled { cursor:not-allowed; opacity:.5; }
+    .audit-drawer-backdrop { position:fixed; z-index:1000; inset:0; display:flex; justify-content:flex-end; background:rgba(15,23,42,.38); }
+    .audit-drawer-backdrop[hidden] { display:none; }
+    .audit-drawer { width:min(540px,100%); height:100%; overflow:auto; background:#fff; box-shadow:-18px 0 45px rgba(15,23,42,.16); }
+    .audit-drawer-head { position:sticky; top:0; z-index:1; display:flex; align-items:center; justify-content:space-between; gap:16px; padding:20px; border-bottom:1px solid #eef2f7; background:#fff; }
+    .audit-drawer-head h2 { margin:0; color:#0f172a; font-size:17px; }
+    .audit-drawer-close { display:grid; width:36px; height:36px; place-items:center; border:1px solid #e2e8f0; border-radius:9px; background:#fff; color:#475569; cursor:pointer; font-size:20px; }
+    .audit-drawer-body { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; padding:20px; }
+    .audit-detail-field { display:grid; min-width:0; gap:6px; }
+    .audit-detail-field.wide { grid-column:1/-1; }
+    .audit-detail-label { color:#94a3b8; font-size:10px; font-weight:700; letter-spacing:.07em; text-transform:uppercase; }
+    .audit-detail-value { overflow-wrap:anywhere; color:#334155; font-size:13px; line-height:1.55; white-space:pre-wrap; }
+    .audit-detail-value.mono { font-family:var(--font-mono); font-size:11px; }
+    [hidden] { display:none!important; }
+    @media(max-width:1000px) { .audit-hero { align-items:flex-start; } .audit-toolbar { width:100%; } .audit-search { flex:1 1 100%; width:100%; } .audit-control { flex:1 1 auto; } }
+    @media(max-width:700px) { .audit-page { gap:17px; } .audit-card-head { align-items:flex-start; flex-direction:column; padding:16px; } .audit-table th,.audit-table td { padding-left:12px; padding-right:12px; } .audit-pagination { align-items:flex-start; flex-direction:column; } .audit-drawer-body { grid-template-columns:1fr; } .audit-detail-field.wide { grid-column:auto; } }
+  </style>
+  <script>
+    (function() {
+      try {
+        var token = localStorage.getItem('vigilia_token') || sessionStorage.getItem('vigilia_token');
+        if (!token) window.location.replace('/login.html?redirect=' + encodeURIComponent(window.location.pathname));
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <div class="app-shell">
+    <vigilia-sidebar active="audit-trail" workspace="MONITOR WORKSPACE"></vigilia-sidebar>
+    <div class="app-main-wrapper">
+      <vigilia-top-navbar search-placeholder="Search analyst decisions..."></vigilia-top-navbar>
+      <main class="main-stage">
+        <div class="audit-page">
+          <header class="audit-hero">
+            <div>
+              <span class="hero-observability-pill">RISK AUDIT</span>
+              <h1>Audit Trail</h1>
+              <p>Analyst decision history from the risk service</p>
+            </div>
+            <div class="audit-toolbar" aria-label="Decision filters">
+              <input class="audit-control audit-search" id="decisionSearch" type="search" placeholder="Search decisions or reason codes..." aria-label="Search decisions and reason codes" />
+              <select class="audit-control" id="decisionFilter" aria-label="Filter by decision"><option value="all">All decisions</option></select>
+              <select class="audit-control" id="reasonFilter" aria-label="Filter by reason code"><option value="all">All reason codes</option></select>
+              <button class="audit-control audit-refresh" id="refreshAudit" type="button" aria-label="Refresh audit trail">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9a7 7 0 0 1 11.7-2L20 12M4 12l2.7 5a7 7 0 0 0 11.7-2"/></svg>Refresh
+              </button>
+              <p class="audit-filter-note">Search and filters apply to the currently loaded page of results.</p>
+            </div>
+          </header>
+
+          <section class="audit-card" aria-label="Analyst decision history">
+            <div class="audit-card-head">
+              <span class="audit-card-title">Analyst decisions <span class="audit-count" id="decisionCount">Loading…</span></span>
+              <span class="audit-count" id="pageCount">Page 1 of 1</span>
+            </div>
+            <div class="audit-message" id="auditLoading" role="status"><strong>Loading analyst decisions…</strong>Fetching the latest history from the risk service.</div>
+            <div class="audit-message" id="auditEmpty" hidden><strong id="auditEmptyTitle">No analyst decisions recorded yet</strong><span id="auditEmptyText">The risk service has not returned any analyst decisions.</span></div>
+            <div class="audit-message error" id="auditError" role="alert" hidden><strong>Could not load analyst decisions</strong><span id="auditErrorText"></span></div>
+            <div class="audit-table-wrap" id="auditTableWrap" hidden>
+              <table class="audit-table">
+                <thead><tr><th scope="col">Date</th><th scope="col">Analyst</th><th scope="col">Decision</th><th scope="col">Reason code</th></tr></thead>
+                <tbody id="decisionRows"></tbody>
+              </table>
+            </div>
+            <footer class="audit-pagination">
+              <span id="paginationSummary">0 decisions</span>
+              <div class="audit-page-controls">
+                <button class="audit-page-button" id="previousPage" type="button" disabled>Previous</button>
+                <span id="currentPage">Page 1 of 1</span>
+                <button class="audit-page-button" id="nextPage" type="button" disabled>Next</button>
+              </div>
+            </footer>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div class="audit-drawer-backdrop" id="decisionDrawerBackdrop" hidden>
+    <aside class="audit-drawer" role="dialog" aria-modal="true" aria-labelledby="decisionDrawerTitle">
+      <div class="audit-drawer-head"><h2 id="decisionDrawerTitle">Decision details</h2><button class="audit-drawer-close" id="closeDecisionDrawer" type="button" aria-label="Close decision details">×</button></div>
+      <div class="audit-drawer-body" id="decisionDetails"></div>
+    </aside>
+  </div>
+
+  <script type="module" src="../js/auth.js"></script>
+  <script type="module" src="../js/api-client.js"></script>
+  <script type="module" src="../js/components/monitor/top-navbar.js"></script>
+  <script type="module" src="../js/components/monitor/sidebar.js"></script>
+  <script type="module" src="../js/monitor-api.js"></script>
+  <script type="module" src="../js/monitor-alert-count.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const PAGE_SIZE = 20;
+      const state = { page: 0, totalPages: 0, totalElements: 0, content: [] };
+      const loading = document.getElementById('auditLoading');
+      const empty = document.getElementById('auditEmpty');
+      const error = document.getElementById('auditError');
+      const table = document.getElementById('auditTableWrap');
+      const rows = document.getElementById('decisionRows');
+      const refresh = document.getElementById('refreshAudit');
+      const search = document.getElementById('decisionSearch');
+      const decisionFilter = document.getElementById('decisionFilter');
+      const reasonFilter = document.getElementById('reasonFilter');
+      const drawer = document.getElementById('decisionDrawerBackdrop');
+
+      const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[char]);
+      const dateText = value => {
+        const date = new Date(value);
+        return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('en-US', { dateStyle:'medium', timeStyle:'medium' });
+      };
+      const shortId = value => value ? `${String(value).slice(0, 8)}…${String(value).slice(-4)}` : '—';
+      const filteredItems = () => {
+        const query = search.value.trim().toLowerCase();
+        return state.content.filter(item => {
+          const decision = String(item.decision ?? '').toLowerCase();
+          const reason = String(item.reasonCode ?? '').toLowerCase();
+          return (decisionFilter.value === 'all' || item.decision === decisionFilter.value)
+            && (reasonFilter.value === 'all' || item.reasonCode === reasonFilter.value)
+            && (!query || decision.includes(query) || reason.includes(query));
+        });
+      };
+      const updateReasonOptions = () => {
+        const selected = reasonFilter.value;
+        const reasons = [...new Set(state.content.map(item => item.reasonCode).filter(Boolean))].sort();
+        reasonFilter.innerHTML = '<option value="all">All reason codes</option>' + reasons.map(reason => `<option value="${escapeHtml(reason)}">${escapeHtml(reason)}</option>`).join('');
+        reasonFilter.value = reasons.includes(selected) ? selected : 'all';
+        const selectedDecision = decisionFilter.value;
+        const decisions = [...new Set(state.content.map(item => item.decision).filter(Boolean))].sort();
+        decisionFilter.innerHTML = '<option value="all">All decisions</option>' + decisions.map(decision => `<option value="${escapeHtml(decision)}">${escapeHtml(decision)}</option>`).join('');
+        decisionFilter.value = decisions.includes(selectedDecision) ? selectedDecision : 'all';
+      };
+      const openDetails = item => {
+        const preferredFields = [
+          ['ID', item.id, true], ['Case ID', item.caseId, true], ['Transaction ID', item.transactionId, true],
+          ['Analyst ID', item.analystId, true], ['Decision', item.decision], ['Reason code', item.reasonCode],
+          ['Created at', item.createdAt], ['Notes', item.notes, false, true], ['Transaction type', item.transactionType],
+          ['Fraud probability', item.fraudProbability], ['Evaluation decision', item.evaluationDecision],
+          ['Decision elapsed (seconds)', item.decisionElapsedSeconds], ['Amount', item.amount], ['Currency', item.currency],
+          ['ML status', item.mlStatus], ['SHAP values', item.shapValues, false, true], ['Prediction set', item.predictionSet, false, true],
+          ['Conformal status', item.conformalStatus], ['Ambiguous', item.isAmbiguous]
+        ];
+        const presentFields = preferredFields.filter(([label, value]) => value !== undefined || label === 'Notes');
+        const knownLabels = new Set(['id','caseId','transactionId','analystId','decision','reasonCode','createdAt','notes','transactionType','fraudProbability','evaluationDecision','decisionElapsedSeconds','amount','currency','mlStatus','shapValues','predictionSet','conformalStatus','isAmbiguous']);
+        const extraFields = Object.entries(item).filter(([key]) => !knownLabels.has(key)).map(([key, value]) => [key, value, false, true]);
+        const fields = [...presentFields, ...extraFields];
+        const container = document.getElementById('decisionDetails');
+        container.replaceChildren();
+        fields.forEach(([label, value, mono, wide]) => {
+          const field = document.createElement('div');
+          field.className = `audit-detail-field${wide ? ' wide' : ''}`;
+          const labelNode = document.createElement('span');
+          labelNode.className = 'audit-detail-label';
+          labelNode.textContent = label;
+          const valueNode = document.createElement('span');
+          valueNode.className = `audit-detail-value${mono ? ' mono' : ''}`;
+          valueNode.textContent = value === null || value === undefined || value === ''
+            ? '—'
+            : (value instanceof Array || typeof value === 'object' ? JSON.stringify(value, null, 2) : String(value));
+          field.append(labelNode, valueNode);
+          container.append(field);
+        });
+        drawer.hidden = false;
+        document.getElementById('closeDecisionDrawer').focus();
+      };
+      const render = () => {
+        const visible = filteredItems();
+        rows.innerHTML = visible.map((item, index) => {
+          const decisionClass = String(item.decision ?? '').toLowerCase() === 'approved' ? ' decision-approved'
+            : (String(item.decision ?? '').toLowerCase() === 'rejected' ? ' decision-rejected' : '');
+          return `<tr tabindex="0" role="button" data-decision-index="${index}" aria-label="Open ${escapeHtml(item.decision || 'decision')} details"><td class="audit-date">${escapeHtml(dateText(item.createdAt))}</td><td class="audit-actor" title="${escapeHtml(item.analystId || '')}">${escapeHtml(shortId(item.analystId))}</td><td><span class="audit-decision${decisionClass}">${escapeHtml(item.decision || '—')}</span></td><td class="audit-reason">${escapeHtml(item.reasonCode || '—')}</td></tr>`;
+        }).join('');
+        table.hidden = visible.length === 0;
+        empty.hidden = visible.length !== 0;
+        document.getElementById('auditEmptyTitle').textContent = state.totalElements === 0 ? 'No analyst decisions recorded yet' : 'No decisions match the current filters';
+        document.getElementById('auditEmptyText').textContent = state.totalElements === 0
+          ? 'The risk service has not returned any analyst decisions.'
+          : 'Try changing the decision or reason code filter, or search the current page again.';
+        document.getElementById('decisionCount').textContent = `${state.totalElements.toLocaleString('en-US')} ${state.totalElements === 1 ? 'decision' : 'decisions'}`;
+        const shown = state.totalElements === 0 ? 0 : (state.page * PAGE_SIZE) + visible.length;
+        document.getElementById('paginationSummary').textContent = `${shown.toLocaleString('en-US')} matching on this page · ${state.totalElements.toLocaleString('en-US')} total`;
+        const pages = Math.max(1, state.totalPages);
+        document.getElementById('pageCount').textContent = `Page ${state.page + 1} of ${pages}`;
+        document.getElementById('currentPage').textContent = `Page ${state.page + 1} of ${pages}`;
+        document.getElementById('previousPage').disabled = state.page <= 0;
+        document.getElementById('nextPage').disabled = state.totalPages <= 0 || state.page + 1 >= state.totalPages;
+      };
+      const load = async (refreshBadge = false) => {
+        loading.hidden = false; empty.hidden = true; error.hidden = true; table.hidden = true; refresh.disabled = true;
+        if (refreshBadge) window.VigiliaMonitorAlertCount?.refresh();
+        try {
+          const api = window.VigiliaMonitorAPI;
+          if (!api?.fetchReviewDecisionHistory) throw new Error('Monitor API is not available.');
+          const result = await api.fetchReviewDecisionHistory(state.page, PAGE_SIZE);
+          if (!result || !Array.isArray(result.content)) throw new Error('The risk service returned an invalid page response.');
+          state.content = result.content;
+          state.page = Number.isInteger(result.number) ? result.number : state.page;
+          state.totalPages = Number.isFinite(Number(result.totalPages)) ? Number(result.totalPages) : 0;
+          state.totalElements = Number.isFinite(Number(result.totalElements)) ? Number(result.totalElements) : state.content.length;
+          updateReasonOptions();
+          render();
+        } catch (err) {
+          const code = Number(err?.status);
+          document.getElementById('decisionCount').textContent = 'Unavailable';
+          const message = String(err?.message || 'The risk service request failed.')
+            .replace(/^HTTP\s+\d{3}:?\s*/i, '');
+          document.getElementById('auditErrorText').textContent = code > 0
+            ? `HTTP ${code}${message ? `: ${message}` : ''}`
+            : `No HTTP response: ${err?.message || 'Check the risk service connection and try again.'}`;
+          error.hidden = false;
+        } finally {
+          if (document.getElementById('decisionCount').textContent === 'Loading…') {
+            document.getElementById('decisionCount').textContent = 'Unavailable';
+          }
+          loading.hidden = true;
+          refresh.disabled = false;
+        }
+      };
+
+      rows.addEventListener('click', event => {
+        const row = event.target.closest('tr[data-decision-index]');
+        if (row) openDetails(filteredItems()[Number(row.dataset.decisionIndex)]);
+      });
+      rows.addEventListener('keydown', event => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        const row = event.target.closest('tr[data-decision-index]');
+        if (row) { event.preventDefault(); openDetails(filteredItems()[Number(row.dataset.decisionIndex)]); }
+      });
+      search.addEventListener('input', render);
+      decisionFilter.addEventListener('change', render);
+      reasonFilter.addEventListener('change', render);
+      document.getElementById('previousPage').addEventListener('click', () => { if (state.page > 0) { state.page -= 1; load(); } });
+      document.getElementById('nextPage').addEventListener('click', () => { if (state.page + 1 < state.totalPages) { state.page += 1; load(); } });
+      document.getElementById('closeDecisionDrawer').addEventListener('click', () => { drawer.hidden = true; });
+      drawer.addEventListener('click', event => { if (event.target === drawer) drawer.hidden = true; });
+      document.addEventListener('keydown', event => { if (event.key === 'Escape') drawer.hidden = true; });
+      refresh.addEventListener('click', () => load(true));
+      load();
+    });
+  </script>
+</body>
+</html>

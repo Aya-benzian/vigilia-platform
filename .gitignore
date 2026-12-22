@@ -12,12 +12,10 @@ docker-compose.override.*.yml
 infrastructure/kubernetes/secret.yaml
 infrastructure/kubernetes/secrets.yaml
 !infrastructure/kubernetes/secret.example.yaml
-
 *.pem
 *.key
 *.p12
 *.jks
-
 # Editors and operating systems
 .idea/
 .vscode/
@@ -26,19 +24,16 @@ infrastructure/kubernetes/secrets.yaml
 Thumbs.db
 desktop.ini
 *~
-
 # Java and Maven
 **/target/
 *.class
 .mvn/timing.properties
-
 # Node and frontend
 **/node_modules/
 **/dist/
 **/.vite/
 **/coverage/
 *.tsbuildinfo
-
 # Python
 **/__pycache__/
 *.py[cod]
@@ -50,7 +45,6 @@ desktop.ini
 **/.coverage
 **/htmlcov/
 *.egg-info/
-
 # ML data and generated artifacts
 ml/training/data/*
 !ml/training/data/**/
@@ -69,7 +63,6 @@ ml/serving/models/
 *.onnx
 *.db
 *.sqlite
-
 # ML training generated outputs (never committed)
 ml/training/reports/figures/*
 !ml/training/reports/figures/.gitkeep
@@ -79,19 +72,17 @@ ml/training/reports/tables/*
 *.csv
 ml/training/data/interim/*
 !ml/training/data/interim/.gitkeep
-
 # Logs and temporary files
 *.log
 tmp/
 temp/
-
 # Infrastructure tooling
 **/.terraform/
 *.tfstate
 *.tfstate.*
 **/charts/*.tgz
-
 # Personal work logs
 docs/M5-days-work.md
 M5-days-work.md
-
+backup-vigilia.sql
+backup-vigilia-*.sql
