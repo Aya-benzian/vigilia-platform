@@ -81,4 +81,4 @@ async function loadDashboard() {
 document.getElementById('refresh-button')?.addEventListener('click', loadDashboard);
 document.getElementById('logout-button')?.addEventListener('click', () => VigiliaAuth.logout());
 
-if (user?.role?.toUpperCase() === 'MERCHANT') loadDashboard();
+if (user?.role?.toUpperCase() === 'MERCHANT') void loadDashboard();

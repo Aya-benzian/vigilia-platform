@@ -13,6 +13,7 @@ import com.vigilia.transaction.service.TransactionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -125,5 +126,25 @@ class InternalTransactionControllerTest {
         assertThat(response.getStatusCode().is2xxSuccessful()).isTrue();
         verify(transactionService, never()).resolveAnalystDecision(any(), any(), any(), any());
         verify(processedEventRepository).save(any(ProcessedEventEntity.class));
+    }
+
+    @Test
+    void reopenReviewRequiresConfiguredServiceTokenAndDelegatesInTestProfile() {
+        var request = new InternalTransactionController.ReopenReviewRequest();
+        request.analystId = "analyst-1";
+        request.reason = "Customer reported this payment";
+        TransactionResponse response = new TransactionResponse(
+                transactionId, UUID.randomUUID(), TransactionType.PURCHASE, new BigDecimal("50.00"), "EUR",
+                RiskStatus.PENDING_REVIEW, null, null, Instant.now());
+        when(transactionService.reopenRejectedForCustomerReport(transactionId, request.analystId, request.reason))
+                .thenReturn(response);
+
+        assertThat(controller.reopenRejectedForCustomerReport(transactionId, request, null, null)
+                .getBody().getData().getStatus()).isEqualTo(RiskStatus.PENDING_REVIEW);
+
+        ReflectionTestUtils.setField(controller, "expectedServiceToken", "expected-token");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+                controller.reopenRejectedForCustomerReport(transactionId, request, "wrong-token", null))
+                .isInstanceOf(com.vigilia.transaction.exception.ForbiddenException.class);
     }
 }

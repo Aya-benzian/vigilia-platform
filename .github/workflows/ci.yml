@@ -309,10 +309,9 @@ jobs:
       - name: SonarCloud Scan
         uses: SonarSource/sonarcloud-github-action@v3
         with:
-          # Strict gate (wait=true) ONLY for main branch (production baseline)
-          # Relaxed/informative mode (wait=false) on develop and feature branches
+          # Wait for the Sonar quality gate on develop and main; feature branches remain informative.
           args: >
-            -Dsonar.qualitygate.wait=${{ github.base_ref == 'main' || github.ref == 'refs/heads/main' }}
+            -Dsonar.qualitygate.wait=${{ github.base_ref == 'main' || github.base_ref == 'develop' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # PR decoration & status checks
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}      # Add in repo Settings → Secrets

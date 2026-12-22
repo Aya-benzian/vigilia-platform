@@ -98,11 +98,12 @@
         <div class="review-field">
           <label for="reportTransaction">Transaction</label>
           <div class="review-transaction-tools">
-            <label class="review-transaction-search" for="transactionSearch">
+            <div class="review-transaction-search">
+              <span class="sr-only" id="transactionSearchLabel">Search transactions</span>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
-              <input id="transactionSearch" type="search" placeholder="Search merchant or transaction ID" autocomplete="off" />
-            </label>
-            <label class="review-status-filter" for="transactionStatusFilter">
+              <input id="transactionSearch" type="search" aria-labelledby="transactionSearchLabel" placeholder="Search merchant or transaction ID" autocomplete="off" />
+            </div>
+            <div class="review-status-filter">
               <span class="sr-only">Filter transactions by status</span>
               <select id="transactionStatusFilter" aria-label="Filter transactions by status">
                 <option value="all">All statuses</option>
@@ -110,7 +111,7 @@
                 <option value="review">Under review</option>
                 <option value="declined">Declined / failed</option>
               </select>
-            </label>
+            </div>
           </div>
           <select id="reportTransaction" name="transactionId">
             <option value="">Choose a transaction</option>

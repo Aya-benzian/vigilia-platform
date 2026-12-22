@@ -6,6 +6,7 @@ import com.vigilia.auth.dto.LoginRequest;
 import com.vigilia.auth.dto.RefreshTokenRequest;
 import com.vigilia.auth.dto.RegisterRequest;
 import com.vigilia.auth.entity.LoginAttemptEntity;
+import com.vigilia.auth.entity.PasswordResetTokenEntity;
 import com.vigilia.auth.entity.RefreshTokenEntity;
 import com.vigilia.auth.entity.UserEntity;
 import com.vigilia.auth.exception.AccountLockedException;
@@ -25,9 +26,14 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.HexFormat;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -376,5 +382,66 @@ class AuthServiceTest {
                 eq("trace-logout"),
                 any()
         );
+    }
+
+    @Test
+    void passwordResetRequestSendsOnlyAfterCommitAndResetRevokesSessions() throws Exception {
+        String token = "reset-token-value";
+        String hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                .digest(token.getBytes(StandardCharsets.UTF_8)));
+        PasswordResetTokenEntity resetToken = new PasswordResetTokenEntity(sampleUser.getId(), hash,
+                Instant.now().plus(30, ChronoUnit.MINUTES));
+
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            when(userRepository.findByEmailIgnoreCase("sara@example.com")).thenReturn(Optional.of(sampleUser));
+            when(passwordResetTokenRepository.existsByUserIdAndCreatedAtAfter(eq(sampleUser.getId()), any()))
+                    .thenReturn(false);
+            when(passwordResetTokenRepository.save(any())).thenAnswer(invocation -> {
+                PasswordResetTokenEntity created = invocation.getArgument(0);
+                assertEquals(64, created.getTokenHash().length());
+                return created;
+            });
+
+            authService.requestPasswordReset(" SARA@example.com ");
+            verify(passwordResetEmailService, never()).sendAsync(anyString(), anyString());
+            TransactionSynchronization synchronization = TransactionSynchronizationManager.getSynchronizations().get(0);
+            synchronization.afterCommit();
+            var tokenCaptor = org.mockito.ArgumentCaptor.forClass(String.class);
+            verify(passwordResetEmailService).sendAsync(eq(sampleUser.getEmail()), tokenCaptor.capture());
+            String issuedToken = tokenCaptor.getValue();
+            when(passwordResetTokenRepository.findByTokenHash(hashToken(issuedToken)))
+                    .thenReturn(Optional.of(new PasswordResetTokenEntity(sampleUser.getId(), hashToken(issuedToken),
+                            Instant.now().plus(30, ChronoUnit.MINUTES))));
+            assertTrue(authService.isPasswordResetTokenValid(issuedToken));
+
+            when(passwordResetTokenRepository.findForUpdateByTokenHash(hash)).thenReturn(Optional.of(resetToken));
+            when(passwordEncoder.encode("New-Strong-Password!")).thenReturn("new-hash");
+            when(userRepository.findById(sampleUser.getId())).thenReturn(Optional.of(sampleUser));
+
+            authService.resetPassword(token, "New-Strong-Password!");
+
+            assertEquals("new-hash", sampleUser.getPasswordHash());
+            assertNotNull(resetToken.getUsedAt());
+            verify(passwordResetTokenRepository, times(2)).invalidateActiveForUser(eq(sampleUser.getId()), any());
+            verify(refreshTokenRepository).revokeAllByUserId(sampleUser.getId());
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+    }
+
+    @Test
+    void passwordResetDoesNotRevealUnknownUsersAndRejectsInvalidTokens() {
+        when(userRepository.findByEmailIgnoreCase("unknown@example.com")).thenReturn(Optional.empty());
+        authService.requestPasswordReset("UNKNOWN@example.com");
+        verify(passwordResetTokenRepository, never()).save(any());
+        assertFalse(authService.isPasswordResetTokenValid(null));
+        assertFalse(authService.isPasswordResetTokenValid("  "));
+        assertThrows(InvalidTokenException.class, () -> authService.resetPassword(" ", "new-password"));
+    }
+
+    private String hashToken(String value) throws Exception {
+        return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                .digest(value.getBytes(StandardCharsets.UTF_8)));
     }
 }

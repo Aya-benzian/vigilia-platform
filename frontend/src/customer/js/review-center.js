@@ -106,10 +106,11 @@ async function fetchTransactions() {
   const firstPage = await apiClient.get('/api/v1/transactions?page=0&size=100');
   const transactions = unwrapList(firstPage);
   const totalPages = Number(firstPage?.totalPages || firstPage?.data?.totalPages || 1);
-  if (totalPages <= 1) return transactions;
-  const pages = await Promise.all(Array.from({ length: totalPages - 1 }, (_, index) =>
-    apiClient.get(`/api/v1/transactions?page=${index + 1}&size=100`)));
-  pages.forEach((page) => transactions.push(...unwrapList(page)));
+  if (totalPages > 1) {
+    const pages = await Promise.all(Array.from({ length: totalPages - 1 }, (_, index) =>
+      apiClient.get(`/api/v1/transactions?page=${index + 1}&size=100`)));
+    pages.forEach((page) => transactions.push(...unwrapList(page)));
+  }
   return transactions;
 }
 

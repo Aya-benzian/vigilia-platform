@@ -36,11 +36,18 @@ public class PasswordResetEmailService {
         this.apiKey = apiKey == null ? "" : apiKey.trim();
         this.senderEmail = senderEmail == null ? "" : senderEmail.trim();
         this.senderName = senderName == null || senderName.isBlank() ? "Vigilia Security" : senderName.trim();
-        this.appBaseUrl = appBaseUrl == null ? "" : appBaseUrl.replaceAll("/+$", "");
+        this.appBaseUrl = trimTrailingSlashes(appBaseUrl);
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(Duration.ofSeconds(4));
         requestFactory.setReadTimeout(Duration.ofSeconds(8));
         this.client = builder.clone().requestFactory(requestFactory).build();
+    }
+
+    private String trimTrailingSlashes(String value) {
+        if (value == null) return "";
+        int end = value.length();
+        while (end > 0 && value.charAt(end - 1) == '/') end--;
+        return value.substring(0, end);
     }
 
     public void sendAsync(String email, String rawToken) {

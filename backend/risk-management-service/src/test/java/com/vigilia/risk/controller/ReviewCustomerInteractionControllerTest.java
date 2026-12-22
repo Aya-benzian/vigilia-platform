@@ -1,6 +1,7 @@
 package com.vigilia.risk.controller;
 
 import com.vigilia.risk.entity.ReviewCustomerInteractionEntity;
+import com.vigilia.risk.entity.ReviewCaseEntity;
 import com.vigilia.risk.service.ReviewCustomerInteractionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -47,6 +48,8 @@ class ReviewCustomerInteractionControllerTest {
         when(service.requestConfirmation(caseId, analystId, "Confirm transfer")).thenReturn(entity);
         when(service.caseItems(caseId)).thenReturn(List.of(entity));
         when(service.analystItems()).thenReturn(List.of(entity));
+        when(service.analystAllReportItems()).thenReturn(List.of(entity));
+        when(service.reopenRejectedReport(reportId, analystId)).thenReturn(new ReviewCaseEntity());
         when(service.resolveReport(reportId, analystId, "Resolved cleanly")).thenReturn(entity);
 
         mockMvc.perform(post("/api/v1/risk/customer-interactions/cases/" + caseId + "/confirmation")
@@ -67,11 +70,20 @@ class ReviewCustomerInteractionControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].status").value("AWAITING_CUSTOMER"));
 
+        mockMvc.perform(get("/api/v1/risk/customer-interactions/reports")
+                        .header("X-User-Role", "ADMIN"))
+                .andExpect(status().isOk());
+
         mockMvc.perform(post("/api/v1/risk/customer-interactions/reports/" + reportId + "/resolve")
                         .header("X-User-Id", analystId.toString())
                         .header("X-User-Role", "ANALYST")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"message\":\"Resolved cleanly\"}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/v1/risk/customer-interactions/reports/" + reportId + "/reopen-review")
+                        .header("X-User-Id", analystId.toString())
+                        .header("X-User-Role", "ANALYST"))
                 .andExpect(status().isOk());
 
         mockMvc.perform(get("/api/v1/risk/customer-interactions/reports/open")
