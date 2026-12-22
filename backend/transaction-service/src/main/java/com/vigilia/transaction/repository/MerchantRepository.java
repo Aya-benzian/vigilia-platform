@@ -13,4 +13,6 @@ public interface MerchantRepository extends JpaRepository<MerchantEntity, UUID> 
     Optional<MerchantEntity> findByMerchantCode(String merchantCode);
 
     Optional<MerchantEntity> findByNameIgnoreCase(String name);
+
+    Optional<MerchantEntity> findByOwnerUserId(UUID ownerUserId);
 }

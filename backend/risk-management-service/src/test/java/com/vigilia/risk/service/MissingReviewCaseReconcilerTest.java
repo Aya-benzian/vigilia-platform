@@ -16,6 +16,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.sql.ResultSet;
@@ -194,6 +195,36 @@ class MissingReviewCaseReconcilerTest {
         assertThatThrownBy(failingReconciler::createCasesForPendingTransactions)
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("recovered analyst decision");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void assignsReconciledCaseToConfiguredDefaultAnalyst() throws Exception {
+        UUID transactionId = UUID.randomUUID();
+        UUID customerId = UUID.randomUUID();
+        UUID analystId = UUID.randomUUID();
+        ResultSet row = mock(ResultSet.class);
+        when(row.getObject("id", UUID.class)).thenReturn(transactionId);
+        when(row.getString("transaction_type")).thenReturn("PURCHASE");
+        when(row.getObject("customer_id", UUID.class)).thenReturn(customerId);
+        when(row.getBigDecimal("amount")).thenReturn(new BigDecimal("25.00"));
+        when(row.getString("currency")).thenReturn("EUR");
+        when(jdbcTemplate.query(anyString(), any(RowMapper.class))).thenAnswer(invocation -> {
+            String sql = invocation.getArgument(0);
+            RowMapper<?> mapper = invocation.getArgument(1);
+            return sql.contains("rc.id IS NULL") ? List.of(mapper.mapRow(row, 0)) : List.of();
+        });
+        when(evaluationRepository.findByTransactionId(transactionId)).thenReturn(Optional.of(new RiskEvaluationEntity()));
+        when(caseRepository.save(any(ReviewCaseEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        ReflectionTestUtils.setField(reconciler, "defaultAnalystId", " " + analystId + " ");
+
+        reconciler.createCasesForPendingTransactions();
+
+        ArgumentCaptor<ReviewCaseEntity> captor = ArgumentCaptor.forClass(ReviewCaseEntity.class);
+        verify(caseRepository).save(captor.capture());
+        assertThat(captor.getValue().getStatus()).isEqualTo("CLAIMED");
+        assertThat(captor.getValue().getAssignedAnalystId()).isEqualTo(analystId);
+        assertThat(captor.getValue().getSlaDueAt()).isAfter(Instant.now());
     }
 }
 

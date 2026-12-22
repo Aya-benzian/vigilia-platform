@@ -7,8 +7,9 @@
 # ─────────────────────────────────────────────────────────────────────────────
 
 global:
-  imageRegistry: "ghcr.io/vigilia-platform"
-  imageTag: "latest"          # pinned to semver tag in real releases e.g. "v1.2.0"
+  imageRegistry: "ghcr.io/aya-benzian"
+  # Pass the exact CI image tag at deploy time: --set global.imageTag=sha-<commit>
+  imageTag: ""
   imagePullPolicy: Always
   imagePullSecret: "ghcr-secret"
 

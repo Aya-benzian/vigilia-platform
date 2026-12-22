@@ -15,6 +15,7 @@ import org.springframework.web.client.RestClient;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.time.Instant;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -23,6 +24,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withAccepted;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServiceUnavailable;
@@ -68,6 +70,7 @@ class ReviewCustomerInteractionServiceTest {
         assertThat(result.getVerificationMethod()).isEqualTo("IN_APP_AUTH");
         assertThat(result.getOtpHash()).isNull();
         assertThat(reviewCase.getStatus()).isEqualTo("WAITING_FOR_CUSTOMER");
+        assertThat(reviewCase.getSlaPausedAt()).isNotNull();
         verify(interactions).save(result);
         server.verify();
     }
@@ -140,6 +143,10 @@ class ReviewCustomerInteractionServiceTest {
         ReviewCaseEntity reviewCase = new ReviewCaseEntity();
         reviewCase.setId(caseId);
         reviewCase.setStatus("WAITING_FOR_CUSTOMER");
+        Instant originalSlaDueAt = Instant.now().plusSeconds(600);
+        Instant slaPausedAt = Instant.now().minusSeconds(300);
+        reviewCase.setSlaDueAt(originalSlaDueAt);
+        reviewCase.setSlaPausedAt(slaPausedAt);
         ReviewCustomerInteractionEntity interaction = new ReviewCustomerInteractionEntity();
         interaction.setTransactionId(UUID.randomUUID());
         interaction.setCustomerId(customerId);
@@ -170,6 +177,48 @@ class ReviewCustomerInteractionServiceTest {
         assertThat(reviewCase.getStatus()).isEqualTo("CLAIMED");
         assertThat(reviewCase.getAssignedAnalystId()).isEqualTo(analystId);
         assertThat(reviewCase.getClaimedAt()).isNotNull();
+        assertThat(reviewCase.getSlaPausedAt()).isNull();
+        assertThat(reviewCase.getSlaDueAt()).isEqualTo(originalSlaDueAt.plus(
+                java.time.Duration.between(slaPausedAt, result.getRespondedAt())));
+        server.verify();
+    }
+
+    @Test
+    void reopenReportCallsTransactionServiceAndReassignsReviewCase() {
+        UUID reportId = UUID.randomUUID();
+        UUID transactionId = UUID.randomUUID();
+        UUID analystId = UUID.randomUUID();
+        ReviewCustomerInteractionRepository interactions = mock(ReviewCustomerInteractionRepository.class);
+        ReviewCaseRepository cases = mock(ReviewCaseRepository.class);
+        RiskEvaluationRepository evaluations = mock(RiskEvaluationRepository.class);
+        ReviewCustomerInteractionEntity report = new ReviewCustomerInteractionEntity();
+        ReflectionTestUtils.setField(report, "id", reportId);
+        report.setTransactionId(transactionId);
+        report.setInteractionType("CUSTOMER_REPORT");
+        report.setStatus("OPEN");
+        when(interactions.findByIdForUpdate(reportId)).thenReturn(Optional.of(report));
+
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(requestTo("http://transaction.test/internal/transactions/" + transactionId + "/reopen-review"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(header("X-Internal-Service-Token", "internal-token"))
+                .andRespond(withAccepted());
+
+        RiskEvaluationEntity evaluation = new RiskEvaluationEntity();
+        when(evaluations.findByTransactionId(transactionId)).thenReturn(Optional.of(evaluation));
+        when(cases.findByTransactionIdForUpdate(transactionId)).thenReturn(Optional.empty());
+        when(cases.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        var service = new ReviewCustomerInteractionService(interactions, cases, evaluations, builder,
+                "http://notification.test", "http://transaction.test", "internal-token", 6);
+
+        ReviewCaseEntity reopened = service.reopenRejectedReport(reportId, analystId);
+
+        assertThat(reopened.getStatus()).isEqualTo("CLAIMED");
+        assertThat(reopened.getPriority()).isEqualTo("HIGH");
+        assertThat(reopened.getAssignedAnalystId()).isEqualTo(analystId);
+        assertThat(evaluation.getDecision()).isEqualTo("PENDING_REVIEW");
+        assertThat(evaluation.getDecisionReason()).isEqualTo("CUSTOMER_REPORT_REVIEW");
         server.verify();
     }
 

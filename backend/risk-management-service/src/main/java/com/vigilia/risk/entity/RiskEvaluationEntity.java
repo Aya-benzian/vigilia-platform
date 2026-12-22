@@ -43,6 +43,15 @@ public class RiskEvaluationEntity {
     @Column(name = "feature_spec_version", length = 50)
     private String featureSpecVersion;
 
+    @Column(name = "explanation_model_name", length = 100)
+    private String explanationModelName;
+
+    @Column(name = "explanation_model_version", length = 50)
+    private String explanationModelVersion;
+
+    @Column(name = "explanation_feature_spec_version", length = 50)
+    private String explanationFeatureSpecVersion;
+
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "features", columnDefinition = "jsonb")
     private String features;
@@ -55,6 +64,16 @@ public class RiskEvaluationEntity {
 
     @Column(name = "uncertainty", precision = 6, scale = 5)
     private BigDecimal uncertainty;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "prediction_set", columnDefinition = "jsonb")
+    private List<String> predictionSet;
+
+    @Column(name = "conformal_status", length = 30)
+    private String conformalStatus;
+
+    @Column(name = "is_ambiguous")
+    private Boolean isAmbiguous;
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "shap_values", columnDefinition = "jsonb")
@@ -109,6 +128,15 @@ public class RiskEvaluationEntity {
     public String getFeatureSpecVersion() { return featureSpecVersion; }
     public void setFeatureSpecVersion(String featureSpecVersion) { this.featureSpecVersion = featureSpecVersion; }
 
+    public String getExplanationModelName() { return explanationModelName; }
+    public void setExplanationModelName(String explanationModelName) { this.explanationModelName = explanationModelName; }
+
+    public String getExplanationModelVersion() { return explanationModelVersion; }
+    public void setExplanationModelVersion(String explanationModelVersion) { this.explanationModelVersion = explanationModelVersion; }
+
+    public String getExplanationFeatureSpecVersion() { return explanationFeatureSpecVersion; }
+    public void setExplanationFeatureSpecVersion(String explanationFeatureSpecVersion) { this.explanationFeatureSpecVersion = explanationFeatureSpecVersion; }
+
     public String getFeatures() { return features; }
     public void setFeatures(String features) { this.features = features; }
 
@@ -120,6 +148,15 @@ public class RiskEvaluationEntity {
 
     public BigDecimal getUncertainty() { return uncertainty; }
     public void setUncertainty(BigDecimal uncertainty) { this.uncertainty = uncertainty; }
+
+    public List<String> getPredictionSet() { return predictionSet; }
+    public void setPredictionSet(List<String> predictionSet) { this.predictionSet = predictionSet; }
+
+    public String getConformalStatus() { return conformalStatus; }
+    public void setConformalStatus(String conformalStatus) { this.conformalStatus = conformalStatus; }
+
+    public Boolean getIsAmbiguous() { return isAmbiguous; }
+    public void setIsAmbiguous(Boolean isAmbiguous) { this.isAmbiguous = isAmbiguous; }
 
     public List<ShapContribution> getShapValues() { return shapValues; }
     public void setShapValues(List<ShapContribution> shapValues) { this.shapValues = shapValues; }

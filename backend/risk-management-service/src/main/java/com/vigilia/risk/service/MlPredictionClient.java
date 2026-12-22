@@ -7,8 +7,10 @@ import com.vigilia.risk.dto.RiskEvaluationRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
@@ -47,16 +49,19 @@ public class MlPredictionClient {
     private static final Logger log = LoggerFactory.getLogger(MlPredictionClient.class);
 
     private final RestClient restClient;
+    private final RestClient explainRestClient;
     private final PurchaseFeatureCalculator purchaseFeatureCalculator;
     private final TransferFeatureCalculator transferFeatureCalculator;
 
     @Value("${risk.ml.url:http://ml-serving:8000}")
     private String mlBaseUrl;
 
-    public MlPredictionClient(RestClient.Builder restClientBuilder,
+    public MlPredictionClient(@Qualifier("restClientBuilder") RestClient.Builder restClientBuilder,
+                              @Qualifier("mlExplanationRestClientBuilder") RestClient.Builder explainRestClientBuilder,
                               PurchaseFeatureCalculator purchaseFeatureCalculator,
                               TransferFeatureCalculator transferFeatureCalculator) {
         this.restClient = restClientBuilder.build();
+        this.explainRestClient = explainRestClientBuilder.build();
         this.purchaseFeatureCalculator = purchaseFeatureCalculator;
         this.transferFeatureCalculator = transferFeatureCalculator;
     }
@@ -83,6 +88,10 @@ public class MlPredictionClient {
                 log.warn("[ML] Unknown transactionType={}; skipping ML call", transactionType);
                 return null;
             }
+        } catch (HttpClientErrorException ex) {
+            log.error("[ML] Contract/validation error status={} for transactionId={}, type={}: {}",
+                    ex.getStatusCode().value(), request.getTransactionId(), transactionType, ex.getMessage());
+            return null;
         } catch (RestClientException ex) {
             log.warn("[ML] Call failed for transactionId={}, type={}: {}",
                     request.getTransactionId(), transactionType, ex.getMessage());
@@ -116,11 +125,8 @@ public class MlPredictionClient {
 
         if (response != null) {
             response.setFeatures(features);
-            if (response.getRequestId() == null) {
-                response.setRequestId(requestId);
-            }
         }
-        return response;
+        return validatePredictionResponse(response, requestId, "purchase-v2");
     }
 
     /**
@@ -145,9 +151,44 @@ public class MlPredictionClient {
 
         if (response != null) {
             response.setFeatures(features);
-            if (response.getRequestId() == null) {
-                response.setRequestId(requestId);
-            }
+        }
+        return validatePredictionResponse(response, requestId, "transfer-v2");
+    }
+
+    private MlPredictionResponse validatePredictionResponse(MlPredictionResponse response,
+                                                            String expectedRequestId,
+                                                            String expectedFeatureSpec) {
+        if (response == null) {
+            log.warn("[ML] Empty prediction response for requestId={}", expectedRequestId);
+            return null;
+        }
+        Double probability = response.getFraudProbability();
+        Double uncertainty = response.getUncertainty();
+        Double inferenceMs = response.getInferenceMs();
+        List<String> set = response.getPredictionSet();
+        String status = response.getConformalStatus();
+        String label = response.getLabel();
+        boolean invalidConformal = (set != null && set.stream().anyMatch(value ->
+                !"FRAUD".equals(value) && !"LEGITIMATE".equals(value)))
+                || (status != null && !List.of("SINGLETON", "AMBIGUOUS", "EMPTY").contains(status.toUpperCase()))
+                || (set != null && status != null && !status.equalsIgnoreCase(
+                        set.isEmpty() ? "EMPTY" : set.size() == 1 ? "SINGLETON" : "AMBIGUOUS"))
+                || (set != null && response.getIsAmbiguous() != null
+                        && response.getIsAmbiguous() != (set.size() != 1))
+                || (set != null && new java.util.HashSet<>(set).size() != set.size());
+        if (!expectedRequestId.equals(response.getRequestId())
+                || !expectedFeatureSpec.equals(response.getFeatureSpecVersion())
+                || response.getModelName() == null || response.getModelName().isBlank()
+                || response.getModelVersion() == null || response.getModelVersion().isBlank()
+                || (label != null && !"FRAUD".equals(label) && !"LEGITIMATE".equals(label))
+                || probability == null || !Double.isFinite(probability) || probability < 0.0 || probability > 1.0
+                || (uncertainty != null && (!Double.isFinite(uncertainty) || uncertainty < 0.0 || uncertainty > 1.0))
+                || inferenceMs == null || !Double.isFinite(inferenceMs) || inferenceMs < 0.0
+                || invalidConformal) {
+            log.warn("[ML] Invalid prediction response for requestId={} (responseId={}, spec={}, probability={}, uncertainty={}, conformalStatus={})",
+                    expectedRequestId, response.getRequestId(), response.getFeatureSpecVersion(), probability,
+                    uncertainty, status);
+            return null;
         }
         return response;
     }
@@ -242,7 +283,7 @@ public class MlPredictionClient {
 
             log.debug("[ML-SHAP] POST {} requestId={} featureCount={}", path, requestId, features.size());
 
-            MlExplanationResponse response = restClient.post()
+            MlExplanationResponse response = explainRestClient.post()
                     .uri(mlBaseUrl + path)
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(body)

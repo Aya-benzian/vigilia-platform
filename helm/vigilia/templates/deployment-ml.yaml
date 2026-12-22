@@ -21,13 +21,21 @@ spec:
       labels:
         app: ml-serving
     spec:
+      {{ include "vigilia.podSecurityContext" . | nindent 6 }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
       {{- if .Values.global.imagePullSecret }}
       imagePullSecrets:
         - name: {{ .Values.global.imagePullSecret }}
       {{- end }}
       containers:
         - name: ml-serving
-          image: "{{ .Values.global.imageRegistry }}/{{ .Values.mlServing.image }}:{{ .Values.global.imageTag }}"
+          {{ include "vigilia.containerSecurityContext" . | nindent 10 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          image: "{{ .Values.global.imageRegistry }}/{{ .Values.mlServing.image }}:{{ include "vigilia.imageTag" . }}"
           imagePullPolicy: {{ .Values.global.imagePullPolicy }}
           ports:
             - containerPort: {{ .Values.mlServing.port }}
@@ -75,13 +83,29 @@ spec:
       labels:
         app: frontend
     spec:
+      {{ include "vigilia.podSecurityContext" . | nindent 6 }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: nginx-cache
+          emptyDir: {}
+        - name: nginx-run
+          emptyDir: {}
       {{- if .Values.global.imagePullSecret }}
       imagePullSecrets:
         - name: {{ .Values.global.imagePullSecret }}
       {{- end }}
       containers:
         - name: frontend
-          image: "{{ .Values.global.imageRegistry }}/{{ .Values.frontend.image }}:{{ .Values.global.imageTag }}"
+          {{ include "vigilia.containerSecurityContext" . | nindent 10 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: nginx-cache
+              mountPath: /var/cache/nginx
+            - name: nginx-run
+              mountPath: /var/run
+          image: "{{ .Values.global.imageRegistry }}/{{ .Values.frontend.image }}:{{ include "vigilia.imageTag" . }}"
           imagePullPolicy: {{ .Values.global.imagePullPolicy }}
           ports:
             - containerPort: {{ .Values.frontend.port }}
@@ -129,8 +153,24 @@ spec:
       labels:
         app: postgres
     spec:
+      {{ include "vigilia.podSecurityContext" . | nindent 6 }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: postgres-data
+          emptyDir: {}
+        - name: postgres-run
+          emptyDir: {}
       containers:
         - name: postgres
+          {{ include "vigilia.containerSecurityContext" . | nindent 10 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: postgres-data
+              mountPath: /var/lib/postgresql/data
+            - name: postgres-run
+              mountPath: /run/postgresql
           image: "{{ .Values.postgres.image }}:{{ .Values.postgres.imageTag }}"
           imagePullPolicy: {{ .Values.global.imagePullPolicy }}
           ports:

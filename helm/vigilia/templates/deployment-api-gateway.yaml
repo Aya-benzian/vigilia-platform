@@ -21,13 +21,21 @@ spec:
       labels:
         app: api-gateway
     spec:
+      {{ include "vigilia.podSecurityContext" . | nindent 6 }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
       {{- if .Values.global.imagePullSecret }}
       imagePullSecrets:
         - name: {{ .Values.global.imagePullSecret }}
       {{- end }}
       containers:
         - name: api-gateway
-          image: "{{ .Values.global.imageRegistry }}/{{ .Values.apiGateway.image }}:{{ .Values.global.imageTag }}"
+          {{ include "vigilia.containerSecurityContext" . | nindent 10 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          image: "{{ .Values.global.imageRegistry }}/{{ .Values.apiGateway.image }}:{{ include "vigilia.imageTag" . }}"
           imagePullPolicy: {{ .Values.global.imagePullPolicy }}
           ports:
             - containerPort: {{ .Values.apiGateway.port }}

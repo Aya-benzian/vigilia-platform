@@ -1,0 +1,25 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "https://github.com/Aya-benzian/vigilia-platform/security/vex/CVE-2026-47890",
+  "author": "Vigilia Platform maintainers",
+  "timestamp": "2026-12-22T13:30:00Z",
+  "version": 1,
+  "statements": [
+    {
+      "vulnerability": {
+        "name": "CVE-2026-47890"
+      },
+      "products": [
+        {
+          "@id": "pkg:maven/org.springframework/spring-webmvc@6.2.19"
+        },
+        {
+          "@id": "pkg:maven/org.springframework/spring-webflux@6.2.19"
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "The advisory requires Server-Sent Events rendered with view fragments and attacker-controlled streamed data. No backend service defines an SSE endpoint or renders view fragments, so the vulnerable path is not reachable in this application. Reassess this statement if SSE or fragment rendering is introduced."
+    }
+  ]
+}

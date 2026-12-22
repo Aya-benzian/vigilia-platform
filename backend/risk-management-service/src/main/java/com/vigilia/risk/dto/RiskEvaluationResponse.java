@@ -1,6 +1,7 @@
 package com.vigilia.risk.dto;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 public class RiskEvaluationResponse {
@@ -11,8 +12,13 @@ public class RiskEvaluationResponse {
     private Double fraudProbability;
     private Double uncertainty;
     private String modelVersion;
+    private String featureSpecVersion;
     private String decisionReason;
     private Instant evaluatedAt;
+    private List<ShapContribution> shapValues;
+    private List<String> predictionSet;
+    private String conformalStatus;
+    private Boolean isAmbiguous;
 
     public RiskEvaluationResponse() {}
 
@@ -45,9 +51,24 @@ public class RiskEvaluationResponse {
     public String getModelVersion() { return modelVersion; }
     public void setModelVersion(String modelVersion) { this.modelVersion = modelVersion; }
 
+    public String getFeatureSpecVersion() { return featureSpecVersion; }
+    public void setFeatureSpecVersion(String featureSpecVersion) { this.featureSpecVersion = featureSpecVersion; }
+
     public String getDecisionReason() { return decisionReason; }
     public void setDecisionReason(String decisionReason) { this.decisionReason = decisionReason; }
 
     public Instant getEvaluatedAt() { return evaluatedAt; }
     public void setEvaluatedAt(Instant evaluatedAt) { this.evaluatedAt = evaluatedAt; }
+
+    public List<ShapContribution> getShapValues() { return shapValues; }
+    public void setShapValues(List<ShapContribution> shapValues) { this.shapValues = shapValues; }
+
+    public List<String> getPredictionSet() { return predictionSet; }
+    public void setPredictionSet(List<String> predictionSet) { this.predictionSet = predictionSet; }
+
+    public String getConformalStatus() { return conformalStatus; }
+    public void setConformalStatus(String conformalStatus) { this.conformalStatus = conformalStatus; }
+
+    public Boolean getIsAmbiguous() { return isAmbiguous; }
+    public void setIsAmbiguous(Boolean isAmbiguous) { this.isAmbiguous = isAmbiguous; }
 }

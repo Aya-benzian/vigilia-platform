@@ -22,6 +22,10 @@ public interface ReviewCaseRepository extends JpaRepository<ReviewCaseEntity, UU
     @EntityGraph(attributePaths = {"riskEvaluation"})
     Optional<ReviewCaseEntity> findByTransactionId(UUID transactionId);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT rc FROM ReviewCaseEntity rc WHERE rc.transactionId = :transactionId")
+    Optional<ReviewCaseEntity> findByTransactionIdForUpdate(@Param("transactionId") UUID transactionId);
+
     /** Pessimistic lock for analyst claim to avoid concurrent assignment. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT rc FROM ReviewCaseEntity rc WHERE rc.id = :id")
@@ -53,6 +57,12 @@ public interface ReviewCaseRepository extends JpaRepository<ReviewCaseEntity, UU
 
     @Query("SELECT COUNT(rc) FROM ReviewCaseEntity rc WHERE rc.status IN ('OPEN', 'CLAIMED') AND rc.slaDueAt < :now")
     long countOverdueCases(@Param("now") Instant now);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT rc FROM ReviewCaseEntity rc WHERE rc.status = 'CLAIMED' AND rc.assignedAnalystId IS NOT NULL "
+            + "AND rc.slaPausedAt IS NULL AND rc.slaDueAt <= :now AND rc.slaExpiredNotifiedAt IS NULL "
+            + "AND rc.slaExpiryAlertSuppressedAt IS NULL")
+    List<ReviewCaseEntity> findExpiredUnnotifiedAssignedCasesForUpdate(@Param("now") Instant now);
 
     long countByStatusAndResolvedAtGreaterThanEqual(String status, Instant start);
 

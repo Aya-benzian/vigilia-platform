@@ -74,10 +74,13 @@ jobs:
 
       - name: Run Trivy filesystem scan
         uses: aquasecurity/trivy-action@v0.36.0
+        env:
+          TRIVY_VEX: security/vex/openvex.json
         with:
           scan-type: fs
           scan-ref: .
           format: table
+          exit-code: 1
           severity: CRITICAL,HIGH
           ignore-unfixed: true   # skip CVEs with no fix available yet
           trivyignores: .trivyignore
@@ -85,11 +88,16 @@ jobs:
       - name: Generate Trivy filesystem SARIF report
         uses: aquasecurity/trivy-action@v0.36.0
         if: always()
+        env:
+          TRIVY_VEX: security/vex/openvex.json
         with:
           scan-type: fs
           scan-ref: .
           format: sarif
           output: trivy-fs.sarif
+          # SARIF includes findings at every severity; the table scan above is
+          # the enforcement gate for CRITICAL and HIGH vulnerabilities.
+          exit-code: 0
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           trivyignores: .trivyignore
@@ -120,6 +128,7 @@ jobs:
           scan-type: config
           scan-ref: .
           format: table
+          exit-code: 1
           severity: CRITICAL,HIGH
           trivyignores: .trivyignore
           # Paths scanned automatically: all Dockerfiles, docker-compose.yml,
@@ -133,6 +142,9 @@ jobs:
           scan-ref: .
           format: sarif
           output: trivy-config.sarif
+          # SARIF includes findings at every severity; the table scan above is
+          # the enforcement gate for CRITICAL and HIGH misconfigurations.
+          exit-code: 0
           severity: CRITICAL,HIGH
           trivyignores: .trivyignore
 

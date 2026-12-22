@@ -55,7 +55,7 @@ public class OutboxEventRelayService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void configureNotificationClient(
             RestClient.Builder builder,
-            @Value("${notification.service.url:http://localhost:8085}") String notificationServiceUrl) {
+            @Value("${notification.service.url:http://notification-service:8085}") String notificationServiceUrl) {
         if (builder != null && notificationServiceUrl != null && !notificationServiceUrl.isBlank()) {
             SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
             factory.setConnectTimeout(Duration.ofSeconds(3));

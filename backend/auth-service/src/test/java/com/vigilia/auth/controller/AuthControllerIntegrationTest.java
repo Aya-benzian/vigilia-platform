@@ -26,6 +26,7 @@ import java.util.UUID;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -76,6 +77,30 @@ class AuthControllerIntegrationTest {
                 .andExpect(jsonPath("$.data.accessToken").value("mocked-access-token"))
                 .andExpect(jsonPath("$.data.role").value("CUSTOMER"))
                 .andExpect(jsonPath("$.data.email").value("sara@example.com"));
+    }
+
+    @Test
+    void passwordResetEndpointsKeepRequestEnumerationSafeAndDelegateOperations() throws Exception {
+        when(authService.isPasswordResetTokenValid("reset-token")).thenReturn(true);
+
+        mockMvc.perform(post("/api/v1/auth/password-reset/request")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"sara@example.com\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.meta.message").value("If an account exists for this email, a secure reset link has been sent."));
+
+        mockMvc.perform(get("/api/v1/auth/password-reset/validate").param("token", "reset-token"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.valid").value(true));
+
+        mockMvc.perform(post("/api/v1/auth/password-reset/confirm")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"token\":\"reset-token\",\"password\":\"A-very-strong-password\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.meta.message").value("Password reset successfully."));
+
+        org.mockito.Mockito.verify(authService).requestPasswordReset("sara@example.com");
+        org.mockito.Mockito.verify(authService).resetPassword("reset-token", "A-very-strong-password");
     }
 
     @Test
@@ -168,6 +193,61 @@ class AuthControllerIntegrationTest {
                         .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.keys[0].kid").value(org.hamcrest.Matchers.startsWith("vigilia-key-1-")));
+    }
+
+    @Test
+    @DisplayName("PATCH /api/v1/auth/me/email - Update authenticated user's login email")
+    void testUpdateMyEmail() throws Exception {
+        UUID userId = UUID.randomUUID();
+        AuthResponse response = new AuthResponse(
+                "updated-access-token", null, 900L, userId, "new@example.com", "CUSTOMER");
+        when(authService.updateCurrentUserEmail(any(), any())).thenReturn(response);
+        String token = jwtTokenProvider.generateAccessToken(userId, "old@example.com", "CUSTOMER");
+
+        mockMvc.perform(patch("/api/v1/auth/me/email")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"new@example.com\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.email").value("new@example.com"))
+                .andExpect(jsonPath("$.data.accessToken").value("updated-access-token"));
+    }
+
+    @Test
+    @DisplayName("PATCH /api/v1/auth/me/email - Reject invalid email")
+    void testUpdateMyEmailRejectsInvalidEmail() throws Exception {
+        UUID userId = UUID.randomUUID();
+        String token = jwtTokenProvider.generateAccessToken(userId, "old@example.com", "CUSTOMER");
+
+        mockMvc.perform(patch("/api/v1/auth/me/email")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"invalid-email\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    void updatesFullNameAndAllowsAdminToProvisionMerchantRole() throws Exception {
+        UUID userId = UUID.randomUUID();
+        UserSummaryDto summary = new UserSummaryDto(userId, "sara@example.com", "MERCHANT", true, java.time.Instant.now());
+        summary.setFullName("Sara Noor");
+        when(authService.updateCurrentUserFullName(userId, "Sara Noor")).thenReturn(summary);
+        when(authService.grantMerchantRole(userId)).thenReturn(summary);
+        String customerToken = jwtTokenProvider.generateAccessToken(userId, "sara@example.com", "CUSTOMER");
+        String adminToken = jwtTokenProvider.generateAccessToken(UUID.randomUUID(), "admin@example.com", "ADMIN");
+
+        mockMvc.perform(patch("/api/v1/auth/me/name")
+                        .header("Authorization", "Bearer " + customerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\"Sara Noor\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.fullName").value("Sara Noor"));
+
+        mockMvc.perform(post("/api/v1/auth/admin/users/" + userId + "/merchant-role")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.role").value("MERCHANT"));
     }
 
     @Test

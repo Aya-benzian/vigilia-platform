@@ -117,7 +117,7 @@ class CustomerSidebar extends HTMLElement {
         <div class="sidebar-top-section">
           <!-- Vigilia Brand in Sidebar -->
           <div class="sidebar-brand">
-            <a href="overview.html" class="brand-link">
+            <a href="/" class="brand-link">
               <img src="${logoUrl}" alt="Vigilia Logo" class="brand-logo-img" />
               <span class="brand-name">Vigilia</span>
             </a>

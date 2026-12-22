@@ -161,6 +161,21 @@ class PurchaseFeatureCalculatorTest {
     }
 
     @Test
+    @DisplayName("Amount rounding: sends the two-decimal transaction amount without cent drift")
+    void amountWithCentsIsPreservedInMlFeatures() {
+        RiskEvaluationRequest req = buildRequest("M-CENTS", 48.8566, 2.3522, 48.8600, 2.3500);
+        req.setAmount(new BigDecimal("12.34"));
+        when(activityRepository.findPurchaseHistoryBefore(eq(req.getCustomerId()), any()))
+                .thenReturn(List.of());
+
+        Map<String, Object> features = calculator.compute(req);
+
+        assertThat(features.get("amount")).isEqualTo(12.34);
+        assertThat(features.get("customer_avg_amount")).isEqualTo(0.0);
+        assertThat(features.get("amount_to_avg_ratio")).isEqualTo(12.34);
+    }
+
+    @Test
     @DisplayName("Compatibility: null, empty, or blank merchantCategory normalizes to 'unknown' (prevents M2 HTTP 422)")
     void normalizesNullEmptyAndBlankMerchantCategoryToUnknown() {
         when(activityRepository.findPurchaseHistoryBefore(any(), any())).thenReturn(List.of());
@@ -179,5 +194,25 @@ class PurchaseFeatureCalculatorTest {
         RiskEvaluationRequest paddedReq = buildRequest("M-CAT-TRIM", 48.8566, 2.3522, 48.8600, 2.3500);
         paddedReq.setMerchantCategory("  groceries  ");
         assertThat(calculator.compute(paddedReq).get("merchant_category")).isEqualTo("groceries");
+    }
+
+    @Test
+    @DisplayName("Cas limites: montants decimaux, population negative et coordonnees non finies restent finis sans NaN")
+    void edgeCases_decimalAmountsNegativeCityPopAndNonFiniteCoords_stayFinite() {
+        when(activityRepository.findPurchaseHistoryBefore(any(), any())).thenReturn(List.of());
+
+        RiskEvaluationRequest req = buildRequest("   ", Double.NaN, 2.3522, 48.8600, 2.3500);
+        req.setAmount(new BigDecimal("19.995"));
+        req.setCityPopulation(-500);
+
+        Map<String, Object> f = calculator.compute(req);
+
+        assertThat(f).hasSize(29);
+        assertThat((Double) f.get("amount")).isCloseTo(19.995, offset(1e-9));
+        assertThat((Double) f.get("log_amount")).isCloseTo(Math.log1p(19.995), offset(1e-9));
+        assertThat((Double) f.get("city_pop_log")).isEqualTo(0.0);
+        assertThat((Double) f.get("distance_home_merchant_km")).isEqualTo(0.0);
+        assertThat(f.get("merchant_visit_count")).isEqualTo(0);
+        assertThat(f.get("is_new_merchant")).isEqualTo(1);
     }
 }

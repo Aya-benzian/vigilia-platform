@@ -131,10 +131,27 @@
             <span>High Value (&ge; €1,000)</span>
             <span class="rq-tab-count" id="countHighValue">0</span>
           </button>
+
+          <button class="rq-tab-btn" id="tabReportedRejections" data-tab="reported_rejections" type="button" role="tab" aria-selected="false">
+            <span>Reported Rejections</span>
+            <span class="rq-tab-count" id="countReportedRejections">0</span>
+          </button>
         </div>
 
+        <section class="rq-reported-card" id="rqReportedRejectionsCard" hidden aria-label="Rejected transactions reported by customers">
+          <header class="rq-reported-header">
+            <div>
+              <h2>Reported rejected transactions</h2>
+              <p>Open customer reports for rejected transactions. Reopening reserves the funds again before adding the transaction to the review queue.</p>
+            </div>
+          </header>
+          <div class="rq-reported-list" id="rqReportedRejectionsList">
+            <div class="rq-reported-state">Loading open customer reports…</div>
+          </div>
+        </section>
+
         <!-- 4. Filter & Controls Bar -->
-        <section class="rq-filter-bar">
+        <section class="rq-filter-bar" id="rqFilterBar">
           <div class="rq-search-box">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
               <circle cx="11" cy="11" r="8"></circle>

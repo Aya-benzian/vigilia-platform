@@ -11,6 +11,7 @@ import java.util.UUID;
 
 public interface ReviewCustomerInteractionRepository extends JpaRepository<ReviewCustomerInteractionEntity, UUID> {
     List<ReviewCustomerInteractionEntity> findByCustomerIdOrderByCreatedAtDesc(UUID customerId);
+    List<ReviewCustomerInteractionEntity> findByInteractionTypeOrderByCreatedAtDesc(String type);
     List<ReviewCustomerInteractionEntity> findByInteractionTypeAndStatusOrderByCreatedAtDesc(String type, String status);
     List<ReviewCustomerInteractionEntity> findByAnalystIdOrderByCreatedAtDesc(UUID analystId);
     boolean existsByCaseIdAndInteractionTypeAndStatus(UUID caseId, String interactionType, String status);

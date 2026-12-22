@@ -53,22 +53,30 @@ All platform infrastructure (8 application microservices, PostgreSQL, Prometheus
 > ```bash
 > cp .env.example .env
 > ```
-> Ensure `VIGILIA_INTERNAL_SERVICE_TOKEN` is set to a shared secret in `.env` (used by `risk-management-service` and `transaction-service`; `transaction-service` refuses to start in non-dev/test profiles if blank).
+> Replace every `change_me_*` value in `.env` with a unique secret before starting the stack. This includes `POSTGRES_PASSWORD`, `JWT_SECRET`, `ML_SERVING_ADMIN_API_KEY`, `VIGILIA_INTERNAL_SERVICE_TOKEN`, `GF_SECURITY_ADMIN_PASSWORD`, and `MLFLOW_DB_PASSWORD`. Compose now fails early if a required secret is missing.
 
 Once `.env` is created, run:
 
 ```bash
-# Build and launch all 13 containers in detached mode
+# Build and launch the platform in detached mode
 docker compose up -d --build
 
 # Verify that all containers are healthy and running
 docker compose ps
+
+# Check ML Serving readiness after its model has loaded
+curl -fsS http://localhost:8000/health/ready
+
+# Verify the six mounted PCA, t-SNE, and UMAP JSON artifacts
+docker compose exec ml-serving sh -c 'find "$VISUALIZATION_DATA_DIR" -maxdepth 1 -type f -name "*.json" | sort'
 ```
 
 To shut down the platform:
 ```bash
 docker compose down
 ```
+
+The local demo merchant account is `merchant@vigilia.ma` with the shared seed password `Vigilia2026!`. It is intended for local presentations only. Sign in to open the merchant payments dashboard at `/merchant/dashboard.html`.
 
 ## Start Here
 

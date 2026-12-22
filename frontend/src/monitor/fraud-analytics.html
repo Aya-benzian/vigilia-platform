@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vigilia — Fraud Analytics</title>
+  <link rel="icon" type="image/png" href="../favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/variables.css" />
+  <link rel="stylesheet" href="/css/layout.css" />
+  <link rel="stylesheet" href="/css/dashboard.css" />
+  <style>
+    .fraud-page { display:grid; gap:22px; max-width:1600px; margin:0 auto; }
+    .fraud-hero { display:flex; align-items:flex-end; justify-content:space-between; gap:22px; flex-wrap:wrap; }
+    .fraud-hero h1 { margin:8px 0 0; color:var(--stage-text-primary,#0f172a); font-size:clamp(26px,3vw,36px); font-weight:700; letter-spacing:-.045em; }
+    .fraud-hero p { margin:7px 0 0; color:var(--stage-text-muted,#64748b); font-size:14px; }
+    .fraud-toolbar { display:flex; align-items:center; gap:9px; flex-wrap:wrap; }
+    .fraud-control { min-height:40px; border:1px solid #dbe3ed; border-radius:10px; background:#fff; color:#334155; padding:0 12px; font:inherit; font-size:13px; box-shadow:0 1px 2px rgba(15,23,42,.025); }
+    .fraud-control:focus { outline:none; border-color:#c67a52; box-shadow:0 0 0 3px rgba(198,122,82,.13); }
+    .fraud-refresh { display:inline-flex; align-items:center; justify-content:center; gap:8px; cursor:pointer; font-weight:650; }
+    .fraud-refresh:hover { border-color:#cbd5e1; background:#f8fafc; }
+    .fraud-refresh:disabled { cursor:wait; opacity:.65; }
+    .fraud-summary { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; }
+    .fraud-summary-card { display:flex; min-height:108px; align-items:center; gap:14px; padding:18px 20px; border:1px solid var(--stage-card-border,rgba(226,232,240,.85)); border-radius:16px; background:#fff; box-shadow:var(--stage-shadow,0 4px 16px -2px rgba(15,23,42,.04)); }
+    .fraud-summary-icon { display:grid; width:42px; height:42px; flex:0 0 42px; place-items:center; border-radius:12px; }
+    .fraud-summary-icon svg { width:19px; height:19px; }
+    .tone-blue .fraud-summary-icon { color:#1d4ed8; background:#eff6ff; }
+    .tone-red .fraud-summary-icon { color:#b91c1c; background:#fef2f2; }
+    .tone-copper .fraud-summary-icon { color:#b85f37; background:#faf5f0; }
+    .tone-amber .fraud-summary-icon { color:#b45309; background:#fffbeb; }
+    .fraud-summary-copy { display:grid; min-width:0; gap:5px; }
+    .fraud-summary-label { color:#64748b; font-size:12px; font-weight:600; }
+    .fraud-summary-value { color:#0f172a; font-size:24px; font-weight:700; line-height:1.1; letter-spacing:-.035em; font-variant-numeric:tabular-nums; }
+    .fraud-summary-note { color:#94a3b8; font-size:11px; }
+    .fraud-grid { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(300px,.85fr); gap:16px; align-items:stretch; }
+    .fraud-card { min-width:0; overflow:hidden; border:1px solid var(--stage-card-border,rgba(226,232,240,.85)); border-radius:16px; background:#fff; box-shadow:var(--stage-shadow,0 4px 16px -2px rgba(15,23,42,.04)); }
+    .fraud-card-head { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:18px 20px; border-bottom:1px solid #eef2f7; }
+    .fraud-card-title { display:flex; align-items:center; gap:10px; color:#0f172a; font-size:15px; font-weight:650; }
+    .fraud-card-subtitle { margin:5px 0 0; color:#94a3b8; font-size:11px; }
+    .fraud-card-body { display:grid; gap:14px; padding:18px 20px 20px; }
+    .decision-row { display:grid; grid-template-columns:minmax(115px,1fr) minmax(80px,1.6fr) auto; align-items:center; gap:12px; }
+    .decision-name { color:#334155; font-size:12px; font-weight:600; }
+    .decision-track { height:8px; overflow:hidden; border-radius:999px; background:#f1f5f9; }
+    .decision-fill { height:100%; border-radius:inherit; transition:width .25s ease; }
+    .decision-approved { background:linear-gradient(90deg,#06b6d4,#10b981); }
+    .decision-review { background:#f59e0b; }
+    .decision-blocked { background:#ef4444; }
+    .decision-value { min-width:74px; color:#0f172a; text-align:right; font-size:12px; font-weight:650; font-variant-numeric:tabular-nums; }
+    .fraud-total-row { display:flex; justify-content:space-between; gap:12px; margin-top:2px; padding-top:14px; border-top:1px solid #eef2f7; color:#64748b; font-size:12px; }
+    .fraud-total-row strong { color:#0f172a; font-variant-numeric:tabular-nums; }
+    .model-list { display:grid; gap:11px; padding:16px; }
+    .model-row { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:15px 16px; border:1px solid #edf1f6; border-radius:12px; background:#fbfcfe; }
+    .model-meta { display:grid; gap:4px; }
+    .model-name { color:#0f172a; font-size:13px; font-weight:650; }
+    .model-kind { color:#94a3b8; font-size:11px; }
+    .model-rate { color:#0f172a; font-family:var(--font-mono)!important; font-size:20px; font-weight:700; font-variant-numeric:tabular-nums; }
+    .model-rate small { color:#64748b; font-family:var(--font-sans); font-size:11px; font-weight:600; }
+    .fraud-message { margin:0 20px 18px; padding:14px 16px; border:1px solid #e2e8f0; border-radius:11px; background:#f8fafc; color:#64748b; font-size:12px; line-height:1.5; }
+    .fraud-message strong { display:block; margin-bottom:4px; color:#0f172a; font-size:13px; }
+    .fraud-message.error { border-color:#fecaca; background:#fef2f2; color:#991b1b; }
+    .fraud-message.error strong { color:#b91c1c; }
+    .fraud-empty { margin:16px 20px 20px; padding:30px 20px; border:1px dashed #cbd5e1; border-radius:12px; background:#fbfcfe; color:#64748b; text-align:center; }
+    .fraud-empty strong { display:block; margin-bottom:5px; color:#0f172a; font-size:14px; }
+    [hidden] { display:none!important; }
+    @media(max-width:1100px) { .fraud-summary { grid-template-columns:repeat(2,minmax(0,1fr)); } .fraud-grid { grid-template-columns:1fr; } .fraud-hero { align-items:flex-start; } }
+    @media(max-width:700px) { .fraud-page { gap:17px; } .fraud-toolbar { width:100%; } .fraud-toolbar .fraud-control { flex:1 1 auto; } .fraud-summary { gap:10px; } .fraud-summary-card { min-height:92px; gap:10px; padding:14px; } .fraud-summary-icon { width:36px; height:36px; flex-basis:36px; } .fraud-summary-value { font-size:21px; } .fraud-card-head { align-items:flex-start; flex-direction:column; padding:16px; } .fraud-card-body { padding:16px; } .decision-row { grid-template-columns:minmax(100px,1fr) minmax(48px,1fr) auto; gap:8px; } }
+    @media(max-width:420px) { .fraud-summary { grid-template-columns:1fr; } .fraud-summary-card { min-height:78px; } .decision-row { grid-template-columns:1fr auto; } .decision-track { grid-column:1/-1; grid-row:2; } }
+  </style>
+  <script>
+    (function() {
+      try {
+        var token = localStorage.getItem('vigilia_token') || sessionStorage.getItem('vigilia_token');
+        if (!token) window.location.replace('/login.html?redirect=' + encodeURIComponent(window.location.pathname));
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <div class="app-shell">
+    <vigilia-sidebar active="fraud-analytics" workspace="MONITOR WORKSPACE"></vigilia-sidebar>
+    <div class="app-main-wrapper">
+      <vigilia-top-navbar search-placeholder="Search fraud analytics..."></vigilia-top-navbar>
+      <main class="main-stage">
+        <div class="fraud-page">
+          <header class="fraud-hero">
+            <div>
+              <span class="hero-observability-pill">RISK INTELLIGENCE</span>
+              <h1>Fraud Analytics</h1>
+              <p>Fraud decisions, review workload, and model performance.</p>
+            </div>
+            <div class="fraud-toolbar">
+              <button class="fraud-control fraud-refresh" id="refreshFraud" type="button" aria-label="Refresh fraud analytics">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9a7 7 0 0 1 11.7-2L20 12M4 12l2.7 5a7 7 0 0 0 11.7-2"/></svg>Refresh
+              </button>
+            </div>
+          </header>
+
+          <section class="fraud-summary" aria-label="Fraud summary">
+            <article class="fraud-summary-card tone-blue"><span class="fraud-summary-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 9h8M8 13h5M8 17h3"/></svg></span><div class="fraud-summary-copy"><span class="fraud-summary-label">Transactions evaluated</span><strong class="fraud-summary-value" id="evaluatedTotal">—</strong></div></article>
+            <article class="fraud-summary-card tone-red"><span class="fraud-summary-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 2.8 19a1.5 1.5 0 0 0 1.3 2.2h15.8a1.5 1.5 0 0 0 1.3-2.2L12 3Z"/><path d="M12 9v5m0 3h.01"/></svg></span><div class="fraud-summary-copy"><span class="fraud-summary-label">Block rate</span><strong class="fraud-summary-value" id="blockRate">—</strong></div></article>
+            <article class="fraud-summary-card tone-copper"><span class="fraud-summary-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6m0-6-6 6"/></svg></span><div class="fraud-summary-copy"><span class="fraud-summary-label">False positive rate</span><strong class="fraud-summary-value" id="falsePositiveRate">—</strong><span class="fraud-summary-note">Not exposed by current API</span></div></article>
+            <article class="fraud-summary-card tone-amber"><span class="fraud-summary-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg></span><div class="fraud-summary-copy"><span class="fraud-summary-label">Cases pending review</span><strong class="fraud-summary-value" id="pendingTotal">—</strong></div></article>
+          </section>
+
+          <div class="fraud-grid">
+            <section class="fraud-card" aria-label="Fraud decision distribution">
+              <div class="fraud-card-head"><div><div class="fraud-card-title">Fraud Decision Distribution</div><p class="fraud-card-subtitle">Counts and rates returned by the risk stats API</p></div></div>
+              <div class="fraud-card-body" id="decisionDistribution">
+                <div class="decision-row"><span class="decision-name">Auto-Approved</span><div class="decision-track"><div class="decision-fill decision-approved" id="approvedFill"></div></div><span class="decision-value" id="approvedDecision">—</span></div>
+                <div class="decision-row"><span class="decision-name">Pending Review</span><div class="decision-track"><div class="decision-fill decision-review" id="reviewFill"></div></div><span class="decision-value" id="reviewDecision">—</span></div>
+                <div class="decision-row"><span class="decision-name">Blocked Suspicious</span><div class="decision-track"><div class="decision-fill decision-blocked" id="blockedFill"></div></div><span class="decision-value" id="blockedDecision">—</span></div>
+                <div class="fraud-total-row"><span>Total evaluated</span><strong id="distributionTotal">—</strong></div>
+              </div>
+              <div class="fraud-empty" id="fraudEmpty" hidden><strong>No transactions evaluated yet</strong>Decision distribution will appear after the first evaluation.</div>
+              <div class="fraud-message error" id="fraudError" role="alert" hidden><strong>Could not load fraud analytics</strong><span id="fraudErrorText">Check the risk management and transaction services, then try again.</span></div>
+              <div class="fraud-message" id="fraudLoading" role="status"><strong>Loading fraud analytics…</strong>Fetching the latest available risk and model statistics.</div>
+            </section>
+
+            <section class="fraud-card" aria-label="Model performance">
+              <div class="fraud-card-head"><div><div class="fraud-card-title">Model Performance</div><p class="fraud-card-subtitle">Pass rates from transaction stats</p></div></div>
+              <div class="model-list">
+                <article class="model-row"><div class="model-meta"><span class="model-name">Purchase Model</span><span class="model-kind">Purchase transactions</span></div><div class="model-rate" id="purchasePassRate">—</div></article>
+                <article class="model-row"><div class="model-meta"><span class="model-name">Transfer Model</span><span class="model-kind">Transfer transactions</span></div><div class="model-rate" id="transferPassRate">—</div></article>
+              </div>
+            </section>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script type="module" src="../js/auth.js"></script>
+  <script type="module" src="../js/api-client.js"></script>
+  <script type="module" src="../js/components/monitor/top-navbar.js"></script>
+  <script type="module" src="../js/components/monitor/sidebar.js"></script>
+  <script type="module" src="../js/monitor-api.js"></script>
+  <script type="module" src="../js/monitor-alert-count.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const refreshButton = document.getElementById('refreshFraud');
+      const loading = document.getElementById('fraudLoading');
+      const error = document.getElementById('fraudError');
+      const empty = document.getElementById('fraudEmpty');
+      const distribution = document.getElementById('decisionDistribution');
+      const periodNote = document.getElementById('fraudPeriodNote');
+      const finite = value => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value));
+      const formatCount = value => finite(value) ? Number(value).toLocaleString('en-US') : '—';
+      const formatRate = value => finite(value) ? `${Number(value).toFixed(1)}%` : '—';
+      const renderDecision = (count, rate, valueId, fillId) => {
+        document.getElementById(valueId).textContent = finite(count) && finite(rate)
+          ? `${formatCount(count)} · ${formatRate(rate)}`
+          : '—';
+        const fill = document.getElementById(fillId);
+        if (finite(count) && finite(rate)) {
+          fill.style.width = `${Math.max(0, Math.min(100, Number(rate)))}%`;
+          fill.hidden = false;
+        } else {
+          fill.hidden = true;
+        }
+      };
+      const load = async (refreshAlertBadge = false) => {
+        loading.hidden = false; error.hidden = true; empty.hidden = true; refreshButton.disabled = true;
+        if (refreshAlertBadge) window.VigiliaMonitorAlertCount?.refresh();
+        try {
+          const api = window.VigiliaMonitorAPI;
+          if (!api?.fetchRiskStats || !api?.fetchTransactionStats) throw new Error('Monitor API is not available.');
+          const [riskStats, transactionStats] = await Promise.all([api.fetchRiskStats(), api.fetchTransactionStats()]);
+          const statsErrors = api.statsErrors || {};
+          const sourceErrors = [];
+          if (!riskStats) sourceErrors.push(`risk stats: ${statsErrors.risk || 'request failed'}`);
+          if (!transactionStats) sourceErrors.push(`transaction stats: ${statsErrors.transactions || 'request failed'}`);
+
+          document.getElementById('evaluatedTotal').textContent = formatCount(riskStats?.totalEvaluated);
+          document.getElementById('blockRate').textContent = formatRate(riskStats?.rejectedPct);
+          document.getElementById('falsePositiveRate').textContent = '—';
+          document.getElementById('pendingTotal').textContent = formatCount(riskStats?.pendingReviewCount);
+          document.getElementById('distributionTotal').textContent = formatCount(riskStats?.totalEvaluated);
+          renderDecision(riskStats?.approvedCount, riskStats?.approvedPct, 'approvedDecision', 'approvedFill');
+          renderDecision(riskStats?.pendingReviewCount, riskStats?.pendingReviewPct, 'reviewDecision', 'reviewFill');
+          renderDecision(riskStats?.rejectedCount, riskStats?.rejectedPct, 'blockedDecision', 'blockedFill');
+
+          document.getElementById('purchasePassRate').textContent = finite(transactionStats?.purchasePassRate) ? `${Number(transactionStats.purchasePassRate).toFixed(1)}%` : '—';
+          document.getElementById('transferPassRate').textContent = finite(transactionStats?.transferPassRate) ? `${Number(transactionStats.transferPassRate).toFixed(1)}%` : '—';
+          const noEvaluations = finite(riskStats?.totalEvaluated) && Number(riskStats.totalEvaluated) === 0;
+          empty.hidden = !noEvaluations;
+          distribution.hidden = noEvaluations;
+          if (noEvaluations) empty.hidden = false;
+          if (sourceErrors.length) {
+            document.getElementById('fraudErrorText').textContent = `Could not load all fraud analytics (${sourceErrors.join('; ')}).`;
+            error.hidden = false;
+          }
+        } catch (err) {
+          document.getElementById('fraudErrorText').textContent = err?.message || 'Check the risk management and transaction services, then try again.';
+          error.hidden = false;
+        } finally {
+          loading.hidden = true;
+          refreshButton.disabled = false;
+        }
+      };
+      refreshButton.addEventListener('click', () => load(true));
+      load();
+    });
+  </script>
+</body>
+</html>

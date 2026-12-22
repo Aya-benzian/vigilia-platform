@@ -27,7 +27,7 @@
 19. [Session 4 Progress Log — Phase 2 Optuna Tuning Complete & Frozen Parameters](#19-session-4-progress-log--phase-2-optuna-tuning-complete--frozen-parameters-2026-10-18)
 20. [Session 5 Progress Log — Phases 3–7 Complete: Full Training Pipeline, Champion Elected & MLflow Registry](#20-session-5-progress-log--phases-37-complete-full-training-pipeline-champion-elected--mlflow-registry-2026-10-18)
 21. [Sparkov Feature Engineering & 22-Column Breakdown](#21-sparkov-feature-engineering--22-column-breakdown)
-22. [Dual-Domain ML Architecture & Cross-Domain Feature Benchmark](#22-dual-domain-ml-architecture--cross-domain-feature-benchmark-2026-10-26)
+22. [Archived Cross-Domain Feature Experiment](#22-archived-cross-domain-feature-experiment-2026-10-26)
 23. [Supervisor Directive: Strict Domain Isolation & Decoupled Model Architecture](#23-academic-supervisor-directive-strict-domain-isolation--decoupled-model-architecture-2026-10-29)
 24. [Session 6: Formal Bayesian Optimization, 5-Fold Stratified Cross-Validation & Statistical Validation on Isolated Domains](#24-session-6-formal-bayesian-optimization-5-fold-stratified-cross-validation--statistical-validation-on-isolated-domains-2026-11-07)
 25. [Session 7: Split Conformal Prediction, Uncertainty Quantification & Champion Pipelines Delivery](#25-session-7-split-conformal-prediction-uncertainty-quantification--champion-pipelines-delivery-2026-11-18)
@@ -792,7 +792,9 @@ From the 10 raw columns, the preprocessing pipeline (`src/preprocess.py`) constr
 
 ---
 
-## 22. Dual-Domain ML Architecture & Cross-Domain Feature Benchmark (2026-10-26)
+## 22. Archived Cross-Domain Feature Experiment (2026-10-26)
+
+> Historical experiment only. This pipeline was superseded by strict Purchase and Transfer isolation. Its 48/38-feature schemas, linked datasets, and reported model artifacts are not part of the current training or serving contract. Current feature engineering and datasets use 29 Purchase features from Sparkov and 22 Transfer features from PaySim.
 
 ### 22.1 Architecture Overview & Canonical Contracts
 To satisfy the updated Vigilia Conception architecture, the ML Training module was upgraded from single-domain purchase detection to **Dual-Domain Fraud Detection**:
@@ -1063,3 +1065,13 @@ Following Member 2 (ML Serving & Architecture) audit and request, Member 1 gener
 - Linter: `ruff check` on visualization source and tests: **0 errors / 0 warnings**.
 - Verified strict 1-to-1 alignment between PCA, t-SNE, and UMAP points.
 
+
+## Full PaySim Transfer Run (2026-12-08)
+
+The production Transfer dataset now uses all 532,909 PaySim rows and 4,097 frauds. It is chronologically divided into train 319,745 (1,600 frauds), calibration 53,291 (219), validation/conformal calibration 79,936 (275), and holdout test 79,937 (2,003). Sender histories use a stable hash into 3,000 synthetic PaySim-only wallets; Purchase data is never read by the Transfer builder. This keeps 24-hour sender activity in a useful range while retaining multi-day history.
+
+The final full-data training selected XGBoost for both domains. Purchase held-out metrics remained PR-AUC 0.9676, ROC-AUC 0.9990, Brier 0.000451. Transfer held-out metrics were PR-AUC 0.9948, ROC-AUC 0.9996, Brier 0.000702; at threshold 0.0003, TP=2,002, FP=137, TN=77,797, FN=1, precision=0.9360, recall=0.9995, F1=0.9667, F2=0.9861. The test fraud prevalence (2.506%) is much higher than train (0.500%), calibration (0.411%), and validation (0.344%), so performance and conformal coverage should be monitored under temporal distribution shift.
+
+At alpha 0.05, Transfer split conformal q-hat was 6.8109e-6 with test marginal coverage 93.60% (below nominal), legitimate coverage 96.00%, and fraud coverage 0.00%. Class-conditional Mondrian q-hats were 6.4016e-6 (legitimate) and 0.52363 (fraud); test marginal coverage was 95.78%, legitimate coverage 95.68%, and fraud coverage 99.70%. Purchase split conformal test marginal coverage was 95.71%; Purchase Mondrian marginal coverage was 95.61%, legitimate 95.62%, fraud 92.03%.
+
+Both domains generated 2,500 PCA, t-SNE, and UMAP points (500 fraud, 2,000 legitimate per domain). Docker MLflow at http://localhost:5000 registered purchase-fraud-model@champion v3 and transfer-fraud-model@champion v3; legacy fraud-model@champion is v4. Model cards, conformal configs, and visualization metadata were version-synchronized after registration. Verification and test results are recorded in the delivery report for this run.

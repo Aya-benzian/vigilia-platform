@@ -128,6 +128,93 @@ function getReference(tx) {
   return tx.reference || tx.transferReference || tx.id || '—';
 }
 
+function explainDecisionReason(reason, statusKey) {
+  const code = String(reason || '').trim().toUpperCase();
+  const explanations = {
+    HARD_LIMIT: 'This transaction exceeded a safety limit for a single payment.',
+    VELOCITY_EXCEEDED: 'More transactions than usual were attempted in a short period, so this payment was stopped.',
+    POLICY_REJECT: 'The risk checks found a pattern that crossed the automatic decline limit.',
+    UNCERTAINTY: 'The risk checks could not confidently approve this transaction, so a specialist review is needed.',
+    AMBIGUOUS_ZONE: 'The risk signals fell between the automatic approval and decline ranges, so a specialist review is needed.',
+    HIGH_RISK_BALANCE_DRAIN: 'This transfer would use a large share of the available balance, so it needs an additional review.',
+    FALLBACK_ML_FAILURE: 'The automated risk check could not complete. The transaction was held for a specialist review.',
+  };
+  if (explanations[code]) return explanations[code];
+  return statusKey === 'review'
+    ? 'This transaction needs an additional review before it can be completed.'
+    : 'This transaction was declined by the automated safety checks.';
+}
+
+function friendlyRiskFeature(feature) {
+  const labels = {
+    amount: 'Transaction amount',
+    log_amount: 'Transaction amount',
+    amount_to_avg_ratio: 'Amount compared with your usual transactions',
+    amount_zscore_customer: 'Amount compared with your usual transactions',
+    sender_amount_zscore: 'Amount compared with your usual transfers',
+    distance_home_merchant_km: 'Distance from your usual location',
+    distance_zscore: 'Location compared with your usual activity',
+    hour_of_day: 'Time of transaction',
+    is_night: 'Transaction time',
+    is_weekend: 'Transaction day',
+    txn_count_1h: 'Recent transaction activity',
+    txn_count_24h: 'Recent transaction activity',
+    txn_count_7d: 'Recent transaction activity',
+    sender_txn_count_1h: 'Recent transfer activity',
+    sender_txn_count_24h: 'Recent transfer activity',
+    sender_txn_count_7d: 'Recent transfer activity',
+    amount_sum_24h: 'Total amount spent recently',
+    time_since_last_txn_s: 'Time since your last transaction',
+    is_new_merchant: 'Merchant not seen in your history',
+    is_new_category: 'New purchase category',
+    merchant_visit_count: 'Your history with this merchant',
+    category_risk_score: 'Purchase category risk',
+    merchant_risk: 'Merchant risk',
+    balance_drain_pct: 'Share of balance used by transfer',
+    amount_to_balance_ratio: 'Share of balance used by transfer',
+    history_length: 'Transaction history',
+  };
+  return labels[feature] || String(feature || 'Transaction pattern').replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+function renderRiskExplanation(tx, statusKey) {
+  if (!['review', 'declined'].includes(statusKey)) return '';
+  const risk = tx._riskExplanation;
+  const reason = risk?.decisionReason || tx.decisionReason;
+  const factors = Array.isArray(risk?.shapValues)
+    ? risk.shapValues.filter((item) => Number.isFinite(Number(item?.shap)) && Number(item.shap) !== 0)
+      .sort((a, b) => Math.abs(Number(b.shap)) - Math.abs(Number(a.shap))).slice(0, 4)
+    : [];
+  const reasonText = explainDecisionReason(reason, statusKey);
+  const ruleBasedReason = ['HARD_LIMIT', 'VELOCITY_EXCEEDED', 'HIGH_RISK_BALANCE_DRAIN', 'FALLBACK_ML_FAILURE'].includes(String(reason || '').trim().toUpperCase());
+  const factorsMarkup = factors.length ? `
+    <div class="tx-risk-factor-list">
+      ${factors.map((factor) => {
+        const contribution = Number(factor.shap);
+        const width = Math.max(14, Math.round(Math.abs(contribution) / Math.abs(Number(factors[0].shap)) * 100));
+        return `<div class="tx-risk-factor ${contribution > 0 ? 'raises' : 'lowers'}">
+          <div class="tx-risk-factor-label"><span>${escapeHtml(friendlyRiskFeature(factor.feature))}</span><small>${contribution > 0 ? 'Increased risk' : 'Reduced risk'}</small></div>
+          <div class="tx-risk-factor-track"><span style="width:${width}%"></span></div>
+        </div>`;
+      }).join('')}
+    </div>` : '';
+
+  const loadState = tx._riskLoading
+    ? '<p class="tx-risk-loading">Loading the factors used in this decision…</p>'
+    : (!factors.length ? `<p class="tx-risk-unavailable">${ruleBasedReason
+      ? 'This decision came from a safety rule or system check, so there are no SHAP model factors for it.'
+      : 'Detailed model factors are unavailable for this transaction. The decision reason above is the information we can provide.'}</p>` : '');
+
+  return `<section class="tx-risk-explanation ${statusKey}" aria-label="Why this transaction was ${statusKey === 'review' ? 'sent for review' : 'declined'}">
+    <div class="tx-risk-explanation-heading">
+      <span class="tx-risk-explanation-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="M12 8v4m0 4h.01"/></svg></span>
+      <div><h4>Why this transaction was ${statusKey === 'review' ? 'sent for review' : 'declined'}</h4><p>${escapeHtml(reasonText)}</p></div>
+    </div>
+    ${factors.length ? `<div class="tx-risk-factor-heading">Signals that influenced the risk estimate</div>${factorsMarkup}<p class="tx-risk-explainer-note">These factors show what raised or lowered the model’s fraud estimate. A positive contribution raises risk; a negative contribution lowers it. Policy and safety rules can also affect the final decision.</p>` : ''}
+    ${loadState}
+  </section>`;
+}
+
 function getShortRef(tx) {
   const ref = getReference(tx);
   if (ref.length > 14 && ref.includes('-')) {
@@ -705,6 +792,8 @@ function render() {
               </div>
             </div>
 
+            ${renderRiskExplanation(tx, statusKey)}
+
             <div class="tx-detail-footer">
               <span class="tx-detail-note">${escapeHtml(noteText)}</span>
               <div class="tx-detail-actions">
@@ -808,6 +897,21 @@ async function toggleRowDetails(tx) {
       }
     } catch {
       // Keep list item data if detail endpoint fails
+    }
+  }
+
+  if (tx.id && ['review', 'declined'].includes(normalizeStatus(tx)) && !isIncomingTransfer(tx) && !tx._riskLoaded && !tx._riskLoading) {
+    tx._riskLoading = true;
+    render();
+    try {
+      const response = await apiClient.get(`/api/v1/risk/${encodeURIComponent(tx.id)}`);
+      tx._riskExplanation = response?.data || response;
+    } catch {
+      // Keep the transaction decision reason if the detailed risk result is unavailable.
+    } finally {
+      tx._riskLoading = false;
+      tx._riskLoaded = true;
+      if (state.expandedTxKey === key) render();
     }
   }
 }

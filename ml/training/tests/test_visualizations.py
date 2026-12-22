@@ -5,10 +5,13 @@ test_visualizations.py — Unit tests for Data Visualization artifacts & generat
 import json
 
 from config import ARTIFACTS_DIR
+import generate_visualizations as visualizations
 from generate_visualizations import (
     classify_error,
     compute_prediction_set,
     load_conformal_q_hat,
+    load_domain_threshold,
+    sample_enriched_test_data,
 )
 
 
@@ -53,6 +56,27 @@ def test_load_conformal_q_hat():
     assert q_t >= 0.0
 
 
+def test_visualization_threshold_comes_from_model_card():
+    card_path = ARTIFACTS_DIR / "purchase_model_card.json"
+    with open(card_path, "r", encoding="utf-8") as fh:
+        card = json.load(fh)
+    assert card["registered_name"] == "purchase-fraud-model"
+    card_threshold = card["performance"]["optimal_threshold"]
+    threshold, source = load_domain_threshold("purchase", fallback=0.12)
+    assert threshold == card_threshold
+    assert source == "model_card_optimal_threshold"
+
+
+def test_sample_enriched_test_data_respects_target_ratio_and_cap():
+    import pandas as pd
+
+    frame = pd.DataFrame({"is_fraud": [1] * 800 + [0] * 5000})
+    sample = sample_enriched_test_data(frame, "purchase", max_frauds=100, random_state=42)
+    assert int(sample["is_fraud"].sum()) == 100
+    assert int((sample["is_fraud"] == 0).sum()) == 400
+    assert sample["is_fraud"].mean() == 0.2
+
+
 def test_visualization_artifacts_exist_and_conform():
     required_metadata = [
         "schema_version",
@@ -89,6 +113,8 @@ def test_visualization_artifacts_exist_and_conform():
     ]
 
     for domain in ["purchase", "transfer"]:
+        with open(ARTIFACTS_DIR / f"{domain}_model_card.json", "r", encoding="utf-8") as fh:
+            model_card = json.load(fh)
         for method in ["pca", "tsne", "umap"]:
             art_name = f"{domain}_{method}_points.json"
             art_path = ARTIFACTS_DIR / art_name
@@ -103,6 +129,9 @@ def test_visualization_artifacts_exist_and_conform():
             assert data["family"] == domain
             assert data["method"] == method
             assert data["dataset_split"] == "test"
+            assert data["model_version"] == str(model_card["model_version"])
+            assert data["evaluation_threshold"] == model_card["performance"]["optimal_threshold"]
+            assert data["threshold_source"] == "model_card_optimal_threshold"
             assert data["feature_spec_version"] == f"{domain}-v2"
             assert data["points_count"] == len(data["points"])
             assert data["points_count"] > 0

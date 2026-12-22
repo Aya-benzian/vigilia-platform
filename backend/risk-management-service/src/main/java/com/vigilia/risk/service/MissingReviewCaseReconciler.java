@@ -66,6 +66,9 @@ public class MissingReviewCaseReconciler {
     private final ObjectMapper objectMapper;
     private final int reviewSlaHours;
 
+    @Value("${risk.review.default-analyst-id:}")
+    private String defaultAnalystId;
+
     public MissingReviewCaseReconciler(
             JdbcTemplate jdbcTemplate,
             RiskEvaluationRepository evaluationRepository,
@@ -96,9 +99,17 @@ public class MissingReviewCaseReconciler {
             ReviewCaseEntity reviewCase = new ReviewCaseEntity();
             reviewCase.setTransactionId(tx.id());
             reviewCase.setRiskEvaluation(evaluation);
-            reviewCase.setStatus("OPEN");
             reviewCase.setPriority("HIGH");
-            reviewCase.setSlaDueAt(Instant.now().plus(reviewSlaHours, ChronoUnit.HOURS));
+            Instant openedAt = Instant.now();
+            reviewCase.setSlaDueAt(openedAt.plus(reviewSlaHours, ChronoUnit.HOURS));
+            UUID analystId = parseDefaultAnalystId();
+            if (analystId == null) {
+                reviewCase.setStatus("OPEN");
+            } else {
+                reviewCase.setAssignedAnalystId(analystId);
+                reviewCase.setClaimedAt(openedAt);
+                reviewCase.setStatus("CLAIMED");
+            }
             caseRepository.save(reviewCase);
 
             log.warn("Created missing analyst review case for pending transaction [transactionId={}, amount={}]",
@@ -135,6 +146,16 @@ public class MissingReviewCaseReconciler {
             } catch (JsonProcessingException ex) {
                 throw new IllegalStateException("Could not serialize recovered analyst decision", ex);
             }
+        }
+    }
+
+    private UUID parseDefaultAnalystId() {
+        if (defaultAnalystId == null || defaultAnalystId.isBlank()) return null;
+        try {
+            return UUID.fromString(defaultAnalystId.trim());
+        } catch (IllegalArgumentException ex) {
+            log.error("Invalid risk.review.default-analyst-id; reconciled review cases will remain unassigned");
+            return null;
         }
     }
 

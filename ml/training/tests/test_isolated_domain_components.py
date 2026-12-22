@@ -7,6 +7,8 @@ Tests:
 3. Split and preprocessing helpers in train_isolated_domains.
 """
 
+import json
+import importlib.util
 import pickle
 import sys
 from pathlib import Path
@@ -23,15 +25,28 @@ if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
 from calibrated_wrapper import CalibratedModelWrapper
+import build_isolated_datasets as dataset_builder
 from config import ARTIFACTS_DIR
-from cross_domain_features import (
+from isolated_features import (
     PURCHASE_COLUMNS_29,
     TRANSFER_COLUMNS_22,
     SENTINEL_TIME_S,
     SENTINEL_DAYS,
+    PurchaseFeatureLedger,
+    TransferFeatureLedger,
 )
 from schema import validate_transfer_features
 from train_isolated_domains import split_chronological, build_preprocessor
+
+
+def _wrapper_class_from_source():
+    """Load the source wrapper directly, independent of modules restored by pickle."""
+    spec = importlib.util.spec_from_file_location(
+        "_vigilia_calibrated_wrapper_under_test", SRC_DIR / "calibrated_wrapper.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.CalibratedModelWrapper
 
 
 # ==============================================================================
@@ -85,6 +100,35 @@ def test_calibrated_wrapper_predict_proba_with_proba():
     assert probs.shape == (4, 2)
     assert np.all((probs >= 0.0) & (probs <= 1.0))
     np.testing.assert_allclose(probs.sum(axis=1), np.ones(4), atol=1e-5)
+
+
+def test_calibrated_wrapper_requires_calibrator():
+    class MockModel:
+        def predict_proba(self, X):
+            return np.tile([0.8, 0.2], (len(X), 1))
+
+    wrapper = _wrapper_class_from_source()(base_model=MockModel(), calibrator=None)
+    with pytest.raises(ValueError, match="requires both base_model and calibrator"):
+        wrapper.predict_proba(np.array([[1.0]]))
+
+
+@pytest.mark.parametrize("reverse_base,reverse_calibrator", [(True, False), (False, True), (True, True)])
+def test_calibrated_wrapper_uses_class_one_probability_column(reverse_base, reverse_calibrator):
+    class MockModel:
+        classes_ = np.array([1, 0]) if reverse_base else np.array([0, 1])
+
+        def predict_proba(self, X):
+            return np.tile([0.8, 0.2] if reverse_base else [0.2, 0.8], (len(X), 1))
+
+    class MockCalibrator:
+        classes_ = np.array([1, 0]) if reverse_calibrator else np.array([0, 1])
+
+        def predict_proba(self, raw_p):
+            return np.tile([0.7, 0.3] if reverse_calibrator else [0.3, 0.7], (len(raw_p), 1))
+
+    wrapper = _wrapper_class_from_source()(base_model=MockModel(), calibrator=MockCalibrator())
+    probs = wrapper.predict_proba(np.array([[1.0]]))
+    np.testing.assert_allclose(probs[0, 1], 0.7)
 
 
 def test_calibrated_wrapper_predict_proba_with_decision_function():
@@ -158,6 +202,80 @@ def test_transfer_columns_count_and_uniqueness():
 def test_sentinels_values():
     assert SENTINEL_TIME_S == 2_592_000.0  # 30 days in seconds
     assert SENTINEL_DAYS == 30.0
+
+
+def test_purchase_ledger_is_point_in_time_and_domain_isolated():
+    ledger = PurchaseFeatureLedger()
+    first = ledger.compute_purchase_row("p1", 100.0, 12.0, "food", "m1", 30, 1.0, 100, 12, 0)
+    second = ledger.compute_purchase_row("p1", 200.0, 24.0, "food", "m1", 30, 2.0, 100, 12, 0)
+    assert list(first) == PURCHASE_COLUMNS_29
+    assert first["history_length"] == 0
+    assert first["time_since_last_txn_s"] == SENTINEL_TIME_S
+    assert second["history_length"] == 1
+    assert second["customer_avg_amount"] == 12.0
+    assert second["txn_count_1h"] == 1
+    assert not any("transfer" in key for key in second)
+
+
+def test_transfer_ledger_is_point_in_time_and_domain_isolated():
+    ledger = TransferFeatureLedger()
+    first = ledger.compute_transfer_row("s1", "r1", 100.0, 20.0, 100.0, 12, 0)
+    second = ledger.compute_transfer_row("s1", "r1", 200.0, 30.0, 80.0, 12, 0)
+    assert list(first) == TRANSFER_COLUMNS_22
+    assert first["history_length"] == 0
+    assert first["is_new_recipient"] == 1
+    assert second["history_length"] == 1
+    assert second["sender_avg_amount"] == 20.0
+    assert second["pair_transfer_count"] == 1
+    assert second["recipient_inbound_count_24h"] == 1
+    assert not any("purchase" in key or "merchant" in key for key in second)
+
+
+def test_transfer_ledger_tracks_unique_senders_with_window_pruning():
+    ledger = TransferFeatureLedger()
+    ledger.compute_transfer_row("s1", "r1", 0.0, 10.0, 20.0, 0, 0)
+    ledger.compute_transfer_row("s2", "r1", 100.0, 10.0, 20.0, 0, 0)
+    row = ledger.compute_transfer_row("s1", "r1", 200.0, 10.0, 20.0, 0, 0)
+    assert row["recipient_unique_senders_24h"] == 2
+
+    # The lower boundary remains included in [t - 24h, t).
+    boundary_row = ledger.compute_transfer_row("s3", "r1", 86_500.0, 10.0, 20.0, 0, 0)
+    assert boundary_row["recipient_unique_senders_24h"] == 2
+    expired_row = ledger.compute_transfer_row("s4", "r1", 172_901.0, 10.0, 20.0, 0, 0)
+    assert expired_row["recipient_unique_senders_24h"] == 0
+
+
+def test_transfer_dataset_builder_writes_full_mode_with_isolated_schema(monkeypatch, tmp_path):
+    raw_path = tmp_path / "paysim.csv"
+    pd.DataFrame(
+        [
+            {"step": 1, "nameOrig": "sender-A", "nameDest": "recipient-X", "amount": 10.0,
+             "oldbalanceOrg": 100.0, "isFraud": 0},
+            {"step": 1, "nameOrig": "sender-B", "nameDest": "recipient-X", "amount": 20.0,
+             "oldbalanceOrg": 100.0, "isFraud": 1},
+            {"step": 1, "nameOrig": "sender-A", "nameDest": "recipient-Y", "amount": 30.0,
+             "oldbalanceOrg": 100.0, "isFraud": 0},
+            {"step": 2, "nameOrig": "sender-A", "nameDest": "recipient-X", "amount": 40.0,
+             "oldbalanceOrg": 100.0, "isFraud": 0},
+        ]
+    ).to_csv(raw_path, index=False)
+    interim_path = tmp_path / "interim"
+    artifact_path = tmp_path / "artifacts"
+    monkeypatch.setattr(dataset_builder, "TRANSFER_FILE", raw_path)
+    monkeypatch.setattr(dataset_builder, "DATA_INT_DIR", interim_path)
+    monkeypatch.setattr(dataset_builder, "ARTIFACTS_DIR", artifact_path)
+    monkeypatch.setattr(dataset_builder, "N_SYNTHETIC_WALLETS", 2)
+
+    result = dataset_builder.build_transfer_dataset(full_transfer=True)
+
+    assert result == interim_path / "transfer_features_full_22.parquet"
+    frame = pd.read_parquet(result)
+    assert len(frame) == 4
+    assert list(frame.columns[:22]) == TRANSFER_COLUMNS_22
+    assert frame[TRANSFER_COLUMNS_22].notna().all().all()
+    assert len(frame.customer_id.unique()) <= 2
+    assert int(frame.is_fraud.sum()) == 1
+    assert len(json.loads((artifact_path / "golden_rows_transfer.json").read_text())) == 4
 
 
 # ==============================================================================
@@ -279,7 +397,7 @@ def _build_cold_start_transfer_row(
         "day_of_week": 2.0,
         "sender_avg_amount": 0.0 if history_length == 0 else 150.0,
         "sender_max_amount": 0.0 if history_length == 0 else 200.0,
-        "amount_to_avg_ratio": 1.0 if history_length == 0 else amount / 150.0,
+        "amount_to_avg_ratio": amount / max(0.0 if history_length == 0 else 150.0, 1.0),
         "is_new_recipient": float(is_new_recipient),
         "pair_transfer_count": 0.0 if is_new_recipient else 5.0,
         "recipient_share": 0.0 if is_new_recipient else 0.5,
@@ -312,14 +430,19 @@ def test_transfer_feature_validator_bounds():
     [
         ("drain_80_pct", 0.80, None),
         ("drain_95_pct", 0.95, None),
-        ("original_1069_cold_start", 2600.49 / 2693.49, 27.96),
+        ("original_1069_cold_start", 2600.49 / 2693.49, None),
         ("drain_100_pct", 1.00, None),
     ],
 )
-def test_real_transfer_artifact_balance_drain_and_cold_start(scenario_name, drain_ratio, abr_override):
+def test_real_transfer_artifact_balance_drain_and_cold_start(
+    scenario_name, drain_ratio, abr_override, synthetic_artifacts
+):
     """End-to-end regression test on real trained transfer-v2 artifact."""
+    if synthetic_artifacts:
+        pytest.skip("Real trained transfer artifact not present; synthetic CI fallback is not a model regression target.")
+
     summary_path = ARTIFACTS_DIR / "transfer_benchmark_summary.json"
-    pipeline_path = ARTIFACTS_DIR / "transfer_champion_pipeline.pkl"
+    pipeline_path = ARTIFACTS_DIR / "transfer_evaluation_v2_pipeline.pkl"
     if not summary_path.exists() or not pipeline_path.exists():
         pytest.skip("Real trained transfer benchmark artifact not present (CI synthetic fallback).")
 
@@ -335,6 +458,10 @@ def test_real_transfer_artifact_balance_drain_and_cold_start(scenario_name, drai
         is_new_recipient=1,
         amount_to_balance_ratio=abr_override,
     )
+    assert row["amount_to_avg_ratio"] == pytest.approx(amt)
+    # The amount is rounded to cents before the ratio is computed, so the
+    # resulting ratio can differ slightly from the requested drain fraction.
+    assert row["amount_to_balance_ratio"] == pytest.approx(amt / bal)
     df = pd.DataFrame([row])[TRANSFER_COLUMNS_22]
     cal_prob = float(pipeline.predict_proba(df)[0, 1])
 
@@ -344,5 +471,34 @@ def test_real_transfer_artifact_balance_drain_and_cold_start(scenario_name, drai
     low_row = _build_cold_start_transfer_row(amount=120.0, sender_balance=bal, history_length=10, is_new_recipient=0)
     low_prob = float(pipeline.predict_proba(pd.DataFrame([low_row])[TRANSFER_COLUMNS_22])[0, 1])
     assert cal_prob > low_prob * 10.0, f"{scenario_name} ({cal_prob:.4f}) not elevated over benign ({low_prob:.4f})"
+
+
+def test_mondrian_conformal_class_coverage():
+    from conformal_prediction import (
+        compute_mondrian_conformal_quantiles,
+        evaluate_conformal_sets,
+        predict_mondrian_conformal_sets,
+    )
+
+    rng = np.random.default_rng(42)
+    n_cal = 1000
+    y_cal = np.array([0] * 950 + [1] * 50)
+    p_fraud_cal = np.concatenate([rng.uniform(0.0, 0.05, 950), rng.uniform(0.30, 0.99, 50)])
+    probs_cal = np.column_stack([1.0 - p_fraud_cal, p_fraud_cal])
+
+    mq = compute_mondrian_conformal_quantiles(probs_cal, y_cal, alpha=0.05)
+    assert mq["legitimate"]["quantile_status"] == "EXACT_FINITE"
+    assert mq["fraud"]["quantile_status"] == "EXACT_FINITE"
+
+    y_test = np.array([0] * 950 + [1] * 50)
+    p_fraud_test = np.concatenate([rng.uniform(0.0, 0.05, 950), rng.uniform(0.30, 0.99, 50)])
+    probs_test = np.column_stack([1.0 - p_fraud_test, p_fraud_test])
+
+    pred_sets = predict_mondrian_conformal_sets(
+        probs_test, mq["legitimate"]["q_hat"], mq["fraud"]["q_hat"]
+    )
+    ev = evaluate_conformal_sets(pred_sets, y_test)
+    assert ev["class_coverage"]["legitimate"] >= 0.90
+    assert ev["class_coverage"]["fraud"] >= 0.85
 
 

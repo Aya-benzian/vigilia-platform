@@ -11,6 +11,19 @@ from sklearn.base import BaseEstimator, ClassifierMixin
 from sklearn.linear_model import LogisticRegression
 
 
+def _positive_class_index(estimator, pos_label=1) -> int:
+    """Return the probability column associated with ``pos_label``."""
+    classes = getattr(estimator, "classes_", None)
+    if classes is None:
+        return 1
+
+    classes = np.asarray(classes)
+    matches = np.flatnonzero(classes == pos_label)
+    if not len(matches):
+        raise ValueError(f"Estimator classes_ does not contain positive class {pos_label!r}.")
+    return int(matches[0])
+
+
 class LogitPlattCalibrator:
     """Logit-space Platt scaling calibrator preventing probability ceiling compression."""
 
@@ -57,18 +70,23 @@ class CalibratedModelWrapper(BaseEstimator, ClassifierMixin):
         return self.base_model is not None and self.calibrator is not None
 
     def predict_proba(self, X):
+        if self.base_model is None or self.calibrator is None:
+            raise ValueError("CalibratedModelWrapper requires both base_model and calibrator to be set.")
+        if not hasattr(self.calibrator, "predict_proba") and not hasattr(self.calibrator, "predict"):
+            raise TypeError("CalibratedModelWrapper calibrator must provide predict_proba or predict.")
+
         if hasattr(self.base_model, "predict_proba"):
-            raw_p = self.base_model.predict_proba(X)[:, 1]
+            base_proba = self.base_model.predict_proba(X)
+            raw_p = base_proba[:, _positive_class_index(self.base_model)]
         else:
             df = self.base_model.decision_function(X)
             raw_p = 1.0 / (1.0 + np.exp(-df))
 
         if hasattr(self.calibrator, "predict_proba"):
-            cal_p = self.calibrator.predict_proba(raw_p.reshape(-1, 1))[:, 1]
+            cal_proba = self.calibrator.predict_proba(raw_p.reshape(-1, 1))
+            cal_p = cal_proba[:, _positive_class_index(self.calibrator)]
         elif hasattr(self.calibrator, "predict"):
             cal_p = np.clip(self.calibrator.predict(raw_p), 0.0, 1.0)
-        else:
-            cal_p = raw_p
 
         # Safety floor: Prevent non-parametric zero-collapse on suspicious raw scores
         # If the underlying model detects elevated risk (raw_p >= 0.08), the calibrated score
