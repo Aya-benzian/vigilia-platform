@@ -35,9 +35,11 @@ jobs:
 
       - name: Verify namespace-scoped deploy permissions
         run: |
-          get_vigilia="$(kubectl auth can-i get deployments --namespace=vigilia)"
-          create_vigilia="$(kubectl auth can-i create deployments --namespace=vigilia)"
-          create_default="$(kubectl auth can-i create deployments --namespace=default)"
+          # kubectl auth can-i exits 1 for a denied permission, which is expected
+          # for the default namespace. Keep that result so it can be logged below.
+          get_vigilia="$(kubectl auth can-i get deployments --namespace=vigilia || true)"
+          create_vigilia="$(kubectl auth can-i create deployments --namespace=vigilia || true)"
+          create_default="$(kubectl auth can-i create deployments --namespace=default || true)"
 
           echo "get deployments in vigilia: ${get_vigilia}"
           echo "create deployments in vigilia: ${create_vigilia}"
