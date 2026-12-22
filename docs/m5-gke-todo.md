@@ -84,12 +84,14 @@
 - [ ] Add and deploy the MLflow tracking server and its persistent artifact storage. The Helm chart now defines both; cluster rollout and readiness still need verification.
 - [ ] Verify PostgreSQL persists data across a pod restart.
 - [x] Define a manual off-cluster database and artifact backup/restore approach.
-- [ ] Configure the GKE-managed external Ingress and create a self-signed TLS Secret. No owned domain is available, so dev uses `vigilia.local` and a local hosts-file mapping to the Ingress external IP; HTTPS will show a browser trust warning. No separate ingress controller is needed.
+- [ ] Configure the GKE-managed external Ingress for dev. Until a public DNS name is available, use `vigilia.local` with a local hosts-file mapping and a self-signed TLS Secret for development checks only. No separate ingress controller is needed.
+- [ ] Choose or acquire a public domain for the demo, reserve a stable external IP for the GKE Ingress, and create a public DNS record pointing to that IP.
+- [ ] Configure a trusted TLS certificate for the public hostname and verify the app opens from a device outside the cluster without a hosts-file entry.
 - [ ] Deploy the platform with Helm using the selected environment values.
 - [ ] Verify Kubernetes readiness and liveness probes for all enabled workloads.
 - [ ] Verify ML serving can reach MLflow and load the champion model.
 
-**Complete when:** The platform is reachable through ingress, workloads are healthy, and ML serving loads its champion model.
+**Complete when:** The platform has a public DNS link with trusted HTTPS, workloads are healthy, and ML serving loads its champion model. `vigilia.local` is only for local development checks.
 
 **Dev storage and backup procedure:** PostgreSQL runs as the single-replica StatefulSet `postgres` and owns a 20 GiB `standard-rwo` claim. MLflow metadata uses a separate `mlflow` database in that PostgreSQL instance; model files use a separate 10 GiB `standard-rwo` PVC. Before deleting the demo cluster, save each database and copy the artifact directory off-cluster:
 
@@ -165,5 +167,6 @@ Keep all three outputs outside the cluster. To restore into a fresh cluster, ini
 | 2026-12-22 | Phase 2 / WIF permissions verified | Workflow run `51117208701` authenticated through WIF; `get` and `create` deployments in `vigilia` returned `yes`; `create` in `default` returned `no` with GKE's explanatory permission message. | Phase 2 manifests are complete. |
 | 2026-12-22 | Phase 3 / persistence and MLflow chart | Chose GKE `standard-rwo` PVCs for dev PostgreSQL (20 GiB) and MLflow artifacts (10 GiB). Added a PostgreSQL StatefulSet, one-time MLflow DB bootstrap, internal MLflow service/deployment, and `MLFLOW_TRACKING_URI` wiring for model serving. | Deploy and verify; capture off-cluster backups before deleting the demo cluster. Production should move the database and artifacts to managed services. |
 | 2026-12-22 | Phase 3 / GKE-managed ingress | Switched the chart from the retired community `ingress-nginx` controller to the GKE-managed external Ingress. Added GKE NEG annotations and narrow load-balancer source CIDRs to the frontend/API network policy. | Deploy after CI passes; verify load-balancer health and TLS using `vigilia.local`. |
+| 2026-12-22 | Phase 3 / public URL requirement | Made the public URL requirement explicit: the local `vigilia.local` hostname is only for dev checks; public access needs a stable external IP, public DNS name, and trusted TLS certificate. | Choose/acquire the domain before completing the public-access portion of Phase 3. |
 |  |  |  |  |
 
