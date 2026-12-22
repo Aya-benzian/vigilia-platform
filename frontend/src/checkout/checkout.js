@@ -1,6 +1,9 @@
 import { VigiliaAuth } from '../js/auth.js';
 
-const sessionId = new URLSearchParams(window.location.search).get('session');
+const rawSessionId = new URLSearchParams(window.location.search).get('session');
+const sessionId = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(rawSessionId || '')
+  ? rawSessionId
+  : null;
 const form = document.getElementById('checkout-form');
 const submitButton = form?.querySelector('[type="submit"]');
 const errorBox = document.getElementById('checkout-error');
@@ -22,7 +25,7 @@ function continueToLogin() {
 
 async function request(path, options = {}) {
   const token = VigiliaAuth.getToken();
-  const response = await fetch(path, {
+  const response = await fetch(new URL(path, window.location.origin), {
     ...options,
     headers: {
       'Accept': 'application/json',
@@ -50,7 +53,10 @@ function setSessionDetails(session) {
   const amount = currencyFormat(session.amount, session.currency);
   document.getElementById('summary-subtotal').textContent = amount;
   document.getElementById('shipping-price').textContent = 'Included';
-  document.getElementById('summary-total').innerHTML = `${amount} <small>${session.currency}</small>`;
+  const total = document.getElementById('summary-total');
+  const currency = document.createElement('small');
+  currency.textContent = session.currency;
+  total.replaceChildren(document.createTextNode(`${amount} `), currency);
   document.getElementById('cancel-checkout').href = session.returnUrl;
 }
 

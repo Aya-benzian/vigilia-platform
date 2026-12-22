@@ -80,6 +80,30 @@ class AuthControllerIntegrationTest {
     }
 
     @Test
+    void passwordResetEndpointsKeepRequestEnumerationSafeAndDelegateOperations() throws Exception {
+        when(authService.isPasswordResetTokenValid("reset-token")).thenReturn(true);
+
+        mockMvc.perform(post("/api/v1/auth/password-reset/request")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"sara@example.com\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.meta.message").value("If an account exists for this email, a secure reset link has been sent."));
+
+        mockMvc.perform(get("/api/v1/auth/password-reset/validate").param("token", "reset-token"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.valid").value(true));
+
+        mockMvc.perform(post("/api/v1/auth/password-reset/confirm")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"token\":\"reset-token\",\"password\":\"A-very-strong-password\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.meta.message").value("Password reset successfully."));
+
+        org.mockito.Mockito.verify(authService).requestPasswordReset("sara@example.com");
+        org.mockito.Mockito.verify(authService).resetPassword("reset-token", "A-very-strong-password");
+    }
+
+    @Test
     @DisplayName("POST /api/v1/auth/register - Refus 403 en cas de tentative d'attribution du rôle ADMIN")
     void testRegisterRejectAdminRole() throws Exception {
         RegisterRequest request = new RegisterRequest("admin@example.com", "S3cure-Passphrase!");

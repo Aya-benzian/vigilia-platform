@@ -1,6 +1,9 @@
 import { VigiliaAuth } from '../js/auth.js';
 
-const sessionId = new URLSearchParams(window.location.search).get('session');
+const rawSessionId = new URLSearchParams(window.location.search).get('session');
+const sessionId = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(rawSessionId || '')
+  ? rawSessionId
+  : null;
 const setText = (id, value) => {
   const element = document.getElementById(id);
   if (element) element.textContent = value;
@@ -24,7 +27,8 @@ async function loadSession() {
   if (!token) return signInAgain();
   if (!sessionId) throw new Error('This result link is missing its checkout session reference.');
 
-  const response = await fetch(`/api/v1/checkout/sessions/${encodeURIComponent(sessionId)}`, {
+  const sessionUrl = new URL(`/api/v1/checkout/sessions/${encodeURIComponent(sessionId)}`, window.location.origin);
+  const response = await fetch(sessionUrl, {
     headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
   });
   const session = await response.json().catch(() => ({}));
