@@ -5,8 +5,8 @@
 # Member 2 and Member 5 must install from requirements.lock.txt to guarantee
 # that the pickled calibrated model loads correctly (same library versions).
 #
-# WARNING: pyarrow must stay below 26. pyarrow 26.0.0 conflicts with
-# mlflow 3.17.0 (requires pyarrow<26). Pin at 25.0.1.
+# Keep pyarrow pinned at 25.0.1 so the training and serving runtimes use the
+# same serialized-model dependency set.
 #
 # WARNING: Do NOT use the default mlflow sklearn serialization format (skops).
 # It rejects CalibratedClassifierCV + XGBClassifier as untrusted types.
@@ -19,7 +19,7 @@
 # --- Data ---
 pandas==3.0.6
 numpy==2.5.3
-pyarrow==25.0.1       # must be <26 due to mlflow 3.17.0 conflict
+pyarrow==25.0.1
 
 # --- Statistics ---
 scipy==1.18.1
@@ -36,7 +36,7 @@ umap-learn==0.6.0         # UMAP 2D manifold dimensionality reduction for M2 vis
 optuna==5.0.0
 
 # --- MLflow Tracking & Model Registry ---
-mlflow==3.17.0
+mlflow==3.18.2
 
 # --- Persistence ---
 joblib==1.6.0

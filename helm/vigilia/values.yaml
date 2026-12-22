@@ -4,8 +4,9 @@
 # ─────────────────────────────────────────────────────────────────────────────
 
 global:
-  imageRegistry: "ghcr.io/vigilia-platform"
-  imageTag: "latest"
+  imageRegistry: "ghcr.io/aya-benzian"
+  # Must be set to a CI-published immutable tag, for example sha-a1b2c3d.
+  imageTag: ""
   imagePullPolicy: IfNotPresent
   # Set to the name of a docker-registry secret for GHCR private pulls
   imagePullSecret: ""
@@ -44,6 +45,20 @@ secrets:
   # Token used by risk-management-service to authenticate callbacks to transaction-service internal API.
   # Must be set to a non-empty random value in production. transaction-service will REFUSE TO START if blank.
   internalServiceToken: "CHANGE_ME_INTERNAL_SERVICE_TOKEN"
+
+# When enabled, GKE Secret Manager sync creates `vigilia-secrets` from the
+# referenced Secret Manager entries. The chart does not render a native Secret.
+secretManager:
+  enabled: false
+  projectId: ""
+  secretVersion: "1"
+  serviceAccountName: secret-sync
+  kubernetesSecretName: vigilia-secrets
+  entries:
+    postgresPassword: vigilia-postgres-password
+    jwtSecret: vigilia-jwt-secret
+    mlflowDbPassword: vigilia-mlflow-db-password
+    internalServiceToken: vigilia-internal-service-token
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Services
