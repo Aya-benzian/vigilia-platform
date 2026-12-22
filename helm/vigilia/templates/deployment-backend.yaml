@@ -29,13 +29,21 @@ spec:
       labels:
         app: auth-service
     spec:
+      {{ include "vigilia.podSecurityContext" . | nindent 6 }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
       {{- if .Values.global.imagePullSecret }}
       imagePullSecrets:
         - name: {{ .Values.global.imagePullSecret }}
       {{- end }}
       containers:
         - name: auth-service
-          image: "{{ .Values.global.imageRegistry }}/{{ .Values.authService.image }}:{{ .Values.global.imageTag }}"
+          {{ include "vigilia.containerSecurityContext" . | nindent 10 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          image: "{{ .Values.global.imageRegistry }}/{{ .Values.authService.image }}:{{ include "vigilia.imageTag" . }}"
           imagePullPolicy: {{ .Values.global.imagePullPolicy }}
           ports:
             - containerPort: {{ .Values.authService.port }}
@@ -99,13 +107,21 @@ spec:
       labels:
         app: customer-service
     spec:
+      {{ include "vigilia.podSecurityContext" . | nindent 6 }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
       {{- if .Values.global.imagePullSecret }}
       imagePullSecrets:
         - name: {{ .Values.global.imagePullSecret }}
       {{- end }}
       containers:
         - name: customer-service
-          image: "{{ .Values.global.imageRegistry }}/{{ .Values.customerService.image }}:{{ .Values.global.imageTag }}"
+          {{ include "vigilia.containerSecurityContext" . | nindent 10 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          image: "{{ .Values.global.imageRegistry }}/{{ .Values.customerService.image }}:{{ include "vigilia.imageTag" . }}"
           imagePullPolicy: {{ .Values.global.imagePullPolicy }}
           ports:
             - containerPort: {{ .Values.customerService.port }}
@@ -164,13 +180,21 @@ spec:
       labels:
         app: transaction-service
     spec:
+      {{ include "vigilia.podSecurityContext" . | nindent 6 }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
       {{- if .Values.global.imagePullSecret }}
       imagePullSecrets:
         - name: {{ .Values.global.imagePullSecret }}
       {{- end }}
       containers:
         - name: transaction-service
-          image: "{{ .Values.global.imageRegistry }}/{{ .Values.transactionService.image }}:{{ .Values.global.imageTag }}"
+          {{ include "vigilia.containerSecurityContext" . | nindent 10 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          image: "{{ .Values.global.imageRegistry }}/{{ .Values.transactionService.image }}:{{ include "vigilia.imageTag" . }}"
           imagePullPolicy: {{ .Values.global.imagePullPolicy }}
           ports:
             - containerPort: {{ .Values.transactionService.port }}
@@ -234,13 +258,21 @@ spec:
       labels:
         app: risk-management-service
     spec:
+      {{ include "vigilia.podSecurityContext" . | nindent 6 }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
       {{- if .Values.global.imagePullSecret }}
       imagePullSecrets:
         - name: {{ .Values.global.imagePullSecret }}
       {{- end }}
       containers:
         - name: risk-management-service
-          image: "{{ .Values.global.imageRegistry }}/{{ .Values.riskManagementService.image }}:{{ .Values.global.imageTag }}"
+          {{ include "vigilia.containerSecurityContext" . | nindent 10 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          image: "{{ .Values.global.imageRegistry }}/{{ .Values.riskManagementService.image }}:{{ include "vigilia.imageTag" . }}"
           imagePullPolicy: {{ .Values.global.imagePullPolicy }}
           ports:
             - containerPort: {{ .Values.riskManagementService.port }}
@@ -304,13 +336,21 @@ spec:
       labels:
         app: notification-service
     spec:
+      {{ include "vigilia.podSecurityContext" . | nindent 6 }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
       {{- if .Values.global.imagePullSecret }}
       imagePullSecrets:
         - name: {{ .Values.global.imagePullSecret }}
       {{- end }}
       containers:
         - name: notification-service
-          image: "{{ .Values.global.imageRegistry }}/{{ .Values.notificationService.image }}:{{ .Values.global.imageTag }}"
+          {{ include "vigilia.containerSecurityContext" . | nindent 10 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          image: "{{ .Values.global.imageRegistry }}/{{ .Values.notificationService.image }}:{{ include "vigilia.imageTag" . }}"
           imagePullPolicy: {{ .Values.global.imagePullPolicy }}
           ports:
             - containerPort: {{ .Values.notificationService.port }}
@@ -369,13 +409,21 @@ spec:
       labels:
         app: audit-service
     spec:
+      {{ include "vigilia.podSecurityContext" . | nindent 6 }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
       {{- if .Values.global.imagePullSecret }}
       imagePullSecrets:
         - name: {{ .Values.global.imagePullSecret }}
       {{- end }}
       containers:
         - name: audit-service
-          image: "{{ .Values.global.imageRegistry }}/{{ .Values.auditService.image }}:{{ .Values.global.imageTag }}"
+          {{ include "vigilia.containerSecurityContext" . | nindent 10 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          image: "{{ .Values.global.imageRegistry }}/{{ .Values.auditService.image }}:{{ include "vigilia.imageTag" . }}"
           imagePullPolicy: {{ .Values.global.imagePullPolicy }}
           ports:
             - containerPort: {{ .Values.auditService.port }}
