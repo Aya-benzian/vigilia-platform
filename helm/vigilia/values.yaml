@@ -215,6 +215,7 @@ postgres:
   image: "postgres"
   imageTag: "16-alpine"
   port: 5432
+  dataDirectory: "/var/lib/postgresql/data/pgdata"
   dataStorageSize: "20Gi"
   dataStorageClass: "standard-rwo"
   resources:

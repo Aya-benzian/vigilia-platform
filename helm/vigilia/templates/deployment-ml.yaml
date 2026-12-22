@@ -287,6 +287,8 @@ spec:
                 secretKeyRef:
                   name: vigilia-secrets
                   key: POSTGRES_PASSWORD
+            - name: PGDATA
+              value: {{ .Values.postgres.dataDirectory | quote }}
           {{- if .Values.mlflow.enabled }}
             - name: MLFLOW_DB_USER
               value: {{ .Values.mlflow.backendUser | quote }}
