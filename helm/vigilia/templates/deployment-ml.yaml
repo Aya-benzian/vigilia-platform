@@ -19,7 +19,7 @@ spec:
         app: ml-serving
     spec:
       serviceAccountName: {{ include "vigilia.workloadServiceAccountName" (dict "root" $ "component" "ml-serving") }}
-      {{ include "vigilia.podSecurityContext" . | nindent 6 }}
+      {{ include "vigilia.podSecurityContext" (dict "uid" 100 "gid" 100) | nindent 6 }}
       volumes:
         - name: tmp
           emptyDir: {}
@@ -79,7 +79,7 @@ spec:
         app: mlflow
     spec:
       serviceAccountName: {{ include "vigilia.workloadServiceAccountName" (dict "root" $ "component" "mlflow") }}
-      {{ include "vigilia.podSecurityContextWithFsGroup" (dict "fsGroup" 101) | nindent 6 }}
+      {{ include "vigilia.podSecurityContextWithFsGroup" (dict "uid" 101 "gid" 101 "fsGroup" 101) | nindent 6 }}
       volumes:
         - name: tmp
           emptyDir: {}
@@ -167,7 +167,7 @@ spec:
         app: frontend
     spec:
       serviceAccountName: {{ include "vigilia.workloadServiceAccountName" (dict "root" $ "component" "frontend") }}
-      {{ include "vigilia.podSecurityContext" . | nindent 6 }}
+      {{ include "vigilia.podSecurityContext" (dict "uid" 101 "gid" 101) | nindent 6 }}
       volumes:
         - name: tmp
           emptyDir: {}
@@ -239,7 +239,7 @@ spec:
         app: postgres
     spec:
       serviceAccountName: {{ include "vigilia.workloadServiceAccountName" (dict "root" $ "component" "postgres") }}
-      {{ include "vigilia.podSecurityContextWithFsGroup" (dict "fsGroup" 70) | nindent 6 }}
+      {{ include "vigilia.podSecurityContextWithFsGroup" (dict "uid" 70 "gid" 70 "fsGroup" 70) | nindent 6 }}
       volumes:
         - name: tmp
           emptyDir: {}

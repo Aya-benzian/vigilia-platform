@@ -30,7 +30,7 @@ spec:
         app: auth-service
     spec:
       serviceAccountName: {{ include "vigilia.workloadServiceAccountName" (dict "root" $ "component" "auth-service") }}
-      {{ include "vigilia.podSecurityContext" . | nindent 6 }}
+      {{ include "vigilia.podSecurityContext" (dict "uid" 100 "gid" 100) | nindent 6 }}
       volumes:
         - name: tmp
           emptyDir: {}
@@ -109,7 +109,7 @@ spec:
         app: customer-service
     spec:
       serviceAccountName: {{ include "vigilia.workloadServiceAccountName" (dict "root" $ "component" "customer-service") }}
-      {{ include "vigilia.podSecurityContext" . | nindent 6 }}
+      {{ include "vigilia.podSecurityContext" (dict "uid" 100 "gid" 100) | nindent 6 }}
       volumes:
         - name: tmp
           emptyDir: {}
@@ -183,7 +183,7 @@ spec:
         app: transaction-service
     spec:
       serviceAccountName: {{ include "vigilia.workloadServiceAccountName" (dict "root" $ "component" "transaction-service") }}
-      {{ include "vigilia.podSecurityContext" . | nindent 6 }}
+      {{ include "vigilia.podSecurityContext" (dict "uid" 100 "gid" 100) | nindent 6 }}
       volumes:
         - name: tmp
           emptyDir: {}
@@ -262,7 +262,7 @@ spec:
         app: risk-management-service
     spec:
       serviceAccountName: {{ include "vigilia.workloadServiceAccountName" (dict "root" $ "component" "risk-management-service") }}
-      {{ include "vigilia.podSecurityContext" . | nindent 6 }}
+      {{ include "vigilia.podSecurityContext" (dict "uid" 100 "gid" 100) | nindent 6 }}
       volumes:
         - name: tmp
           emptyDir: {}
@@ -341,7 +341,7 @@ spec:
         app: notification-service
     spec:
       serviceAccountName: {{ include "vigilia.workloadServiceAccountName" (dict "root" $ "component" "notification-service") }}
-      {{ include "vigilia.podSecurityContext" . | nindent 6 }}
+      {{ include "vigilia.podSecurityContext" (dict "uid" 100 "gid" 100) | nindent 6 }}
       volumes:
         - name: tmp
           emptyDir: {}
@@ -415,7 +415,7 @@ spec:
         app: audit-service
     spec:
       serviceAccountName: {{ include "vigilia.workloadServiceAccountName" (dict "root" $ "component" "audit-service") }}
-      {{ include "vigilia.podSecurityContext" . | nindent 6 }}
+      {{ include "vigilia.podSecurityContext" (dict "uid" 100 "gid" 100) | nindent 6 }}
       volumes:
         - name: tmp
           emptyDir: {}

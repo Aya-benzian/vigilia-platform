@@ -13,6 +13,8 @@
 {{- define "vigilia.podSecurityContext" -}}
 securityContext:
   runAsNonRoot: true
+  runAsUser: {{ .uid }}
+  runAsGroup: {{ .gid }}
   seccompProfile:
     type: RuntimeDefault
 {{- end -}}
@@ -20,6 +22,8 @@ securityContext:
 {{- define "vigilia.podSecurityContextWithFsGroup" -}}
 securityContext:
   runAsNonRoot: true
+  runAsUser: {{ .uid }}
+  runAsGroup: {{ .gid }}
   fsGroup: {{ .fsGroup }}
   seccompProfile:
     type: RuntimeDefault
