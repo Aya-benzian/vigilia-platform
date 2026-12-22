@@ -1,8 +1,7 @@
 # ─────────────────────────────────────────────────────────────────────────────
 # values-dev.yaml — Development Environment Overrides
-# Usage: helm install vigilia ./helm/vigilia -f helm/vigilia/values-dev.yaml \
-#          --set secrets.postgresPassword=devpass \
-#          --set secrets.jwtSecret=devjwt
+# Usage: helm install vigilia ./helm/vigilia -f helm/vigilia/values-dev.yaml
+# Secrets are synchronized from Secret Manager; do not pass secret values to Helm.
 # ─────────────────────────────────────────────────────────────────────────────
 
 global:
@@ -11,7 +10,11 @@ global:
   imageTag: ""
   imagePullPolicy: Always
 
-namespace: vigilia-dev
+namespace: vigilia
+
+secretManager:
+  enabled: true
+  projectId: project-330e1609-f1f5-47a4-af8
 
 config:
   appEnv: "development"

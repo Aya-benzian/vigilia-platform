@@ -1,0 +1,42 @@
+# Manually verify branch-scoped GitHub OIDC federation and namespace RBAC.
+# This workflow authenticates and checks permissions only; it does not deploy.
+name: GKE WIF access check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-access:
+    name: Verify GKE access from ${{ github.ref_name }}
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Authenticate to Google Cloud with Workload Identity Federation
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: project-330e1609-f1f5-47a4-af8
+          workload_identity_provider: projects/155230734520/locations/global/workloadIdentityPools/github-actions/providers/${{ github.ref_name == 'main' && 'vigilia-main' || 'vigilia-develop' }}
+          service_account: gha-gke-deployer@project-330e1609-f1f5-47a4-af8.iam.gserviceaccount.com
+
+      - name: Get DNS endpoint credentials for the dev cluster
+        uses: google-github-actions/get-gke-credentials@v3
+        with:
+          project_id: project-330e1609-f1f5-47a4-af8
+          cluster_name: vigilia-m5-dev
+          location: europe-west1
+          use_dns_based_endpoint: true
+
+      - name: Verify namespace-scoped deploy permissions
+        run: |
+          kubectl auth can-i get deployments --namespace=vigilia
+          kubectl auth can-i create deployments --namespace=vigilia
+          test "$(kubectl auth can-i get deployments --namespace=vigilia)" = "yes"
+          test "$(kubectl auth can-i create deployments --namespace=vigilia)" = "yes"
+          test "$(kubectl auth can-i create deployments --namespace=default)" = "no"

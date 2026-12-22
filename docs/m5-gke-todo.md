@@ -48,8 +48,21 @@
 - [x] Verify the replacement reports `autopilot.enabled: true` (`gcloud describe` returned `True`).
 - [x] Enable the DNS-based control-plane endpoint and disable IPv4 endpoint access after creation; the initial `create-auto` command left IPv4 enabled.
 - [x] Create the `vigilia` namespace after the cluster mode is confirmed (`kubectl get namespace vigilia` returned `Active`).
+- [x] Create a dedicated GitHub Actions Workload Identity Federation pool and OIDC provider, restricted to GitHub repo ID `1404645262` on `refs/heads/main`.
+- [x] Create service account `gha-gke-deployer` without a key.
+- [x] Allow the repository's federated identity to impersonate `gha-gke-deployer` using `roles/iam.workloadIdentityUser`.
+- [x] Grant `gha-gke-deployer` read-only GKE cluster access using `roles/container.clusterViewer`.
+- [x] Grant the deployer Helm's required permissions only in namespace `vigilia` with the `gha-helm-deployer` Role and RoleBinding.
 - [ ] Configure GitHub Actions access using Workload Identity Federation with limited permissions.
-- [ ] Decide how database, JWT, internal-service, and MLflow credentials will be supplied.
+- [x] Enable GKE Secret Manager synchronization on `vigilia-m5-dev`.
+- [x] Enable the Secret Manager API for the GKE project.
+- [x] Create the `secret-sync` Kubernetes service account in namespace `vigilia`.
+- [x] Create the four dev Secret Manager entries with generated version `1` values: database password, JWT secret, MLflow DB password, and internal-service token.
+- [x] Decide to supply database, JWT, internal-service, and MLflow credentials through Secret Manager synchronization.
+- [x] Grant `secret-sync` access to only the four corresponding Secret Manager entries.
+- [x] Add Helm templates for the SecretProviderClass and SecretSync; disable Helm's inline Kubernetes Secret when Secret Manager sync is enabled.
+- [x] Add a manual GitHub Actions WIF/RBAC check that does not deploy workloads.
+- [ ] Run the WIF/RBAC check successfully from `develop` and confirm it is denied access outside namespace `vigilia`.
 - [ ] Add least-privilege Kubernetes service accounts and required role bindings.
 - [ ] Add pod security contexts and network policies where compatible with the workloads.
 
@@ -58,6 +71,10 @@
 **Current cluster:** Cloud Shell reports the replacement `vigilia-m5-dev` was created successfully and is `RUNNING` in `europe-west1`, with 0 nodes and no app workloads. `autopilot.enabled` returned `True`. DNS-based control-plane access is enabled and IPv4 endpoint access is disabled. `kubectl` credentials were refreshed with the DNS endpoint, and namespace `vigilia` is `Active`.
 
 **Replacement status:** The old empty Standard cluster was deleted, and the replacement Autopilot cluster creation completed successfully. Autopilot mode and DNS-only endpoint configuration are verified.
+
+**GitHub federation:** Pool `github-actions` has providers `vigilia-main` and `vigilia-develop`, each restricted to repo ID `1404645262` on its matching branch. The dedicated `gha-gke-deployer` service account can be impersonated by the mapped repository identity and has the read-only `roles/container.clusterViewer` project role. The `gha-helm-deployer` Kubernetes Role and RoleBinding were created in namespace `vigilia`. `.github/workflows/gke-wif-check.yml` provides a manual, non-deploying authentication and namespace-RBAC check; it must run successfully from `develop` before WIF is considered verified.
+
+**Secret delivery:** GKE Secret Manager synchronization is enabled on the Autopilot cluster. Four development secrets were created in Secret Manager and `secret-sync` has per-secret `roles/secretmanager.secretAccessor` bindings. The SecretProviderClass and SecretSync resources were applied, and `kubectl get secret vigilia-secrets -n vigilia` showed an `Opaque` Secret with four data entries. Helm's development values target namespace `vigilia`, and the chart templates sync those entries; the native Helm Secret is omitted when sync is enabled. Do not store secret values in Helm values or Git.
 
 ## Phase 3 — Deploy the platform foundation
 
@@ -127,5 +144,9 @@
 | Date | Phase / task | Result or evidence | Follow-up |
 | --- | --- | --- | --- |
 | 2026-12-22 | Phase 2 / Autopilot cluster and namespace | `autopilot.enabled=True`; DNS endpoint enabled, IPv4 endpoint disabled; `kubectl get namespace vigilia` returned `Active`. | Plan GitHub Actions Workload Identity Federation and least-privilege permissions. |
+| 2026-12-22 | Phase 2 / WIF and namespace RBAC | Created `github-actions` pool and `vigilia-main` provider restricted to repo ID `1404645262` on `main`; bound `gha-gke-deployer` with `roles/iam.workloadIdentityUser` and `roles/container.clusterViewer`; created namespace `vigilia` Role and RoleBinding `gha-helm-deployer`. | Configure secret delivery; wire and verify WIF in GitHub Actions later. |
+| 2026-12-22 | Phase 2 / Secret Manager sync | Enabled GKE Secret Manager synchronization on `vigilia-m5-dev`, enabled `secretmanager.googleapis.com`, created KSA `secret-sync` in namespace `vigilia`, and created four dev secrets with version `1`. | Add per-secret IAM bindings and SecretProviderClass/SecretSync resources before deployment. |
+| 2026-12-22 | Phase 2 / Secret Manager sync config | Granted `secret-sync` per-secret access to all four development secrets. Applied the SecretProviderClass and SecretSync; `vigilia-secrets` exists with four data entries. Added Helm templates and corrected dev namespace to `vigilia`. | Wire and verify GitHub Actions federation for the integration branch before deploying platform workloads. |
+| 2026-12-22 | Phase 2 / WIF branches | Created `vigilia-develop`, restricted to repo ID `1404645262` and `refs/heads/develop`; kept existing `vigilia-main` restricted to `main`. Added a workflow that checks WIF and namespace RBAC without deploying. | Run the workflow from `develop` after it is present on that branch. |
 |  |  |  |  |
 
