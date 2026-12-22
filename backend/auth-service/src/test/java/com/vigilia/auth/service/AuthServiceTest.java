@@ -150,9 +150,11 @@ class AuthServiceTest {
         assertEquals(sampleUser.getId(), response.getUserId());
         assertEquals("sara@example.com", response.getEmail());
         assertEquals("CUSTOMER", response.getRole());
-        assertEquals("Test Customer", sampleUser.getFullName());
         assertEquals("mocked-jwt", response.getAccessToken());
         assertNotNull(response.getRefreshToken());
+        var savedUser = org.mockito.ArgumentCaptor.forClass(UserEntity.class);
+        verify(userRepository).save(savedUser.capture());
+        assertEquals("Test Customer", savedUser.getValue().getFullName());
 
         // Vérification de l'événement d'audit émis dans l'Outbox
         verify(securityOutboxService).publishSecurityEvent(
