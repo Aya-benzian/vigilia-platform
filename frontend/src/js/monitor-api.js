@@ -24,6 +24,8 @@
   }
 
   const MonitorAPI = {
+    statsErrors: { risk: null, transactions: null },
+
     async queryPrometheus(query) {
       try {
         const res = await fetch(`${PROMETHEUS_BASE}/api/v1/query?query=${encodeURIComponent(query)}`);
@@ -116,6 +118,7 @@
      *          avgInferenceMs, manualReviewCount, modelVersion
      */
     async fetchRiskStats() {
+      MonitorAPI.statsErrors.risk = null;
       try {
         const res = await fetch(`${GATEWAY_BASE}/v1/risk/stats`, {
           headers: getAuthHeaders()
@@ -124,6 +127,7 @@
         const envelope = await res.json();
         return envelope.data || envelope;
       } catch (e) {
+        MonitorAPI.statsErrors.risk = e?.message || 'Request failed';
         console.warn('[VigiliaMonitor] Risk stats fetch failed:', e);
         return null;
       }
@@ -152,6 +156,7 @@
      * Endpoint: GET /api/v1/transactions/stats
      */
     async fetchTransactionStats() {
+      MonitorAPI.statsErrors.transactions = null;
       try {
         const res = await fetch(`${GATEWAY_BASE}/v1/transactions/stats`, {
           headers: getAuthHeaders()
@@ -160,6 +165,7 @@
         const envelope = await res.json();
         return envelope.data || envelope;
       } catch (e) {
+        MonitorAPI.statsErrors.transactions = e?.message || 'Request failed';
         console.warn('[VigiliaMonitor] Transaction stats fetch failed:', e);
         return null;
       }
