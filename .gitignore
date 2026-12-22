@@ -70,7 +70,6 @@ ml/training/reports/tables/*
 !ml/training/reports/tables/.gitkeep
 *.parquet
 *.csv
-requirements.lock.txt
 ml/training/data/interim/*
 !ml/training/data/interim/.gitkeep
 # Logs and temporary files

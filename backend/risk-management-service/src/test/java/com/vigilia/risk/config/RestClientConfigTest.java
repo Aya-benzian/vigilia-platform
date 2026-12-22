@@ -49,6 +49,20 @@ class RestClientConfigTest {
     }
 
     @Test
+    @DisplayName("explanation request factory uses its independent configured read timeout")
+    void explanationRequestFactory_usesIndependentReadTimeout() {
+        RestClientConfig config = new RestClientConfig();
+        ReflectionTestUtils.setField(config, "mlConnectTimeoutMs", 1000);
+        ReflectionTestUtils.setField(config, "mlExplainReadTimeoutMs", 4200);
+
+        ClientHttpRequestFactory factory = config.mlExplanationClientHttpRequestFactory();
+
+        assertThat(factory).isInstanceOf(SimpleClientHttpRequestFactory.class);
+        assertThat(ReflectionTestUtils.getField(factory, "connectTimeout")).isEqualTo(1000);
+        assertThat(ReflectionTestUtils.getField(factory, "readTimeout")).isEqualTo(4200);
+    }
+
+    @Test
     @DisplayName("restClientBuilder builds a RestClient with configured factory")
     void restClientBuilder_configuresRestClient() {
         RestClientConfig config = new RestClientConfig();

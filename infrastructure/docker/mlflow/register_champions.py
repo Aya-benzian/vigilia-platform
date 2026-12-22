@@ -17,6 +17,22 @@ CHAMPION_ALIAS      = "champion"
 
 PURCHASE_PKL = ARTIFACTS_DIR / "purchase_champion_pipeline.pkl"
 TRANSFER_PKL = ARTIFACTS_DIR / "transfer_champion_pipeline.pkl"
+PROMOTE_CHAMPIONS = os.getenv("MLFLOW_PROMOTE_CHAMPIONS", "false").strip().lower() == "true"
+PROMOTION_APPROVED = os.getenv("MLFLOW_PROMOTION_APPROVED", "false").strip().lower() == "true"
+METADATA_APPROVED = os.getenv("MLFLOW_METADATA_APPROVED", "false").strip().lower() == "true"
+
+MODEL_METADATA = {
+    PURCHASE_MODEL_NAME: (
+        ARTIFACTS_DIR / "feature_spec.json",
+        ARTIFACTS_DIR / "purchase_model_card.json",
+        ARTIFACTS_DIR / "purchase_conformal_config.json",
+    ),
+    TRANSFER_MODEL_NAME: (
+        ARTIFACTS_DIR / "feature_spec.json",
+        ARTIFACTS_DIR / "transfer_model_card.json",
+        ARTIFACTS_DIR / "transfer_conformal_config.json",
+    ),
+}
 
 def load_pkl(path):
     if not path.exists():
@@ -28,6 +44,11 @@ def load_pkl(path):
 def register(pipeline, model_name):
     if pipeline is None:
         return
+    if not METADATA_APPROVED:
+        raise RuntimeError(
+            "Model registration is blocked until MLFLOW_METADATA_APPROVED=true "
+            "after model-owner review of the artifacts in /artifacts."
+        )
     print(f"Registering '{model_name}'...")
     with mlflow.start_run(run_name=f"register_{model_name}") as run:
         model_info = mlflow.sklearn.log_model(
@@ -36,11 +57,26 @@ def register(pipeline, model_name):
             registered_model_name=model_name,
             serialization_format="cloudpickle"
         )
+        for metadata_path in MODEL_METADATA.get(model_name, ()):
+            if metadata_path.is_file():
+                mlflow.log_artifact(str(metadata_path), artifact_path="metadata")
+
+    version = model_info.registered_model_version
+    if not version:
+        raise RuntimeError(f"MLflow did not return the registered version for '{model_name}'.")
+
+    if not PROMOTE_CHAMPIONS:
+        print(f"Registered '{model_name}' version {version}; champion alias unchanged.")
+        return
+    if not PROMOTION_APPROVED:
+        raise RuntimeError(
+            "Champion promotion is disabled unless MLFLOW_PROMOTION_APPROVED=true "
+            "after model-owner validation."
+        )
+
     client = MlflowClient()
-    reg = client.get_registered_model(model_name)
-    ver = reg.latest_versions[-1].version
-    client.set_registered_model_alias(name=model_name, alias=CHAMPION_ALIAS, version=ver)
-    print(f"Set '{model_name}' alias '@{CHAMPION_ALIAS}' -> version {ver}")
+    client.set_registered_model_alias(name=model_name, alias=CHAMPION_ALIAS, version=str(version))
+    print(f"Set '{model_name}' alias '@{CHAMPION_ALIAS}' -> version {version}")
 
 def main():
     mlflow.set_tracking_uri(MLFLOW_TRACKING_URI)

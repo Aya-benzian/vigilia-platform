@@ -809,11 +809,22 @@ class RiskEvaluationServiceTest {
         assertThat(res2.getDecision()).isEqualTo(RiskStatus.PENDING_REVIEW);
         assertThat(res2.getDecisionReason()).isEqualTo("CONFORMAL_AMBIGUOUS");
 
-        verify(reviewCaseRepository, times(2)).save(any());
+        // The set itself remains ambiguous even if status and flag are missing/false.
+        MlPredictionResponse inconsistentSet = buildMlResponse(0.05, 0.0);
+        inconsistentSet.setUncertainty(null);
+        inconsistentSet.setPredictionSet(java.util.List.of("LEGITIMATE", "FRAUD"));
+        inconsistentSet.setConformalStatus(null);
+        inconsistentSet.setIsAmbiguous(false);
+        when(mlClient.predict(any())).thenReturn(inconsistentSet);
+        RiskEvaluationResponse res3 = service.evaluate(buildRequest(new BigDecimal("95.00")));
+        assertThat(res3.getDecision()).isEqualTo(RiskStatus.PENDING_REVIEW);
+        assertThat(res3.getDecisionReason()).isEqualTo("CONFORMAL_AMBIGUOUS");
+
+        verify(reviewCaseRepository, times(3)).save(any());
     }
 
     @Test
-    @DisplayName("Conformal: EMPTY/ambiguous does not override REJECTED when probability >= rejectThreshold; SINGLETON approves")
+    @DisplayName("Conformal: ambiguity and FRAUD singleton go to review; LEGITIMATE singleton follows policy")
     void evaluate_conformalRespectsRejectThresholdAndApprovesSingleton() {
         DecisionPolicyEntity policy = buildPolicy();
         when(evaluationRepository.existsByTransactionId(any())).thenReturn(false);
@@ -849,7 +860,18 @@ class RiskEvaluationServiceTest {
         RiskEvaluationResponse approved = service.evaluate(buildRequest(new BigDecimal("40.00")));
         assertThat(approved.getDecision()).isEqualTo(RiskStatus.APPROVED);
         assertThat(approved.getDecisionReason()).isEqualTo("POLICY_APPROVE");
-        verify(reviewCaseRepository, never()).save(any());
+
+        MlPredictionResponse fraudSingleton = buildMlResponse(0.002, 0.0);
+        fraudSingleton.setUncertainty(null);
+        fraudSingleton.setPredictionSet(java.util.List.of("FRAUD"));
+        fraudSingleton.setConformalStatus("SINGLETON");
+        fraudSingleton.setIsAmbiguous(false);
+        when(mlClient.predict(any())).thenReturn(fraudSingleton);
+
+        RiskEvaluationResponse fraudReview = service.evaluate(buildRequest(new BigDecimal("45.00")));
+        assertThat(fraudReview.getDecision()).isEqualTo(RiskStatus.PENDING_REVIEW);
+        assertThat(fraudReview.getDecisionReason()).isEqualTo("CONFORMAL_FRAUD_SIGNAL");
+        verify(reviewCaseRepository, times(1)).save(any());
     }
 
     @Test

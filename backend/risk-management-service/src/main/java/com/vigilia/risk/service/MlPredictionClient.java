@@ -6,9 +6,8 @@ import com.vigilia.risk.dto.MlExplanationResponse;
 import com.vigilia.risk.dto.RiskEvaluationRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
@@ -50,28 +49,21 @@ public class MlPredictionClient {
     private static final Logger log = LoggerFactory.getLogger(MlPredictionClient.class);
 
     private final RestClient restClient;
-    private RestClient explainRestClient;
+    private final RestClient explainRestClient;
     private final PurchaseFeatureCalculator purchaseFeatureCalculator;
     private final TransferFeatureCalculator transferFeatureCalculator;
 
     @Value("${risk.ml.url:http://ml-serving:8000}")
     private String mlBaseUrl;
 
-    @Autowired
-    public MlPredictionClient(RestClient.Builder restClientBuilder,
+    public MlPredictionClient(@Qualifier("restClientBuilder") RestClient.Builder restClientBuilder,
+                              @Qualifier("mlExplanationRestClientBuilder") RestClient.Builder explainRestClientBuilder,
                               PurchaseFeatureCalculator purchaseFeatureCalculator,
                               TransferFeatureCalculator transferFeatureCalculator) {
         this.restClient = restClientBuilder.build();
-        this.explainRestClient = this.restClient;
+        this.explainRestClient = explainRestClientBuilder.build();
         this.purchaseFeatureCalculator = purchaseFeatureCalculator;
         this.transferFeatureCalculator = transferFeatureCalculator;
-    }
-
-    @Autowired(required = false)
-    public void configureExplainRestClient(@Qualifier("mlExplainRestClientBuilder") RestClient.Builder explainBuilder) {
-        if (explainBuilder != null) {
-            this.explainRestClient = explainBuilder.build();
-        }
     }
 
     /**
@@ -97,7 +89,6 @@ public class MlPredictionClient {
                 return null;
             }
         } catch (HttpClientErrorException ex) {
-            // 409 FEATURE_SPEC_MISMATCH or 422 FEATURE_VALIDATION_ERROR indicates a schema/spec contract drift
             log.error("[ML] Contract/validation error status={} for transactionId={}, type={}: {}",
                     ex.getStatusCode().value(), request.getTransactionId(), transactionType, ex.getMessage());
             return null;
@@ -116,66 +107,90 @@ public class MlPredictionClient {
      * Direct purchase prediction endpoint (/predict/purchase) with explicit requestId and features.
      */
     public MlPredictionResponse predictPurchase(String requestId, Map<String, Object> features) {
-        return executePredictCall("/predict/purchase", "purchase-v2", requestId, features);
+        Map<String, Object> body = Map.of(
+                "request_id",           requestId,
+                "feature_spec_version", "purchase-v2",
+                "features",             features
+        );
+
+        log.debug("[ML] POST /predict/purchase transactionId/requestId={} featureCount={}",
+                requestId, features.size());
+
+        MlPredictionResponse response = restClient.post()
+                .uri(mlBaseUrl + "/predict/purchase")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body)
+                .retrieve()
+                .body(MlPredictionResponse.class);
+
+        if (response != null) {
+            response.setFeatures(features);
+        }
+        return validatePredictionResponse(response, requestId, "purchase-v2");
     }
 
     /**
      * Direct transfer prediction endpoint (/predict/transfer) with explicit requestId and features.
      */
     public MlPredictionResponse predictTransfer(String requestId, Map<String, Object> features) {
-        return executePredictCall("/predict/transfer", "transfer-v2", requestId, features);
-    }
-
-    private MlPredictionResponse executePredictCall(String path,
-                                                    String specVersion,
-                                                    String requestId,
-                                                    Map<String, Object> features) {
         Map<String, Object> body = Map.of(
                 "request_id",           requestId,
-                "feature_spec_version", specVersion,
+                "feature_spec_version", "transfer-v2",
                 "features",             features
         );
 
-        log.debug("[ML] POST {} requestId={} featureCount={}", path, requestId, features.size());
+        log.debug("[ML] POST /predict/transfer transactionId/requestId={} featureCount={}",
+                requestId, features.size());
 
         MlPredictionResponse response = restClient.post()
-                .uri(mlBaseUrl + path)
+                .uri(mlBaseUrl + "/predict/transfer")
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(body)
                 .retrieve()
                 .body(MlPredictionResponse.class);
 
-        if (!isValidPredictionResponse(response, requestId, path)) {
-            return null;
+        if (response != null) {
+            response.setFeatures(features);
         }
-
-        response.setFeatures(features);
-        if (response.getRequestId() == null) {
-            response.setRequestId(requestId);
-        }
-        return response;
+        return validatePredictionResponse(response, requestId, "transfer-v2");
     }
 
-    private boolean isValidPredictionResponse(MlPredictionResponse response, String expectedRequestId, String path) {
+    private MlPredictionResponse validatePredictionResponse(MlPredictionResponse response,
+                                                            String expectedRequestId,
+                                                            String expectedFeatureSpec) {
         if (response == null) {
-            log.warn("[ML] Null response body from {} for requestId={}", path, expectedRequestId);
-            return false;
+            log.warn("[ML] Empty prediction response for requestId={}", expectedRequestId);
+            return null;
         }
-        Double prob = response.getFraudProbability();
-        if (prob == null || !Double.isFinite(prob) || prob < 0.0 || prob > 1.0) {
-            log.warn("[ML] Invalid fraud_probability={} from {} for requestId={}; falling back to review",
-                    prob, path, expectedRequestId);
-            return false;
+        Double probability = response.getFraudProbability();
+        Double uncertainty = response.getUncertainty();
+        Double inferenceMs = response.getInferenceMs();
+        List<String> set = response.getPredictionSet();
+        String status = response.getConformalStatus();
+        String label = response.getLabel();
+        boolean invalidConformal = (set != null && set.stream().anyMatch(value ->
+                !"FRAUD".equals(value) && !"LEGITIMATE".equals(value)))
+                || (status != null && !List.of("SINGLETON", "AMBIGUOUS", "EMPTY").contains(status.toUpperCase()))
+                || (set != null && status != null && !status.equalsIgnoreCase(
+                        set.isEmpty() ? "EMPTY" : set.size() == 1 ? "SINGLETON" : "AMBIGUOUS"))
+                || (set != null && response.getIsAmbiguous() != null
+                        && response.getIsAmbiguous() != (set.size() != 1))
+                || (set != null && new java.util.HashSet<>(set).size() != set.size());
+        if (!expectedRequestId.equals(response.getRequestId())
+                || !expectedFeatureSpec.equals(response.getFeatureSpecVersion())
+                || response.getModelName() == null || response.getModelName().isBlank()
+                || response.getModelVersion() == null || response.getModelVersion().isBlank()
+                || (label != null && !"FRAUD".equals(label) && !"LEGITIMATE".equals(label))
+                || probability == null || !Double.isFinite(probability) || probability < 0.0 || probability > 1.0
+                || (uncertainty != null && (!Double.isFinite(uncertainty) || uncertainty < 0.0 || uncertainty > 1.0))
+                || inferenceMs == null || !Double.isFinite(inferenceMs) || inferenceMs < 0.0
+                || invalidConformal) {
+            log.warn("[ML] Invalid prediction response for requestId={} (responseId={}, spec={}, probability={}, uncertainty={}, conformalStatus={})",
+                    expectedRequestId, response.getRequestId(), response.getFeatureSpecVersion(), probability,
+                    uncertainty, status);
+            return null;
         }
-        if (expectedRequestId != null
-                && response.getRequestId() != null
-                && !response.getRequestId().isBlank()
-                && !expectedRequestId.equals(response.getRequestId())) {
-            log.warn("[ML] Request ID correlation mismatch on {}: expected={}, received={}",
-                    path, expectedRequestId, response.getRequestId());
-            return false;
-        }
-        return true;
+        return response;
     }
 
     /**

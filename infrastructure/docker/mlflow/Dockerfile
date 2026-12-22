@@ -1,21 +1,19 @@
-FROM python:3.12-slim-bookworm
+FROM python:3.12.16-slim-bookworm@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2 AS builder
+WORKDIR /tmp/build
+COPY requirements.lock.txt .
+RUN pip wheel --no-cache-dir --wheel-dir /tmp/wheels -r requirements.lock.txt
+
+FROM python:3.12.16-slim-bookworm@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2
 
 # Keep the model runtime aligned with ml/training/requirements.txt so registered
 # sklearn and XGBoost artifacts deserialize with the same library versions.
-ARG SECURITY_REFRESH=0
 RUN apt-get update && \
-    echo "OS package refresh ${SECURITY_REFRESH}" && \
-    apt-get upgrade -y --no-install-recommends && \
-    apt-get install -y --no-install-recommends libgomp1 && \
+    apt-get install -y --no-install-recommends libgomp1=12.2.0-14+deb12u1 && \
     rm -rf /var/lib/apt/lists/*
 
-RUN pip install --no-cache-dir --upgrade pip && \
-    pip install --no-cache-dir \
-    mlflow==3.17.0 \
-    'psycopg[binary]' \
-    numpy==2.5.3 \
-    scikit-learn==1.9.1 \
-    xgboost==3.4.1
+COPY --from=builder /tmp/wheels /tmp/wheels
+RUN pip install --no-cache-dir --no-index --no-deps /tmp/wheels/*.whl && \
+    rm -rf /tmp/wheels
 
 # Create dedicated non-root user and persistent artifact directory for DevSecOps compliance
 RUN groupadd --system --gid 101 mlflow && useradd --system --uid 101 --gid 101 mlflow && \
