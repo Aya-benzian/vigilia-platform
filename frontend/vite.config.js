@@ -50,7 +50,7 @@ export default defineConfig(({ mode }) => {
           alertsIncidents:    'monitor/alerts-incidents.html',
           serviceApiHealth:   'monitor/service-api-health.html',
           fraudAnalytics:     'monitor/fraud-analytics.html',
-          logsExplorer:       'monitor/logs-explorer.html',
+          auditTrail:         'monitor/audit-trail.html',
           analystOverview:      'analyst/analyst-overview.html',
           analystReviewQueue:   'analyst/review-queue.html',
           analystInvestigation: 'analyst/case-investigation.html',

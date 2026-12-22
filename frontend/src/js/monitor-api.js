@@ -172,6 +172,28 @@
     },
 
     /**
+     * Fetches a page of persisted analyst review decisions from risk-management-service.
+     * The returned Page is wrapped by ApiResponse.data and contains content/number/size/totalPages.
+     */
+    async fetchReviewDecisionHistory(page = 0, size = 20) {
+      const params = new URLSearchParams({
+        page: String(Math.max(0, Number(page) || 0)),
+        size: String(Math.max(1, Number(size) || 20)),
+        sort: 'createdAt,desc'
+      });
+      const res = await fetch(`${GATEWAY_BASE}/v1/risk/reviews/decisions?${params.toString()}`, {
+        headers: getAuthHeaders()
+      });
+      if (!res.ok) {
+        const error = new Error(`HTTP ${res.status}`);
+        error.status = res.status;
+        throw error;
+      }
+      const envelope = await res.json();
+      return envelope.data || envelope;
+    },
+
+    /**
      * Aggregates all real-time platform metrics from Prometheus, Alertmanager & microservices
      */
     async loadLiveDashboardData(durationSeconds = 3600, rangeStep = 120) {
