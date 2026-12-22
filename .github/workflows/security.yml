@@ -74,6 +74,8 @@ jobs:
 
       - name: Run Trivy filesystem scan
         uses: aquasecurity/trivy-action@v0.36.0
+        env:
+          TRIVY_VEX: security/vex/openvex.json
         with:
           scan-type: fs
           scan-ref: .
@@ -86,6 +88,8 @@ jobs:
       - name: Generate Trivy filesystem SARIF report
         uses: aquasecurity/trivy-action@v0.36.0
         if: always()
+        env:
+          TRIVY_VEX: security/vex/openvex.json
         with:
           scan-type: fs
           scan-ref: .

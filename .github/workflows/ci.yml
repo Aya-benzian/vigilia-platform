@@ -401,6 +401,8 @@ jobs:
 
       - name: Scan Docker image with Trivy
         uses: aquasecurity/trivy-action@v0.36.0
+        env:
+          TRIVY_VEX: security/vex/openvex.json
         with:
           image-ref: vigilia-local/${{ matrix.image.name }}:scan
           format: table          # human-readable output in the Actions log
