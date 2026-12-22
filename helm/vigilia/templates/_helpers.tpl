@@ -17,6 +17,14 @@ securityContext:
     type: RuntimeDefault
 {{- end -}}
 
+{{- define "vigilia.podSecurityContextWithFsGroup" -}}
+securityContext:
+  runAsNonRoot: true
+  fsGroup: {{ .fsGroup }}
+  seccompProfile:
+    type: RuntimeDefault
+{{- end -}}
+
 {{- define "vigilia.containerSecurityContext" -}}
 securityContext:
   allowPrivilegeEscalation: false

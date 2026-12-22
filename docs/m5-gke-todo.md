@@ -80,15 +80,27 @@
 
 ## Phase 3 — Deploy the platform foundation
 
-- [ ] Decide where PostgreSQL data, MLflow metadata, and model artifacts will persist.
-- [ ] Add the MLflow deployment and persistent artifact storage; current Kubernetes files do not include a complete MLflow deployment.
-- [ ] Verify PostgreSQL persistence and define a backup/restore approach.
-- [ ] Configure ingress and TLS for the target environment.
+- [x] Decide where PostgreSQL data, MLflow metadata, and model artifacts will persist: the dev cluster uses GKE persistent disks (`standard-rwo`), with PostgreSQL holding the platform and separate MLflow databases and MLflow artifacts on their own PVC. Treat this as dev/demo persistence; a production environment should use managed PostgreSQL and Cloud Storage.
+- [ ] Add and deploy the MLflow tracking server and its persistent artifact storage. The Helm chart now defines both; cluster rollout and readiness still need verification.
+- [ ] Verify PostgreSQL persists data across a pod restart.
+- [x] Define a manual off-cluster database and artifact backup/restore approach.
+- [ ] Install the `ingress-nginx` controller, configure ingress and create a self-signed TLS Secret. No owned domain is available, so dev uses `vigilia.local` and a local hosts-file mapping to the controller's external IP; HTTPS will show a browser trust warning.
 - [ ] Deploy the platform with Helm using the selected environment values.
 - [ ] Verify Kubernetes readiness and liveness probes for all enabled workloads.
 - [ ] Verify ML serving can reach MLflow and load the champion model.
 
 **Complete when:** The platform is reachable through ingress, workloads are healthy, and ML serving loads its champion model.
+
+**Dev storage and backup procedure:** PostgreSQL runs as the single-replica StatefulSet `postgres` and owns a 20 GiB `standard-rwo` claim. MLflow metadata uses a separate `mlflow` database in that PostgreSQL instance; model files use a separate 10 GiB `standard-rwo` PVC. Before deleting the demo cluster, save each database and copy the artifact directory off-cluster:
+
+```bash
+kubectl exec -n vigilia postgres-0 -- pg_dump -Fc -U vigilia -d vigilia > vigilia-db.dump
+kubectl exec -n vigilia postgres-0 -- pg_dump -Fc -U mlflow -d mlflow > mlflow-db.dump
+kubectl get pods -n vigilia -l app=mlflow
+kubectl cp -n vigilia <mlflow-pod-name>:/mlflow/artifacts ./vigilia-mlflow-artifacts
+```
+
+Keep all three outputs outside the cluster. To restore into a fresh cluster, initialize the chart first, stop application writes, restore the databases with `kubectl exec -i -n vigilia postgres-0 -- pg_restore --clean --if-exists --no-owner -U vigilia -d vigilia < vigilia-db.dump` and `kubectl exec -i -n vigilia postgres-0 -- pg_restore --clean --if-exists --no-owner -U mlflow -d mlflow < mlflow-db.dump`, then copy the artifact directory into the MLflow pod. This is a manual demo-cluster procedure, not a production backup service.
 
 ## Phase 4 — Automate deployment and rollback
 
@@ -151,5 +163,6 @@
 | 2026-12-22 | Phase 2 / Secret Manager sync config | Granted `secret-sync` per-secret access to all four development secrets. Applied the SecretProviderClass and SecretSync; `vigilia-secrets` exists with four data entries. Added Helm templates and corrected dev namespace to `vigilia`. | Wire and verify GitHub Actions federation for the integration branch before deploying platform workloads. |
 | 2026-12-22 | Phase 2 / WIF branches | Created `vigilia-develop`, restricted to repo ID `1404645262` and `refs/heads/develop`; kept existing `vigilia-main` restricted to `main`. Added a workflow that checks WIF and namespace RBAC without deploying. | Run the workflow from `develop` after it is present on that branch. |
 | 2026-12-22 | Phase 2 / WIF permissions verified | Workflow run `51117208701` authenticated through WIF; `get` and `create` deployments in `vigilia` returned `yes`; `create` in `default` returned `no` with GKE's explanatory permission message. | Phase 2 manifests are complete; confirm ingress controller namespace when planning Phase 3. |
+| 2026-12-22 | Phase 3 / persistence and MLflow chart | Chose GKE `standard-rwo` PVCs for dev PostgreSQL (20 GiB) and MLflow artifacts (10 GiB). Added a PostgreSQL StatefulSet, one-time MLflow DB bootstrap, internal MLflow service/deployment, and `MLFLOW_TRACKING_URI` wiring for model serving. | Deploy and verify; capture off-cluster backups before deleting the demo cluster. Production should move the database and artifacts to managed services. |
 |  |  |  |  |
 

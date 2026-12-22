@@ -1,0 +1,19 @@
+{{- if .Values.mlflow.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ .Release.Name }}-mlflow-artifacts
+  namespace: {{ .Values.namespace }}
+  annotations:
+    helm.sh/resource-policy: keep
+  labels:
+    app: mlflow
+    app.kubernetes.io/part-of: vigilia-platform
+    helm.sh/chart: {{ .Chart.Name }}-{{ .Chart.Version }}
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: {{ .Values.mlflow.artifactStorageClass | quote }}
+  resources:
+    requests:
+      storage: {{ .Values.mlflow.artifactStorageSize | quote }}
+{{- end }}

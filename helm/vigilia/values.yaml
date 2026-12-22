@@ -38,6 +38,7 @@ config:
   notificationServiceUrl: "http://notification-service:8085"
   auditServiceUrl: "http://audit-service:8086"
   mlServingUrl: "http://ml-serving:8000"
+  mlflowTrackingUri: "http://mlflow:5000"
   viteApiBaseUrl: "/api"
   vitePrometheusUrl: "/prometheus"
   viteAlertmanagerUrl: "/alertmanager"
@@ -175,6 +176,24 @@ mlServing:
       cpu: "1000m"
       memory: "512Mi"
 
+mlflow:
+  enabled: true
+  replicaCount: 1
+  image: "vigilia-mlflow"
+  port: 5000
+  backendDatabase: "mlflow"
+  backendUser: "mlflow"
+  artifactPath: "/mlflow/artifacts"
+  artifactStorageSize: "10Gi"
+  artifactStorageClass: "standard-rwo"
+  resources:
+    requests:
+      cpu: "200m"
+      memory: "512Mi"
+    limits:
+      cpu: "1000m"
+      memory: "2Gi"
+
 frontend:
   enabled: true
   replicaCount: 1
@@ -194,6 +213,8 @@ postgres:
   image: "postgres"
   imageTag: "16-alpine"
   port: 5432
+  dataStorageSize: "20Gi"
+  dataStorageClass: "standard-rwo"
   resources:
     requests:
       cpu: "100m"
