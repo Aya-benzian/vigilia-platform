@@ -1,0 +1,66 @@
+{
+  "model_name": "purchase-fraud-model",
+  "model_version": "3",
+  "feature_spec_version": "v2",
+  "method": "split_conformal",
+  "alpha": 0.05,
+  "q_hat": 6.459954152135704e-05,
+  "quantile_status": "EXACT_FINITE",
+  "calibration_samples_count": 129668,
+  "rank_k": 123186,
+  "calibration_dataset_id": "sparkov_purchase_conformal_calibration_v2",
+  "test_samples_count": 555719,
+  "empirical_test_coverage": 0.955495,
+  "created_at": "2026-12-22T23:08:51.626385+00:00",
+  "metrics": {
+    "empirical_test_coverage": 0.955495,
+    "class_coverage": {
+      "legitimate": 0.958867,
+      "fraud": 0.085315
+    },
+    "mean_set_size": 0.9555,
+    "singleton_rate": 0.955508,
+    "ambiguous_rate": 0.0,
+    "empty_rate": 0.044492,
+    "singleton_breakdown": {
+      "legitimate_rate": 0.955179,
+      "fraud_rate": 0.000329
+    }
+  },
+  "mondrian": {
+    "method": "class_conditional_mondrian",
+    "alpha": 0.05,
+    "q_hat_legitimate": 5.301977460625551e-05,
+    "q_hat_fraud": 0.76107224596301,
+    "quantiles": {
+      "legitimate": {
+        "q_hat": 5.301977460625551e-05,
+        "rank_k": 122396,
+        "count": 128836,
+        "quantile_status": "EXACT_FINITE"
+      },
+      "fraud": {
+        "q_hat": 0.76107224596301,
+        "rank_k": 792,
+        "count": 832,
+        "quantile_status": "EXACT_FINITE"
+      }
+    },
+    "metrics": {
+      "empirical_test_coverage": 0.953795,
+      "class_coverage": {
+        "legitimate": 0.953919,
+        "fraud": 0.921678
+      },
+      "mean_set_size": 0.9541,
+      "singleton_rate": 0.954097,
+      "ambiguous_rate": 0.0,
+      "empty_rate": 0.045903,
+      "singleton_breakdown": {
+        "legitimate_rate": 0.95025,
+        "fraud_rate": 0.003847
+      }
+    }
+  },
+  "notes": "Split Conformal Prediction offline calibration. Guarantees marginal coverage >= 1 - alpha under exchangeability. Independent calibration Part C and holdout test set. No model retraining."
+}
