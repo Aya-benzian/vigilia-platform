@@ -70,7 +70,7 @@ spec:
               port: {{ .Values.authService.port }}
             initialDelaySeconds: 5
             periodSeconds: 5
-            failureThreshold: 12
+            failureThreshold: 60
           livenessProbe:
             httpGet:
               path: /actuator/health/liveness
@@ -144,7 +144,7 @@ spec:
               port: {{ .Values.customerService.port }}
             initialDelaySeconds: 5
             periodSeconds: 5
-            failureThreshold: 12
+            failureThreshold: 60
           livenessProbe:
             httpGet:
               path: /actuator/health/liveness
@@ -223,7 +223,7 @@ spec:
               port: {{ .Values.transactionService.port }}
             initialDelaySeconds: 5
             periodSeconds: 5
-            failureThreshold: 12
+            failureThreshold: 60
           livenessProbe:
             httpGet:
               path: /actuator/health/liveness
@@ -302,7 +302,7 @@ spec:
               port: {{ .Values.riskManagementService.port }}
             initialDelaySeconds: 5
             periodSeconds: 5
-            failureThreshold: 12
+            failureThreshold: 60
           livenessProbe:
             httpGet:
               path: /actuator/health/liveness
@@ -376,7 +376,7 @@ spec:
               port: {{ .Values.notificationService.port }}
             initialDelaySeconds: 5
             periodSeconds: 5
-            failureThreshold: 12
+            failureThreshold: 60
           livenessProbe:
             httpGet:
               path: /actuator/health/liveness
@@ -450,7 +450,7 @@ spec:
               port: {{ .Values.auditService.port }}
             initialDelaySeconds: 5
             periodSeconds: 5
-            failureThreshold: 12
+            failureThreshold: 60
           livenessProbe:
             httpGet:
               path: /actuator/health/liveness

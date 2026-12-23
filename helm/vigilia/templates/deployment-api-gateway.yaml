@@ -57,7 +57,7 @@ spec:
               port: {{ .Values.apiGateway.port }}
             initialDelaySeconds: 5
             periodSeconds: 5
-            failureThreshold: 12
+            failureThreshold: 60
           livenessProbe:
             httpGet:
               path: /actuator/health/liveness

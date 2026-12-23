@@ -186,6 +186,8 @@ mlflow:
   backendDatabase: "mlflow"
   backendUser: "mlflow"
   artifactPath: "/mlflow/artifacts"
+  # Keep the GKE tracking server within its small dev memory limit.
+  workers: 1
   artifactStorageSize: "10Gi"
   artifactStorageClass: "standard-rwo"
   resources:
@@ -215,6 +217,7 @@ postgres:
   image: "postgres"
   imageTag: "16-alpine"
   port: 5432
+  dataDirectory: "/var/lib/postgresql/data/pgdata"
   dataStorageSize: "20Gi"
   dataStorageClass: "standard-rwo"
   resources:
