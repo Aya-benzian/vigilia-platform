@@ -1,0 +1,13 @@
+{{- if .Values.mlflow.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-mlflow-init
+  namespace: {{ .Values.namespace }}
+  labels:
+    app.kubernetes.io/part-of: vigilia-platform
+    helm.sh/chart: {{ .Chart.Name }}-{{ .Chart.Version }}
+data:
+  init-mlflow.sh: |-
+{{ .Files.Get "files/init-mlflow.sh" | indent 4 }}
+{{- end }}

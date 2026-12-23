@@ -53,7 +53,7 @@
 - [x] Allow the repository's federated identity to impersonate `gha-gke-deployer` using `roles/iam.workloadIdentityUser`.
 - [x] Grant `gha-gke-deployer` read-only GKE cluster access using `roles/container.clusterViewer`.
 - [x] Grant the deployer Helm's required permissions only in namespace `vigilia` with the `gha-helm-deployer` Role and RoleBinding.
-- [ ] Configure GitHub Actions access using Workload Identity Federation with limited permissions.
+- [x] Configure GitHub Actions access using Workload Identity Federation with limited permissions.
 - [x] Enable GKE Secret Manager synchronization on `vigilia-m5-dev`.
 - [x] Enable the Secret Manager API for the GKE project.
 - [x] Create the `secret-sync` Kubernetes service account in namespace `vigilia`.
@@ -62,9 +62,9 @@
 - [x] Grant `secret-sync` access to only the four corresponding Secret Manager entries.
 - [x] Add Helm templates for the SecretProviderClass and SecretSync; disable Helm's inline Kubernetes Secret when Secret Manager sync is enabled.
 - [x] Add a manual GitHub Actions WIF/RBAC check that does not deploy workloads.
-- [ ] Run the WIF/RBAC check successfully from `develop` and confirm it is denied access outside namespace `vigilia`.
-- [ ] Add least-privilege Kubernetes service accounts and required role bindings.
-- [ ] Add pod security contexts and network policies where compatible with the workloads.
+- [x] Run the WIF/RBAC check successfully from `develop` and confirm it is denied access outside namespace `vigilia`.
+- [x] Add least-privilege Kubernetes service accounts and required role bindings (workload accounts have no API permissions and do not mount tokens; no app RoleBindings are needed).
+- [x] Add pod security contexts and network policies where compatible with the workloads.
 
 **Complete when:** GitHub Actions has scoped cluster access and application secrets have a documented delivery path.
 
@@ -72,21 +72,63 @@
 
 **Replacement status:** The old empty Standard cluster was deleted, and the replacement Autopilot cluster creation completed successfully. Autopilot mode and DNS-only endpoint configuration are verified.
 
-**GitHub federation:** Pool `github-actions` has providers `vigilia-main` and `vigilia-develop`, each restricted to repo ID `1404645262` on its matching branch. The dedicated `gha-gke-deployer` service account can be impersonated by the mapped repository identity and has the read-only `roles/container.clusterViewer` project role. The `gha-helm-deployer` Kubernetes Role and RoleBinding were created in namespace `vigilia`. `.github/workflows/gke-wif-check.yml` provides a manual, non-deploying authentication and namespace-RBAC check; it must run successfully from `develop` before WIF is considered verified.
+**GitHub federation:** Pool `github-actions` has providers `vigilia-main` and `vigilia-develop`, each restricted to repo ID `1404645262` on its matching branch. The dedicated `gha-gke-deployer` service account can be impersonated by the mapped repository identity and has the read-only `roles/container.clusterViewer` project role. The `gha-helm-deployer` Kubernetes Role and RoleBinding were created in namespace `vigilia`. The manual `.github/workflows/gke-wif-check.yml` succeeded from `develop` in run `51117208701`: deployment reads and creates are allowed in `vigilia`, while create is denied in `default`.
+
+**Workload isolation:** The Helm chart creates a separate tokenless ServiceAccount for each workload. These applications do not call the Kubernetes API, so they receive no Roles or RoleBindings. NetworkPolicies deny cross-namespace ingress, allow same-namespace service traffic, and allow GKE's external Application Load Balancer/GFE and health-check source ranges only to the frontend and API gateway ports. Egress remains open until application and MLflow flows are mapped.
 
 **Secret delivery:** GKE Secret Manager synchronization is enabled on the Autopilot cluster. Four development secrets were created in Secret Manager and `secret-sync` has per-secret `roles/secretmanager.secretAccessor` bindings. The SecretProviderClass and SecretSync resources were applied, and `kubectl get secret vigilia-secrets -n vigilia` showed an `Opaque` Secret with four data entries. Helm's development values target namespace `vigilia`, and the chart templates sync those entries; the native Helm Secret is omitted when sync is enabled. Do not store secret values in Helm values or Git.
 
 ## Phase 3 — Deploy the platform foundation
 
-- [ ] Decide where PostgreSQL data, MLflow metadata, and model artifacts will persist.
-- [ ] Add the MLflow deployment and persistent artifact storage; current Kubernetes files do not include a complete MLflow deployment.
-- [ ] Verify PostgreSQL persistence and define a backup/restore approach.
-- [ ] Configure ingress and TLS for the target environment.
-- [ ] Deploy the platform with Helm using the selected environment values.
-- [ ] Verify Kubernetes readiness and liveness probes for all enabled workloads.
-- [ ] Verify ML serving can reach MLflow and load the champion model.
+- [x] Decide where PostgreSQL data, MLflow metadata, and model artifacts will persist: the dev cluster uses GKE persistent disks (`standard-rwo`), with PostgreSQL holding the platform and separate MLflow databases and MLflow artifacts on their own PVC. Treat this as dev/demo persistence; a production environment should use managed PostgreSQL and Cloud Storage.
+- [x] Add and deploy the MLflow tracking server and its persistent artifact storage. MLflow is `1/1 Running`; its Service has an endpoint and the artifact PVC is mounted. Persistence of artifacts/database across restarts remains a separate follow-up.
+- [x] Verify PostgreSQL persists data across a pod restart. After deleting only `postgres-0`, it returned Ready; MLflow's `purchase-fraud-model@champion` and `transfer-fraud-model@champion` aliases still resolved to v2 after restart. The checked customer/transaction tables were empty (`0|0`), so registry entries provide the non-empty persistence evidence.
+- [x] Define a manual off-cluster database and artifact backup/restore approach.
+- [x] Configure the GKE-managed external Ingress and reserve a stable global external IP. The live Ingress is `vigilia-ingress` at `8.233.204.138`.
+- [x] Provide a temporary public hostname without buying a domain: `vigilia.8.233.204.138.nip.io` resolves to the reserved IP. No custom domain is currently owned.
+- [x] Provision a GKE-managed TLS certificate for the temporary hostname; `vigilia-demo-cert` reported `Active`.
+- [x] Install the platform with Helm using the selected dev values. The release is `vigilia`, with image tag `sha-9077525`.
+- [x] Verify Kubernetes readiness and liveness probes for all enabled workloads. Latest Cloud Shell snapshot showed every pod `1/1 Running`; the new ML-serving pod had 0 restarts, and its readiness/liveness checks returned `200`.
+- [x] Verify ML serving can reach MLflow and load the champion model. Both GKE aliases resolve to v1; serving logs show both artifact downloads and readiness `200`. Follow up on recent OOM restarts and conformal metadata mismatch before calling the ML stack stable.
+- [x] Verify the HTTPS application URL from outside the cluster: `https://vigilia.8.233.204.138.nip.io` returned HTTP `200` and TLS verification `0` on 2026-12-23.
 
-**Complete when:** The platform is reachable through ingress, workloads are healthy, and ML serving loads its champion model.
+**Complete when:** The platform has a public DNS link with trusted HTTPS, workloads are healthy, and ML serving loads its champion model. `vigilia.local` is only for local development checks.
+
+**Phase 3 status:** Complete as of 2026-12-23. All enabled pods were `1/1 Running` with 0 restarts; GKE champion aliases resolved to v2 after the Postgres pod restart; ML-serving had loaded both models; and the public HTTPS endpoint returned `200` with TLS verification `0`.
+
+**Dev storage and backup procedure:** PostgreSQL runs as the single-replica StatefulSet `postgres` and owns a 20 GiB `standard-rwo` claim. MLflow metadata uses a separate `mlflow` database in that PostgreSQL instance; model files use a separate 10 GiB `standard-rwo` PVC. Before deleting the demo cluster, save each database and copy the artifact directory off-cluster:
+
+```bash
+kubectl exec -n vigilia postgres-0 -- pg_dump -Fc -U vigilia -d vigilia > vigilia-db.dump
+kubectl exec -n vigilia postgres-0 -- pg_dump -Fc -U mlflow -d mlflow > mlflow-db.dump
+kubectl get pods -n vigilia -l app=mlflow
+kubectl cp -n vigilia <mlflow-pod-name>:/mlflow/artifacts ./vigilia-mlflow-artifacts
+```
+
+Keep all three outputs outside the cluster. To restore into a fresh cluster, initialize the chart first, stop application writes, restore the databases with `kubectl exec -i -n vigilia postgres-0 -- pg_restore --clean --if-exists --no-owner -U vigilia -d vigilia < vigilia-db.dump` and `kubectl exec -i -n vigilia postgres-0 -- pg_restore --clean --if-exists --no-owner -U mlflow -d mlflow < mlflow-db.dump`, then copy the artifact directory into the MLflow pod. This is a manual demo-cluster procedure, not a production backup service.
+
+### Live deployment handoff — updated 2026-12-23
+
+- Cluster: `vigilia-m5-dev`, project `project-330e1609-f1f5-47a4-af8`, region `europe-west1`, namespace `vigilia`.
+- The user deployed the `develop` image `sha-9077525` with Helm release `vigilia`. Ingress IP is `8.233.204.138`; hostname is `vigilia.8.233.204.138.nip.io`; managed certificate `vigilia-demo-cert` was observed `Active`. External HTTPS returned HTTP `200` with TLS verification `0`.
+- PostgreSQL is currently `1/1 Running`. The PVC mount needs `PGDATA=/var/lib/postgresql/data/pgdata` because the volume root contains `lost+found`. The StatefulSet template reports this PGDATA. The user deleted the old `postgres-0` pod and the replacement started successfully. Customer and transaction counts were `0|0` before and after; the purchase and transfer MLflow champion aliases remained at v2, confirming non-empty registry metadata persisted. PR #213 was opened to persist this PGDATA chart change; its merge status is not confirmed here.
+- The user increased startup probe `failureThreshold` to `60` and raised CPU requests/limits for transaction and risk to `500m/1`. These addressed slow starts but did not fix the Hibernate validation failure below.
+- **Confirmed transaction and risk startup failure, now fixed live:** both services connected to PostgreSQL and completed Flyway, then Hibernate rejected `transaction.transactions.currency` because the live column was `bpchar` (`CHAR(3)`). Transaction expected `VARCHAR(3)`; risk's read-only mapping initially expected `VARCHAR(255)`. The user altered the live column to `VARCHAR(3)` using `RTRIM(currency::text)`. This was verified as `character varying`, length `3`.
+- **Latest confirmed state:** risk `risk-management-service-867976b789-d99s8` and transaction `transaction-service-69f7bcbf7-lf15d` are both `1/1`. The old transaction pod was terminating during rollout. Live currency-column conversions resolved the Hibernate schema validation errors.
+- **MLflow/ML-serving current state (2026-12-23):** MLflow is `1/1 Running`, and the `mlflow` Service has endpoint `10.54.0.29:5000`. After conformal metadata was rebased, both GKE aliases resolve to v2. ML-serving memory is now request `512Mi`/limit `1Gi`; its rollout succeeded with the new pod `1/1` and 0 restarts. Startup logs show both model artifact downloads and readiness/liveness `200`, without the previously reported conformal mismatch warning.
+- **Registration completed (2026-12-23):** Copied local `purchase-fraud-model@champion` v4 and `transfer-fraud-model@champion` v6 to GKE as v1, then created GKE v2 of each with conformal metadata updated to match the destination version. Both GKE champion aliases resolve to v2. The local registry was not changed.
+- **Postgres restart check (2026-12-23):** Deleted only pod `postgres-0`; the StatefulSet recreated it Ready. Customer and transaction counts were `0|0` before and after. Both MLflow model aliases resolved to v2 both before and after restart, confirming non-empty Postgres-backed registry data persisted on the PVC.
+- **Public HTTPS verified:** `curl` to `https://vigilia.8.233.204.138.nip.io` returned HTTP `200` and TLS verification `0`.
+- **Follow-up fixes:** `ml/training/src/rebase_gke_conformal_metadata.py` copies current GKE champion artifacts to new versions with `metadata/conformal_config.json.model_version` rebased to each destination version, then advances both aliases only after both registrations are ready. This was run successfully; both aliases now point to GKE v2. Live and Helm dev ML-serving memory is request `512Mi`/limit `1Gi`.
+- **Local transfer setup complete:** The Linux workstation now has Google Cloud CLI and GKE credentials, and a port-forward to `svc/mlflow` was used to copy the champion runs from local Compose MLflow. The one-off copy script refuses to overwrite existing GKE champion aliases.
+- **Cluster pause status:** In the latest Cloud Shell screenshot, the user first scaled all Deployments and StatefulSets to `0`, then immediately ran the resume commands scaling them to `1`. Pods were `ContainerCreating` at the screenshot's end. The cluster is therefore starting workloads again and is not currently paused. To leave it paused overnight, run only `kubectl scale deployment --all --replicas=0 -n vigilia` and `kubectl scale statefulset --all --replicas=0 -n vigilia`; do not run the corresponding `--replicas=1` commands until resuming.
+- Source changes are present in the branch but not in the deployed `sha-9077525` image: transaction V12 changes `transactions.currency` and V13 changes `wallets.currency` and `payment_sessions.currency` to `VARCHAR(3)` with `RTRIM`; the risk read-only mapping declares length 3. These are the single authoritative source fix from `develop`; do not add a second combined migration. Build and deploy them to make the live fix reproducible in fresh environments.
+- Cloud Shell previously reported `Insufficient memory` scheduling events. CPU and probe settings were increased live.
+- Branch policy: continue work on the existing `workspace/infrastructure` branch and existing PR when applicable; do not create another branch. User runs GCP/Cloud Shell commands and performs PR merges.
+
+**Next actions (do not reveal or paste any secret values):**
+
+1. Deploy the transaction V12/V13 and risk mapping source fixes so live schema repairs are reproducible, then confirm PR #213 status. This is a follow-up after Phase 3.
 
 ## Phase 4 — Automate deployment and rollback
 
@@ -148,5 +190,11 @@
 | 2026-12-22 | Phase 2 / Secret Manager sync | Enabled GKE Secret Manager synchronization on `vigilia-m5-dev`, enabled `secretmanager.googleapis.com`, created KSA `secret-sync` in namespace `vigilia`, and created four dev secrets with version `1`. | Add per-secret IAM bindings and SecretProviderClass/SecretSync resources before deployment. |
 | 2026-12-22 | Phase 2 / Secret Manager sync config | Granted `secret-sync` per-secret access to all four development secrets. Applied the SecretProviderClass and SecretSync; `vigilia-secrets` exists with four data entries. Added Helm templates and corrected dev namespace to `vigilia`. | Wire and verify GitHub Actions federation for the integration branch before deploying platform workloads. |
 | 2026-12-22 | Phase 2 / WIF branches | Created `vigilia-develop`, restricted to repo ID `1404645262` and `refs/heads/develop`; kept existing `vigilia-main` restricted to `main`. Added a workflow that checks WIF and namespace RBAC without deploying. | Run the workflow from `develop` after it is present on that branch. |
+| 2026-12-22 | Phase 2 / WIF permissions verified | Workflow run `51117208701` authenticated through WIF; `get` and `create` deployments in `vigilia` returned `yes`; `create` in `default` returned `no` with GKE's explanatory permission message. | Phase 2 manifests are complete. |
+| 2026-12-22 | Phase 3 / persistence and MLflow chart | Chose GKE `standard-rwo` PVCs for dev PostgreSQL (20 GiB) and MLflow artifacts (10 GiB). Added a PostgreSQL StatefulSet, one-time MLflow DB bootstrap, internal MLflow service/deployment, and `MLFLOW_TRACKING_URI` wiring for model serving. | Deploy and verify; capture off-cluster backups before deleting the demo cluster. Production should move the database and artifacts to managed services. |
+| 2026-12-22 | Phase 3 / GKE-managed ingress | Switched the chart from the retired community `ingress-nginx` controller to the GKE-managed external Ingress. Added GKE NEG annotations and narrow load-balancer source CIDRs to the frontend/API network policy. | Verify backend health and public TLS at `vigilia.8.233.204.138.nip.io` after the workloads are ready. |
+| 2026-12-22 | Phase 3 / public URL requirement | Recorded that the user has no custom domain and needs a temporary public demo link. A nip.io hostname, stable IP, and active GKE-managed certificate have since been provisioned. | Verify application health and external access; custom domain remains optional for the temporary demo. |
+| 2026-12-22 | Phase 3 / public endpoint provisioned | Reserved global IP `8.233.204.138`, deployed `vigilia-ingress` for `vigilia.8.233.204.138.nip.io`, and observed GKE ManagedCertificate `vigilia-demo-cert` become `Active`. | Verify the URL externally after all application pods are ready; there is no custom domain. |
+| 2026-12-22 | Phase 3 / live GKE rollout troubleshooting | Deployed Helm release `vigilia` with `sha-9077525`; fixed Postgres PGDATA mount-root issue. Corrected Postgres Secret newline, enabled Secret Sync rotation, and raised Spring startup probes plus transaction/risk CPU. Final logs exposed `transaction.transactions.currency` as `bpchar` while Hibernate expects `VARCHAR`; applied and verified the live conversion to `varchar(3)`. Risk is now `1/1`; transaction replacement was just created and pending while the old pod terminates. Added transaction V12 and risk mapping fix in source. | Verify transaction readiness; deploy source fixes for fresh/repeatable rollout. Then investigate MLflow/model-serving. Do not delete the database StatefulSet or PVC. |
 |  |  |  |  |
 

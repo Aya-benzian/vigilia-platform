@@ -15,6 +15,7 @@ namespace: vigilia
 secretManager:
   enabled: true
   projectId: project-330e1609-f1f5-47a4-af8
+  secretVersion: "2"
 
 config:
   appEnv: "development"
@@ -57,20 +58,20 @@ transactionService:
   replicaCount: 1
   resources:
     requests:
-      cpu: "100m"
+      cpu: "500m"
       memory: "256Mi"
     limits:
-      cpu: "250m"
+      cpu: "1"
       memory: "512Mi"
 
 riskManagementService:
   replicaCount: 1
   resources:
     requests:
-      cpu: "100m"
+      cpu: "500m"
       memory: "256Mi"
     limits:
-      cpu: "250m"
+      cpu: "1"
       memory: "512Mi"
 
 notificationService:
@@ -98,10 +99,20 @@ mlServing:
   resources:
     requests:
       cpu: "100m"
-      memory: "128Mi"
+      memory: "512Mi"
     limits:
       cpu: "500m"
-      memory: "256Mi"
+      memory: "1Gi"
+
+mlflow:
+  replicaCount: 1
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "1Gi"
+    limits:
+      cpu: "500m"
+      memory: "2Gi"
 
 frontend:
   replicaCount: 1

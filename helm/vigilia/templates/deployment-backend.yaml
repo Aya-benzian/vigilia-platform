@@ -29,7 +29,8 @@ spec:
       labels:
         app: auth-service
     spec:
-      {{ include "vigilia.podSecurityContext" . | nindent 6 }}
+      serviceAccountName: {{ include "vigilia.workloadServiceAccountName" (dict "root" $ "component" "auth-service") }}
+      {{ include "vigilia.podSecurityContext" (dict "uid" 100 "gid" 100) | nindent 6 }}
       volumes:
         - name: tmp
           emptyDir: {}
@@ -69,7 +70,7 @@ spec:
               port: {{ .Values.authService.port }}
             initialDelaySeconds: 5
             periodSeconds: 5
-            failureThreshold: 12
+            failureThreshold: 60
           livenessProbe:
             httpGet:
               path: /actuator/health/liveness
@@ -107,7 +108,8 @@ spec:
       labels:
         app: customer-service
     spec:
-      {{ include "vigilia.podSecurityContext" . | nindent 6 }}
+      serviceAccountName: {{ include "vigilia.workloadServiceAccountName" (dict "root" $ "component" "customer-service") }}
+      {{ include "vigilia.podSecurityContext" (dict "uid" 100 "gid" 100) | nindent 6 }}
       volumes:
         - name: tmp
           emptyDir: {}
@@ -142,7 +144,7 @@ spec:
               port: {{ .Values.customerService.port }}
             initialDelaySeconds: 5
             periodSeconds: 5
-            failureThreshold: 12
+            failureThreshold: 60
           livenessProbe:
             httpGet:
               path: /actuator/health/liveness
@@ -180,7 +182,8 @@ spec:
       labels:
         app: transaction-service
     spec:
-      {{ include "vigilia.podSecurityContext" . | nindent 6 }}
+      serviceAccountName: {{ include "vigilia.workloadServiceAccountName" (dict "root" $ "component" "transaction-service") }}
+      {{ include "vigilia.podSecurityContext" (dict "uid" 100 "gid" 100) | nindent 6 }}
       volumes:
         - name: tmp
           emptyDir: {}
@@ -220,7 +223,7 @@ spec:
               port: {{ .Values.transactionService.port }}
             initialDelaySeconds: 5
             periodSeconds: 5
-            failureThreshold: 12
+            failureThreshold: 60
           livenessProbe:
             httpGet:
               path: /actuator/health/liveness
@@ -258,7 +261,8 @@ spec:
       labels:
         app: risk-management-service
     spec:
-      {{ include "vigilia.podSecurityContext" . | nindent 6 }}
+      serviceAccountName: {{ include "vigilia.workloadServiceAccountName" (dict "root" $ "component" "risk-management-service") }}
+      {{ include "vigilia.podSecurityContext" (dict "uid" 100 "gid" 100) | nindent 6 }}
       volumes:
         - name: tmp
           emptyDir: {}
@@ -298,7 +302,7 @@ spec:
               port: {{ .Values.riskManagementService.port }}
             initialDelaySeconds: 5
             periodSeconds: 5
-            failureThreshold: 12
+            failureThreshold: 60
           livenessProbe:
             httpGet:
               path: /actuator/health/liveness
@@ -336,7 +340,8 @@ spec:
       labels:
         app: notification-service
     spec:
-      {{ include "vigilia.podSecurityContext" . | nindent 6 }}
+      serviceAccountName: {{ include "vigilia.workloadServiceAccountName" (dict "root" $ "component" "notification-service") }}
+      {{ include "vigilia.podSecurityContext" (dict "uid" 100 "gid" 100) | nindent 6 }}
       volumes:
         - name: tmp
           emptyDir: {}
@@ -371,7 +376,7 @@ spec:
               port: {{ .Values.notificationService.port }}
             initialDelaySeconds: 5
             periodSeconds: 5
-            failureThreshold: 12
+            failureThreshold: 60
           livenessProbe:
             httpGet:
               path: /actuator/health/liveness
@@ -409,7 +414,8 @@ spec:
       labels:
         app: audit-service
     spec:
-      {{ include "vigilia.podSecurityContext" . | nindent 6 }}
+      serviceAccountName: {{ include "vigilia.workloadServiceAccountName" (dict "root" $ "component" "audit-service") }}
+      {{ include "vigilia.podSecurityContext" (dict "uid" 100 "gid" 100) | nindent 6 }}
       volumes:
         - name: tmp
           emptyDir: {}
@@ -444,7 +450,7 @@ spec:
               port: {{ .Values.auditService.port }}
             initialDelaySeconds: 5
             periodSeconds: 5
-            failureThreshold: 12
+            failureThreshold: 60
           livenessProbe:
             httpGet:
               path: /actuator/health/liveness

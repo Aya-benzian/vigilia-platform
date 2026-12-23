@@ -1,7 +1,4 @@
-{{/*
-  deployment-ml.yaml
-  ML Serving — Python FastAPI service for fraud detection inference
-*/}}
+{{/* ML Serving and MLflow tracking server */}}
 {{- if .Values.mlServing.enabled }}
 apiVersion: apps/v1
 kind: Deployment
@@ -21,7 +18,8 @@ spec:
       labels:
         app: ml-serving
     spec:
-      {{ include "vigilia.podSecurityContext" . | nindent 6 }}
+      serviceAccountName: {{ include "vigilia.workloadServiceAccountName" (dict "root" $ "component" "ml-serving") }}
+      {{ include "vigilia.podSecurityContext" (dict "uid" 100 "gid" 100) | nindent 6 }}
       volumes:
         - name: tmp
           emptyDir: {}
@@ -61,6 +59,102 @@ spec:
 {{- end }}
 
 ---
+{{- if .Values.mlflow.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mlflow
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: mlflow
+    helm.sh/chart: {{ .Chart.Name }}-{{ .Chart.Version }}
+spec:
+  replicas: {{ .Values.mlflow.replicaCount }}
+  selector:
+    matchLabels:
+      app: mlflow
+  template:
+    metadata:
+      labels:
+        app: mlflow
+    spec:
+      serviceAccountName: {{ include "vigilia.workloadServiceAccountName" (dict "root" $ "component" "mlflow") }}
+      {{ include "vigilia.podSecurityContextWithFsGroup" (dict "uid" 101 "gid" 101 "fsGroup" 101) | nindent 6 }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: mlflow-artifacts
+          persistentVolumeClaim:
+            claimName: {{ .Release.Name }}-mlflow-artifacts
+      {{- if .Values.global.imagePullSecret }}
+      imagePullSecrets:
+        - name: {{ .Values.global.imagePullSecret }}
+      {{- end }}
+      containers:
+        - name: mlflow
+          {{ include "vigilia.containerSecurityContext" . | nindent 10 }}
+          image: "{{ .Values.global.imageRegistry }}/{{ .Values.mlflow.image }}:{{ include "vigilia.imageTag" . }}"
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          command: ["mlflow"]
+          args:
+            - server
+            - --host
+            - 0.0.0.0
+            - --port
+            - {{ .Values.mlflow.port | quote }}
+            - --backend-store-uri
+            - "postgresql+psycopg://$(MLFLOW_DB_USER):$(MLFLOW_DB_PASSWORD)@postgres:{{ .Values.postgres.port }}/{{ .Values.mlflow.backendDatabase }}"
+            - --artifacts-destination
+            - {{ .Values.mlflow.artifactPath | quote }}
+            - --serve-artifacts
+            - --workers
+            - {{ .Values.mlflow.workers | quote }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.mlflow.port }}
+          env:
+            - name: MLFLOW_DB_USER
+              value: {{ .Values.mlflow.backendUser | quote }}
+            - name: MLFLOW_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: vigilia-secrets
+                  key: MLFLOW_DB_PASSWORD
+            - name: MLFLOW_DB_NAME
+              value: {{ .Values.mlflow.backendDatabase | quote }}
+            - name: MLFLOW_SERVER_ALLOWED_HOSTS
+              value: "mlflow:5000,localhost:*,127.0.0.1:*"
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: mlflow-artifacts
+              mountPath: {{ .Values.mlflow.artifactPath }}
+          resources:
+            {{- toYaml .Values.mlflow.resources | nindent 12 }}
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 15
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            failureThreshold: 3
+{{- end }}
+
+---
 {{/*
   Frontend — React/Vite SPA served by Nginx
 */}}
@@ -83,7 +177,8 @@ spec:
       labels:
         app: frontend
     spec:
-      {{ include "vigilia.podSecurityContext" . | nindent 6 }}
+      serviceAccountName: {{ include "vigilia.workloadServiceAccountName" (dict "root" $ "component" "frontend") }}
+      {{ include "vigilia.podSecurityContext" (dict "uid" 101 "gid" 101) | nindent 6 }}
       volumes:
         - name: tmp
           emptyDir: {}
@@ -136,7 +231,7 @@ spec:
 */}}
 {{- if .Values.postgres.enabled }}
 apiVersion: apps/v1
-kind: Deployment
+kind: StatefulSet
 metadata:
   name: postgres
   namespace: {{ .Values.namespace }}
@@ -145,6 +240,7 @@ metadata:
     helm.sh/chart: {{ .Chart.Name }}-{{ .Chart.Version }}
 spec:
   replicas: {{ .Values.postgres.replicaCount }}
+  serviceName: {{ .Release.Name }}-postgres-headless
   selector:
     matchLabels:
       app: postgres
@@ -153,14 +249,19 @@ spec:
       labels:
         app: postgres
     spec:
-      {{ include "vigilia.podSecurityContext" . | nindent 6 }}
+      serviceAccountName: {{ include "vigilia.workloadServiceAccountName" (dict "root" $ "component" "postgres") }}
+      {{ include "vigilia.podSecurityContextWithFsGroup" (dict "uid" 70 "gid" 70 "fsGroup" 70) | nindent 6 }}
       volumes:
         - name: tmp
           emptyDir: {}
-        - name: postgres-data
-          emptyDir: {}
         - name: postgres-run
           emptyDir: {}
+      {{- if .Values.mlflow.enabled }}
+        - name: mlflow-init
+          configMap:
+            name: {{ .Release.Name }}-mlflow-init
+            defaultMode: 0555
+      {{- end }}
       containers:
         - name: postgres
           {{ include "vigilia.containerSecurityContext" . | nindent 10 }}
@@ -171,6 +272,12 @@ spec:
               mountPath: /var/lib/postgresql/data
             - name: postgres-run
               mountPath: /run/postgresql
+          {{- if .Values.mlflow.enabled }}
+            - name: mlflow-init
+              mountPath: /docker-entrypoint-initdb.d/init-mlflow.sh
+              subPath: init-mlflow.sh
+              readOnly: true
+          {{- end }}
           image: "{{ .Values.postgres.image }}:{{ .Values.postgres.imageTag }}"
           imagePullPolicy: {{ .Values.global.imagePullPolicy }}
           ports:
@@ -191,6 +298,19 @@ spec:
                 secretKeyRef:
                   name: vigilia-secrets
                   key: POSTGRES_PASSWORD
+            - name: PGDATA
+              value: {{ .Values.postgres.dataDirectory | quote }}
+          {{- if .Values.mlflow.enabled }}
+            - name: MLFLOW_DB_USER
+              value: {{ .Values.mlflow.backendUser | quote }}
+            - name: MLFLOW_DB_NAME
+              value: {{ .Values.mlflow.backendDatabase | quote }}
+            - name: MLFLOW_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: vigilia-secrets
+                  key: MLFLOW_DB_PASSWORD
+          {{- end }}
           resources:
             {{- toYaml .Values.postgres.resources | nindent 12 }}
           livenessProbe:
@@ -203,5 +323,14 @@ spec:
               command: ["pg_isready", "-U", {{ .Values.config.postgresUser | quote }}, "-d", {{ .Values.config.postgresDb | quote }}]
             initialDelaySeconds: 5
             periodSeconds: 5
+  volumeClaimTemplates:
+    - metadata:
+        name: postgres-data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        storageClassName: {{ .Values.postgres.dataStorageClass | quote }}
+        resources:
+          requests:
+            storage: {{ .Values.postgres.dataStorageSize | quote }}
 {{- end }}
 

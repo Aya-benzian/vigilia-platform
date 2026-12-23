@@ -14,6 +14,15 @@ global:
 # ── Namespace ─────────────────────────────────────────────────────────────────
 namespace: vigilia
 
+# Ingress is isolated to the namespace and the ingress controller. Egress stays
+# open for DNS, service calls, and external integrations until those flows are
+# mapped and can be restricted safely.
+networkPolicy:
+  enabled: true
+  gkeIngressSourceCidrs:
+    - "35.191.0.0/16"
+    - "130.211.0.0/22"
+
 # ── ConfigMap values (non-sensitive) ─────────────────────────────────────────
 config:
   appEnv: "production"
@@ -31,6 +40,7 @@ config:
   notificationServiceUrl: "http://notification-service:8085"
   auditServiceUrl: "http://audit-service:8086"
   mlServingUrl: "http://ml-serving:8000"
+  mlflowTrackingUri: "http://mlflow:5000"
   viteApiBaseUrl: "/api"
   vitePrometheusUrl: "/prometheus"
   viteAlertmanagerUrl: "/alertmanager"
@@ -168,6 +178,26 @@ mlServing:
       cpu: "1000m"
       memory: "512Mi"
 
+mlflow:
+  enabled: true
+  replicaCount: 1
+  image: "vigilia-mlflow"
+  port: 5000
+  backendDatabase: "mlflow"
+  backendUser: "mlflow"
+  artifactPath: "/mlflow/artifacts"
+  # Keep the GKE tracking server within its small dev memory limit.
+  workers: 1
+  artifactStorageSize: "10Gi"
+  artifactStorageClass: "standard-rwo"
+  resources:
+    requests:
+      cpu: "200m"
+      memory: "512Mi"
+    limits:
+      cpu: "1000m"
+      memory: "2Gi"
+
 frontend:
   enabled: true
   replicaCount: 1
@@ -187,6 +217,9 @@ postgres:
   image: "postgres"
   imageTag: "16-alpine"
   port: 5432
+  dataDirectory: "/var/lib/postgresql/data/pgdata"
+  dataStorageSize: "20Gi"
+  dataStorageClass: "standard-rwo"
   resources:
     requests:
       cpu: "100m"
@@ -200,15 +233,10 @@ postgres:
 # ─────────────────────────────────────────────────────────────────────────────
 ingress:
   enabled: true
-  className: "nginx"
+  # GKE Ingress is managed by GKE; omit spec.ingressClassName and use its class annotation.
+  className: ""
   annotations:
-    kubernetes.io/ingress.class: "nginx"
-    nginx.ingress.kubernetes.io/ssl-redirect: "true"
-    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
-    nginx.ingress.kubernetes.io/proxy-body-size: "20m"
-    nginx.ingress.kubernetes.io/proxy-connect-timeout: "15"
-    nginx.ingress.kubernetes.io/proxy-read-timeout: "60"
-    nginx.ingress.kubernetes.io/proxy-send-timeout: "60"
+    kubernetes.io/ingress.class: "gce"
   hosts:
     - host: "vigilia.local"
       paths:

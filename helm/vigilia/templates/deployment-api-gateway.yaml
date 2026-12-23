@@ -21,7 +21,8 @@ spec:
       labels:
         app: api-gateway
     spec:
-      {{ include "vigilia.podSecurityContext" . | nindent 6 }}
+      serviceAccountName: {{ include "vigilia.workloadServiceAccountName" (dict "root" $ "component" "api-gateway") }}
+      {{ include "vigilia.podSecurityContext" (dict "uid" 100 "gid" 100) | nindent 6 }}
       volumes:
         - name: tmp
           emptyDir: {}
@@ -56,7 +57,7 @@ spec:
               port: {{ .Values.apiGateway.port }}
             initialDelaySeconds: 5
             periodSeconds: 5
-            failureThreshold: 12
+            failureThreshold: 60
           livenessProbe:
             httpGet:
               path: /actuator/health/liveness

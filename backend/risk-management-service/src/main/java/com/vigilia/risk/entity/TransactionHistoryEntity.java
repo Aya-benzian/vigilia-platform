@@ -20,7 +20,7 @@ public class TransactionHistoryEntity {
     @Column(name = "amount", insertable = false, updatable = false)
     private BigDecimal amount;
 
-    @Column(name = "currency", insertable = false, updatable = false)
+    @Column(name = "currency", length = 3, insertable = false, updatable = false)
     private String currency;
 
     protected TransactionHistoryEntity() {}
