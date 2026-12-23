@@ -107,6 +107,8 @@ spec:
             - --artifacts-destination
             - {{ .Values.mlflow.artifactPath | quote }}
             - --serve-artifacts
+            - --workers
+            - {{ .Values.mlflow.workers | quote }}
           ports:
             - name: http
               containerPort: {{ .Values.mlflow.port }}
@@ -120,6 +122,8 @@ spec:
                   key: MLFLOW_DB_PASSWORD
             - name: MLFLOW_DB_NAME
               value: {{ .Values.mlflow.backendDatabase | quote }}
+            - name: MLFLOW_SERVER_ALLOWED_HOSTS
+              value: "mlflow:5000,localhost:*,127.0.0.1:*"
           volumeMounts:
             - name: tmp
               mountPath: /tmp
@@ -127,6 +131,13 @@ spec:
               mountPath: {{ .Values.mlflow.artifactPath }}
           resources:
             {{- toYaml .Values.mlflow.resources | nindent 12 }}
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 60
           livenessProbe:
             httpGet:
               path: /health

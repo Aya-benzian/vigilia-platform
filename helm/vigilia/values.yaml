@@ -186,6 +186,8 @@ mlflow:
   backendDatabase: "mlflow"
   backendUser: "mlflow"
   artifactPath: "/mlflow/artifacts"
+  # Keep the GKE tracking server within its small dev memory limit.
+  workers: 1
   artifactStorageSize: "10Gi"
   artifactStorageClass: "standard-rwo"
   resources:
