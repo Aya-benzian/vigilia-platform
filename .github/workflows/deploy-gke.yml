@@ -101,14 +101,14 @@ jobs:
           {
             echo "## GKE deployment"
             echo
-            echo "- Requested image tag: `$IMAGE_TAG`"
-            echo "- Workflow deployment step: `$DEPLOY_OUTCOME`"
-            echo "- Current Helm release status: `$release_status`"
-            echo "- Current Helm revision: `$release_revision`"
+            echo "- Requested image tag: $IMAGE_TAG"
+            echo "- Workflow deployment step: $DEPLOY_OUTCOME"
+            echo "- Current Helm release status: $release_status"
+            echo "- Current Helm revision: $release_revision"
             if [[ "$DEPLOY_OUTCOME" == "success" ]]; then
               echo "- Result: rollout completed and Helm reported the release ready."
             else
-              echo "- Result: deployment did not complete. Helm `--atomic` rolls back a failed upgrade to the previous release."
+              echo "- Result: deployment did not complete. Helm --atomic rolls back a failed upgrade to the previous release."
             fi
             echo
             echo "### Recent Helm revisions"
