@@ -9,7 +9,7 @@
 - [x] Docker Compose platform and local MLflow foundation exist.
 - [x] GitHub Actions tests, image builds, GHCR publishing, and manual model promotion workflow exist.
 - [x] Kubernetes manifests, Helm chart, environment values, ingress, and TLS scaffolding exist.
-- [ ] Automated Helm deployment to GKE exists.
+- [x] Add a manual Helm deployment workflow for GKE; merge and run evidence are tracked in Phase 4.
 - [ ] Runtime observability, autoscaling, load/chaos verification, and drift monitoring are complete.
 
 ## Phase 0 — Lock the cloud setup
@@ -121,22 +121,24 @@ Keep all three outputs outside the cluster. To restore into a fresh cluster, ini
 - **Public HTTPS verified:** `curl` to `https://vigilia.8.233.204.138.nip.io` returned HTTP `200` and TLS verification `0`.
 - **Follow-up fixes:** `ml/training/src/rebase_gke_conformal_metadata.py` copies current GKE champion artifacts to new versions with `metadata/conformal_config.json.model_version` rebased to each destination version, then advances both aliases only after both registrations are ready. This was run successfully; both aliases now point to GKE v2. Live and Helm dev ML-serving memory is request `512Mi`/limit `1Gi`.
 - **Local transfer setup complete:** The Linux workstation now has Google Cloud CLI and GKE credentials, and a port-forward to `svc/mlflow` was used to copy the champion runs from local Compose MLflow. The one-off copy script refuses to overwrite existing GKE champion aliases.
-- **Cluster pause status:** In the latest Cloud Shell screenshot, the user first scaled all Deployments and StatefulSets to `0`, then immediately ran the resume commands scaling them to `1`. Pods were `ContainerCreating` at the screenshot's end. The cluster is therefore starting workloads again and is not currently paused. To leave it paused overnight, run only `kubectl scale deployment --all --replicas=0 -n vigilia` and `kubectl scale statefulset --all --replicas=0 -n vigilia`; do not run the corresponding `--replicas=1` commands until resuming.
-- Source changes are present in the branch but not in the deployed `sha-9077525` image: transaction V12 changes `transactions.currency` and V13 changes `wallets.currency` and `payment_sessions.currency` to `VARCHAR(3)` with `RTRIM`; the risk read-only mapping declares length 3. These are the single authoritative source fix from `develop`; do not add a second combined migration. Build and deploy them to make the live fix reproducible in fresh environments.
+- **Cluster resumed (2026-12-23):** After the prior scale-to-zero pause, the user scaled all Deployments and StatefulSets back to `1`. The post-deployment pod listing showed all 11 pods `1/1 Running` with zero restarts.
+- **Merged fixes deployed (2026-12-23):** Main commit `cfb4457` was deployed as image tag `sha-cfb4457` with Helm release revision `7`. Flyway history in the `transaction` schema reports V12 `transaction currency varchar` and V13 `wallet and payment currency varchar` with `success = true`. All 11 pods were `1/1 Running` with zero restarts, and the public URL returned HTTP `200` with TLS verification `0`.
 - Cloud Shell previously reported `Insufficient memory` scheduling events. CPU and probe settings were increased live.
 - Branch policy: continue work on the existing `workspace/infrastructure` branch and existing PR when applicable; do not create another branch. User runs GCP/Cloud Shell commands and performs PR merges.
 
 **Next actions (do not reveal or paste any secret values):**
 
-1. Deploy the transaction V12/V13 and risk mapping source fixes so live schema repairs are reproducible, then confirm PR #213 status. This is a follow-up after Phase 3.
+1. [x] Deploy the transaction V12/V13 and risk mapping source fixes so live schema repairs are reproducible. Main commit `cfb4457` is live as `sha-cfb4457` (Helm revision 7); Flyway V12 and V13 both succeeded, all 11 pods are Ready, and external HTTPS returned `200` with TLS verification `0`.
 
 ## Phase 4 — Automate deployment and rollback
 
-- [ ] Add a GitHub Actions workflow that deploys the Helm chart to GKE.
-- [ ] Agree whether deployment runs automatically after merge or through a manual release gate.
-- [ ] Add rollout health checks and rollback behavior for failed deployments.
-- [ ] Include the image tag and Helm revision in the workflow summary.
+- [x] Add `.github/workflows/deploy-gke.yml`, triggered manually from `main` with a validated immutable `sha-<7-char>` image tag.
+- [x] Use a manual release gate; deployments do not run automatically after merge.
+- [x] Wait for Helm and Kubernetes readiness with a 15-minute timeout; use Helm `--atomic` to roll back a failed upgrade.
+- [x] Include the requested image tag, deployment result, release status, Helm revision, and recent Helm history in the workflow summary.
 - [ ] Exercise a controlled failed rollout and verify recovery to the previous release.
+
+**Implementation status (2026-12-23):** The workflow is implemented but still needs to be merged and run from `main`. After a successful deployment run, exercise rollback with a syntactically valid image tag that is confirmed not to exist in GHCR; verify the workflow fails, Helm returns to the previous deployed revision, and the serving pods remain Ready. This controlled failure run is required before marking Phase 4 complete.
 
 **Complete when:** A workflow deploys a specific image revision and successfully rolls back a controlled failure.
 
@@ -196,5 +198,6 @@ Keep all three outputs outside the cluster. To restore into a fresh cluster, ini
 | 2026-12-22 | Phase 3 / public URL requirement | Recorded that the user has no custom domain and needs a temporary public demo link. A nip.io hostname, stable IP, and active GKE-managed certificate have since been provisioned. | Verify application health and external access; custom domain remains optional for the temporary demo. |
 | 2026-12-22 | Phase 3 / public endpoint provisioned | Reserved global IP `8.233.204.138`, deployed `vigilia-ingress` for `vigilia.8.233.204.138.nip.io`, and observed GKE ManagedCertificate `vigilia-demo-cert` become `Active`. | Verify the URL externally after all application pods are ready; there is no custom domain. |
 | 2026-12-22 | Phase 3 / live GKE rollout troubleshooting | Deployed Helm release `vigilia` with `sha-9077525`; fixed Postgres PGDATA mount-root issue. Corrected Postgres Secret newline, enabled Secret Sync rotation, and raised Spring startup probes plus transaction/risk CPU. Final logs exposed `transaction.transactions.currency` as `bpchar` while Hibernate expects `VARCHAR`; applied and verified the live conversion to `varchar(3)`. Risk is now `1/1`; transaction replacement was just created and pending while the old pod terminates. Added transaction V12 and risk mapping fix in source. | Verify transaction readiness; deploy source fixes for fresh/repeatable rollout. Then investigate MLflow/model-serving. Do not delete the database StatefulSet or PVC. |
-|  |  |  |  |
+| 2026-12-23 | Post-Phase 3 / deploy merged schema fixes | Deployed main commit `cfb4457` (`sha-cfb4457`) with Helm revision `7`; all 11 pods were `1/1 Running` with zero restarts; Flyway V12 and V13 both report `success=true`; public HTTPS returned HTTP `200` and TLS verification `0`. | Begin Phase 4: add a gated GitHub Actions Helm deployment with rollout checks and rollback. |
+| 2026-12-23 | Phase 4 / manual GKE release workflow | Added `.github/workflows/deploy-gke.yml`: main-only manual dispatch, validated immutable image tag, WIF authentication, Helm readiness wait with atomic rollback, and a summary with release revision/history. Not yet merged or run. | Merge the workflow, then run a successful deploy and a controlled failure/rollback exercise from `main`. |
 
