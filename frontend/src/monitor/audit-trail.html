@@ -36,10 +36,9 @@
     .audit-table tbody tr:hover,.audit-table tbody tr:focus { outline:none; background:#f8fafc; }
     .audit-date { color:#334155!important; font-variant-numeric:tabular-nums; }
     .audit-actor { color:#334155!important; font-family:var(--font-mono); font-size:11px!important; }
-    .audit-decision { display:inline-flex; align-items:center; border-radius:999px; padding:5px 9px; background:#eff6ff; color:#1d4ed8; font-size:10px; font-weight:750; letter-spacing:.035em; }
-    .decision-approved { background:#ecfdf5; color:#047857; }
-    .decision-rejected { background:#fef2f2; color:#b91c1c; }
-    .audit-reason { color:#475569!important; font-family:var(--font-mono); font-size:11px!important; }
+    .audit-outcome { display:inline-flex; align-items:center; border-radius:999px; padding:5px 9px; background:#ecfdf5; color:#047857; font-size:10px; font-weight:750; letter-spacing:.035em; }
+    .outcome-alert { background:#fef2f2; color:#b91c1c; }
+    .audit-event { color:#475569!important; font-family:var(--font-mono); font-size:11px!important; }
     .audit-message { padding:54px 20px; color:#64748b; text-align:center; }
     .audit-message strong { display:block; margin-bottom:6px; color:#0f172a; font-size:15px; }
     .audit-message.error { border-top:1px solid #fecaca; background:#fef2f2; color:#991b1b; }
@@ -78,42 +77,42 @@
   <div class="app-shell">
     <vigilia-sidebar active="audit-trail" workspace="MONITOR WORKSPACE"></vigilia-sidebar>
     <div class="app-main-wrapper">
-      <vigilia-top-navbar search-placeholder="Search analyst decisions..."></vigilia-top-navbar>
+      <vigilia-top-navbar search-placeholder="Search system audit events..."></vigilia-top-navbar>
       <main class="main-stage">
         <div class="audit-page">
           <header class="audit-hero">
             <div>
-              <span class="hero-observability-pill">RISK AUDIT</span>
+              <span class="hero-observability-pill">SYSTEM AUDIT</span>
               <h1>Audit Trail</h1>
-              <p>Analyst decision history from the risk service</p>
+              <p>Review authentication and account-security activity across the platform.</p>
             </div>
-            <div class="audit-toolbar" aria-label="Decision filters">
-              <input class="audit-control audit-search" id="decisionSearch" type="search" placeholder="Search decisions or reason codes..." aria-label="Search decisions and reason codes" />
-              <select class="audit-control" id="decisionFilter" aria-label="Filter by decision"><option value="all">All decisions</option></select>
-              <select class="audit-control" id="reasonFilter" aria-label="Filter by reason code"><option value="all">All reason codes</option></select>
+            <div class="audit-toolbar" aria-label="System audit filters">
+              <input class="audit-control audit-search" id="auditSearch" type="search" placeholder="Search actor, event, or source IP..." aria-label="Search system audit events" />
+              <select class="audit-control" id="eventFilter" aria-label="Filter by event"><option value="all">All events</option></select>
+              <select class="audit-control" id="outcomeFilter" aria-label="Filter by outcome"><option value="all">All outcomes</option></select>
               <button class="audit-control audit-refresh" id="refreshAudit" type="button" aria-label="Refresh audit trail">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9a7 7 0 0 1 11.7-2L20 12M4 12l2.7 5a7 7 0 0 0 11.7-2"/></svg>Refresh
               </button>
-              <p class="audit-filter-note">Search and filters apply to the currently loaded page of results.</p>
+              <p class="audit-filter-note">The feed records authentication and account-security events. Search and filters apply to the current page.</p>
             </div>
           </header>
 
-          <section class="audit-card" aria-label="Analyst decision history">
+          <section class="audit-card" aria-label="System security audit events">
             <div class="audit-card-head">
-              <span class="audit-card-title">Analyst decisions <span class="audit-count" id="decisionCount">Loading…</span></span>
+              <span class="audit-card-title">System events <span class="audit-count" id="auditCount">Loading…</span></span>
               <span class="audit-count" id="pageCount">Page 1 of 1</span>
             </div>
-            <div class="audit-message" id="auditLoading" role="status"><strong>Loading analyst decisions…</strong>Fetching the latest history from the risk service.</div>
-            <div class="audit-message" id="auditEmpty" hidden><strong id="auditEmptyTitle">No analyst decisions recorded yet</strong><span id="auditEmptyText">The risk service has not returned any analyst decisions.</span></div>
-            <div class="audit-message error" id="auditError" role="alert" hidden><strong>Could not load analyst decisions</strong><span id="auditErrorText"></span></div>
+            <div class="audit-message" id="auditLoading" role="status"><strong>Loading system events…</strong>Fetching the latest security activity.</div>
+            <div class="audit-message" id="auditEmpty" hidden><strong id="auditEmptyTitle">No system events recorded yet</strong><span id="auditEmptyText">No authentication or account-security events were returned.</span></div>
+            <div class="audit-message error" id="auditError" role="alert" hidden><strong>Could not load system events</strong><span id="auditErrorText"></span></div>
             <div class="audit-table-wrap" id="auditTableWrap" hidden>
               <table class="audit-table">
-                <thead><tr><th scope="col">Date</th><th scope="col">Analyst</th><th scope="col">Decision</th><th scope="col">Reason code</th></tr></thead>
-                <tbody id="decisionRows"></tbody>
+                <thead><tr><th scope="col">Time</th><th scope="col">Service</th><th scope="col">Actor</th><th scope="col">Event</th><th scope="col">Outcome</th><th scope="col">Source IP</th></tr></thead>
+                <tbody id="auditRows"></tbody>
               </table>
             </div>
             <footer class="audit-pagination">
-              <span id="paginationSummary">0 decisions</span>
+              <span id="paginationSummary">0 events</span>
               <div class="audit-page-controls">
                 <button class="audit-page-button" id="previousPage" type="button" disabled>Previous</button>
                 <span id="currentPage">Page 1 of 1</span>
@@ -126,10 +125,10 @@
     </div>
   </div>
 
-  <div class="audit-drawer-backdrop" id="decisionDrawerBackdrop" hidden>
-    <aside class="audit-drawer" role="dialog" aria-modal="true" aria-labelledby="decisionDrawerTitle">
-      <div class="audit-drawer-head"><h2 id="decisionDrawerTitle">Decision details</h2><button class="audit-drawer-close" id="closeDecisionDrawer" type="button" aria-label="Close decision details">×</button></div>
-      <div class="audit-drawer-body" id="decisionDetails"></div>
+  <div class="audit-drawer-backdrop" id="auditDrawerBackdrop" hidden>
+    <aside class="audit-drawer" role="dialog" aria-modal="true" aria-labelledby="auditDrawerTitle">
+      <div class="audit-drawer-head"><h2 id="auditDrawerTitle">System event details</h2><button class="audit-drawer-close" id="closeAuditDrawer" type="button" aria-label="Close system event details">×</button></div>
+      <div class="audit-drawer-body" id="auditDetails"></div>
     </aside>
   </div>
 
@@ -147,54 +146,46 @@
       const empty = document.getElementById('auditEmpty');
       const error = document.getElementById('auditError');
       const table = document.getElementById('auditTableWrap');
-      const rows = document.getElementById('decisionRows');
+      const rows = document.getElementById('auditRows');
       const refresh = document.getElementById('refreshAudit');
-      const search = document.getElementById('decisionSearch');
-      const decisionFilter = document.getElementById('decisionFilter');
-      const reasonFilter = document.getElementById('reasonFilter');
-      const drawer = document.getElementById('decisionDrawerBackdrop');
+      const search = document.getElementById('auditSearch');
+      const eventFilter = document.getElementById('eventFilter');
+      const outcomeFilter = document.getElementById('outcomeFilter');
+      const drawer = document.getElementById('auditDrawerBackdrop');
 
       const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[char]);
       const dateText = value => {
         const date = new Date(value);
         return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('en-US', { dateStyle:'medium', timeStyle:'medium' });
       };
-      const shortId = value => value ? `${String(value).slice(0, 8)}…${String(value).slice(-4)}` : '—';
       const filteredItems = () => {
         const query = search.value.trim().toLowerCase();
         return state.content.filter(item => {
-          const decision = String(item.decision ?? '').toLowerCase();
-          const reason = String(item.reasonCode ?? '').toLowerCase();
-          return (decisionFilter.value === 'all' || item.decision === decisionFilter.value)
-            && (reasonFilter.value === 'all' || item.reasonCode === reasonFilter.value)
-            && (!query || decision.includes(query) || reason.includes(query));
+          const eventType = String(item.eventType ?? '').toLowerCase();
+          const outcome = String(item.outcome ?? '').toLowerCase();
+          const searchable = [eventType, outcome, item.actor, item.service, item.sourceIp, item.detail].join(' ').toLowerCase();
+          return (eventFilter.value === 'all' || item.eventType === eventFilter.value)
+            && (outcomeFilter.value === 'all' || item.outcome === outcomeFilter.value)
+            && (!query || searchable.includes(query));
         });
       };
-      const updateReasonOptions = () => {
-        const selected = reasonFilter.value;
-        const reasons = [...new Set(state.content.map(item => item.reasonCode).filter(Boolean))].sort();
-        reasonFilter.innerHTML = '<option value="all">All reason codes</option>' + reasons.map(reason => `<option value="${escapeHtml(reason)}">${escapeHtml(reason)}</option>`).join('');
-        reasonFilter.value = reasons.includes(selected) ? selected : 'all';
-        const selectedDecision = decisionFilter.value;
-        const decisions = [...new Set(state.content.map(item => item.decision).filter(Boolean))].sort();
-        decisionFilter.innerHTML = '<option value="all">All decisions</option>' + decisions.map(decision => `<option value="${escapeHtml(decision)}">${escapeHtml(decision)}</option>`).join('');
-        decisionFilter.value = decisions.includes(selectedDecision) ? selectedDecision : 'all';
+      const updateFilterOptions = () => {
+        const selectedEvent = eventFilter.value;
+        const eventTypes = [...new Set(state.content.map(item => item.eventType).filter(Boolean))].sort();
+        eventFilter.innerHTML = '<option value="all">All events</option>' + eventTypes.map(value => `<option value="${escapeHtml(value)}">${escapeHtml(value.replaceAll('_', ' '))}</option>`).join('');
+        eventFilter.value = eventTypes.includes(selectedEvent) ? selectedEvent : 'all';
+        const selectedOutcome = outcomeFilter.value;
+        const outcomes = [...new Set(state.content.map(item => item.outcome).filter(Boolean))].sort();
+        outcomeFilter.innerHTML = '<option value="all">All outcomes</option>' + outcomes.map(value => `<option value="${escapeHtml(value)}">${escapeHtml(value)}</option>`).join('');
+        outcomeFilter.value = outcomes.includes(selectedOutcome) ? selectedOutcome : 'all';
       };
       const openDetails = item => {
-        const preferredFields = [
-          ['ID', item.id, true], ['Case ID', item.caseId, true], ['Transaction ID', item.transactionId, true],
-          ['Analyst ID', item.analystId, true], ['Decision', item.decision], ['Reason code', item.reasonCode],
-          ['Created at', item.createdAt], ['Notes', item.notes, false, true], ['Transaction type', item.transactionType],
-          ['Fraud probability', item.fraudProbability], ['Evaluation decision', item.evaluationDecision],
-          ['Decision elapsed (seconds)', item.decisionElapsedSeconds], ['Amount', item.amount], ['Currency', item.currency],
-          ['ML status', item.mlStatus], ['SHAP values', item.shapValues, false, true], ['Prediction set', item.predictionSet, false, true],
-          ['Conformal status', item.conformalStatus], ['Ambiguous', item.isAmbiguous]
+        const fields = [
+          ['Event ID', item.id, true], ['Time', dateText(item.occurredAt)], ['Service', item.service],
+          ['Actor', item.actor], ['Event', item.eventType], ['Outcome', item.outcome],
+          ['Source IP', item.sourceIp, true], ['Correlation ID', item.correlationId, true], ['Details', item.detail, false, true]
         ];
-        const presentFields = preferredFields.filter(([label, value]) => value !== undefined || label === 'Notes');
-        const knownLabels = new Set(['id','caseId','transactionId','analystId','decision','reasonCode','createdAt','notes','transactionType','fraudProbability','evaluationDecision','decisionElapsedSeconds','amount','currency','mlStatus','shapValues','predictionSet','conformalStatus','isAmbiguous']);
-        const extraFields = Object.entries(item).filter(([key]) => !knownLabels.has(key)).map(([key, value]) => [key, value, false, true]);
-        const fields = [...presentFields, ...extraFields];
-        const container = document.getElementById('decisionDetails');
+        const container = document.getElementById('auditDetails');
         container.replaceChildren();
         fields.forEach(([label, value, mono, wide]) => {
           const field = document.createElement('div');
@@ -211,22 +202,21 @@
           container.append(field);
         });
         drawer.hidden = false;
-        document.getElementById('closeDecisionDrawer').focus();
+        document.getElementById('closeAuditDrawer').focus();
       };
       const render = () => {
         const visible = filteredItems();
         rows.innerHTML = visible.map((item, index) => {
-          const decisionClass = String(item.decision ?? '').toLowerCase() === 'approved' ? ' decision-approved'
-            : (String(item.decision ?? '').toLowerCase() === 'rejected' ? ' decision-rejected' : '');
-          return `<tr tabindex="0" role="button" data-decision-index="${index}" aria-label="Open ${escapeHtml(item.decision || 'decision')} details"><td class="audit-date">${escapeHtml(dateText(item.createdAt))}</td><td class="audit-actor" title="${escapeHtml(item.analystId || '')}">${escapeHtml(shortId(item.analystId))}</td><td><span class="audit-decision${decisionClass}">${escapeHtml(item.decision || '—')}</span></td><td class="audit-reason">${escapeHtml(item.reasonCode || '—')}</td></tr>`;
+          const outcomeClass = item.outcome === 'Failed' || item.outcome === 'Security alert' ? ' outcome-alert' : '';
+          return `<tr tabindex="0" role="button" data-audit-index="${index}" aria-label="Open ${escapeHtml(item.eventType || 'system event')} details"><td class="audit-date">${escapeHtml(dateText(item.occurredAt))}</td><td>${escapeHtml(item.service || '—')}</td><td class="audit-actor">${escapeHtml(item.actor || '—')}</td><td class="audit-event">${escapeHtml(String(item.eventType || '—').replaceAll('_', ' '))}</td><td><span class="audit-outcome${outcomeClass}">${escapeHtml(item.outcome || '—')}</span></td><td class="audit-actor">${escapeHtml(item.sourceIp || '—')}</td></tr>`;
         }).join('');
         table.hidden = visible.length === 0;
         empty.hidden = visible.length !== 0;
-        document.getElementById('auditEmptyTitle').textContent = state.totalElements === 0 ? 'No analyst decisions recorded yet' : 'No decisions match the current filters';
+        document.getElementById('auditEmptyTitle').textContent = state.totalElements === 0 ? 'No system events recorded yet' : 'No events match the current filters';
         document.getElementById('auditEmptyText').textContent = state.totalElements === 0
-          ? 'The risk service has not returned any analyst decisions.'
-          : 'Try changing the decision or reason code filter, or search the current page again.';
-        document.getElementById('decisionCount').textContent = `${state.totalElements.toLocaleString('en-US')} ${state.totalElements === 1 ? 'decision' : 'decisions'}`;
+          ? 'No authentication or account-security events were returned.'
+          : 'Try changing the event or outcome filter, or search the current page again.';
+        document.getElementById('auditCount').textContent = `${state.totalElements.toLocaleString('en-US')} ${state.totalElements === 1 ? 'event' : 'events'}`;
         const shown = state.totalElements === 0 ? 0 : (state.page * PAGE_SIZE) + visible.length;
         document.getElementById('paginationSummary').textContent = `${shown.toLocaleString('en-US')} matching on this page · ${state.totalElements.toLocaleString('en-US')} total`;
         const pages = Math.max(1, state.totalPages);
@@ -240,27 +230,27 @@
         if (refreshBadge) window.VigiliaMonitorAlertCount?.refresh();
         try {
           const api = window.VigiliaMonitorAPI;
-          if (!api?.fetchReviewDecisionHistory) throw new Error('Monitor API is not available.');
-          const result = await api.fetchReviewDecisionHistory(state.page, PAGE_SIZE);
-          if (!result || !Array.isArray(result.content)) throw new Error('The risk service returned an invalid page response.');
+          if (!api?.fetchSystemAuditEvents) throw new Error('System audit API is not available.');
+          const result = await api.fetchSystemAuditEvents(state.page, PAGE_SIZE);
+          if (!result || !Array.isArray(result.content)) throw new Error('The auth service returned an invalid audit page response.');
           state.content = result.content;
           state.page = Number.isInteger(result.number) ? result.number : state.page;
           state.totalPages = Number.isFinite(Number(result.totalPages)) ? Number(result.totalPages) : 0;
           state.totalElements = Number.isFinite(Number(result.totalElements)) ? Number(result.totalElements) : state.content.length;
-          updateReasonOptions();
+          updateFilterOptions();
           render();
         } catch (err) {
           const code = Number(err?.status);
-          document.getElementById('decisionCount').textContent = 'Unavailable';
+          document.getElementById('auditCount').textContent = 'Unavailable';
           const message = String(err?.message || 'The risk service request failed.')
             .replace(/^HTTP\s+\d{3}:?\s*/i, '');
           document.getElementById('auditErrorText').textContent = code > 0
             ? `HTTP ${code}${message ? `: ${message}` : ''}`
-            : `No HTTP response: ${err?.message || 'Check the risk service connection and try again.'}`;
+            : `No HTTP response: ${err?.message || 'Check the system audit connection and try again.'}`;
           error.hidden = false;
         } finally {
-          if (document.getElementById('decisionCount').textContent === 'Loading…') {
-            document.getElementById('decisionCount').textContent = 'Unavailable';
+          if (document.getElementById('auditCount').textContent === 'Loading…') {
+            document.getElementById('auditCount').textContent = 'Unavailable';
           }
           loading.hidden = true;
           refresh.disabled = false;
@@ -268,20 +258,20 @@
       };
 
       rows.addEventListener('click', event => {
-        const row = event.target.closest('tr[data-decision-index]');
-        if (row) openDetails(filteredItems()[Number(row.dataset.decisionIndex)]);
+        const row = event.target.closest('tr[data-audit-index]');
+        if (row) openDetails(filteredItems()[Number(row.dataset.auditIndex)]);
       });
       rows.addEventListener('keydown', event => {
         if (event.key !== 'Enter' && event.key !== ' ') return;
-        const row = event.target.closest('tr[data-decision-index]');
-        if (row) { event.preventDefault(); openDetails(filteredItems()[Number(row.dataset.decisionIndex)]); }
+        const row = event.target.closest('tr[data-audit-index]');
+        if (row) { event.preventDefault(); openDetails(filteredItems()[Number(row.dataset.auditIndex)]); }
       });
       search.addEventListener('input', render);
-      decisionFilter.addEventListener('change', render);
-      reasonFilter.addEventListener('change', render);
+      eventFilter.addEventListener('change', render);
+      outcomeFilter.addEventListener('change', render);
       document.getElementById('previousPage').addEventListener('click', () => { if (state.page > 0) { state.page -= 1; load(); } });
       document.getElementById('nextPage').addEventListener('click', () => { if (state.page + 1 < state.totalPages) { state.page += 1; load(); } });
-      document.getElementById('closeDecisionDrawer').addEventListener('click', () => { drawer.hidden = true; });
+      document.getElementById('closeAuditDrawer').addEventListener('click', () => { drawer.hidden = true; });
       drawer.addEventListener('click', event => { if (event.target === drawer) drawer.hidden = true; });
       document.addEventListener('keydown', event => { if (event.key === 'Escape') drawer.hidden = true; });
       refresh.addEventListener('click', () => load(true));

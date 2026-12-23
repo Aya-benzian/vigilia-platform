@@ -130,17 +130,30 @@ Keep all three outputs outside the cluster. To restore into a fresh cluster, ini
 
 1. [x] Deploy the transaction V12/V13 and risk mapping source fixes so live schema repairs are reproducible. Main commit `cfb4457` is live as `sha-cfb4457` (Helm revision 7); Flyway V12 and V13 both succeeded, all 11 pods are Ready, and external HTTPS returned `200` with TLS verification `0`.
 
-## Phase 4 — Automate deployment and rollback
+## Phase 4 — Manual GKE release with automated rollout and rollback
 
 - [x] Add `.github/workflows/deploy-gke.yml`, triggered manually from `main` with a validated immutable `sha-<7-char>` image tag.
 - [x] Use a manual release gate; deployments do not run automatically after merge.
 - [x] Wait for Helm and Kubernetes readiness with a 15-minute timeout; use Helm `--atomic` to roll back a failed upgrade.
 - [x] Include the requested image tag, deployment result, release status, Helm revision, and recent Helm history in the workflow summary.
-- [ ] Exercise a controlled failed rollout and verify recovery to the previous release.
+- [x] Exercise a controlled failed rollout and verify recovery to the previous release.
 
-**Implementation status (2026-12-23):** The first manual run (`sha-03b8ecb`, workflow run `51401956344`) authenticated successfully but failed during the Helm upgrade because `gha-gke-deployer` lacked `get` access to `networkpolicies.networking.k8s.io` in `vigilia`. Its summary step also treated Markdown backticks as shell command substitutions, so the final Helm release state is unconfirmed. A supplemental namespace Role/RoleBinding and summary fix are prepared locally. The NetworkPolicy grant is read-only after Trivy flagged write access; this deployment changes image tags while the current policies remain identical. Merge and apply these fixes before retrying. After a successful deployment run, exercise rollback with a syntactically valid image tag confirmed absent from GHCR; verify Helm returns to the previous deployed revision and serving pods remain Ready.
+**Phase 4 status: Complete as of 2026-12-23.** The first manual run (`sha-03b8ecb`, workflow run `51401956344`) authenticated successfully but failed because `gha-gke-deployer` lacked namespace-scoped access to some chart resources. Follow-up runs exposed missing `get` on NetworkPolicies, ServiceAccounts, PVCs, and StatefulSets; missing `patch` on StatefulSets; and missing `list` on ReplicaSets during Helm's `--wait` readiness check. The namespace Role/RoleBinding was extended with these specific permissions while keeping NetworkPolicy access read-only. The workflow summary's shell quoting was corrected. The valid release `sha-29ab382` deployed successfully in workflow run `51416926237`, reaching Helm revision `26`. A controlled failure with confirmed-absent image tag `sha-0000000` timed out as expected; Helm history records failed revision `27` followed by deployed revision `28` with description `Rollback to 26`. Cloud Shell confirmed all 11 pods were `1/1 Running` with zero restarts and the application deployments remained on `sha-29ab382`.
 
 **Complete when:** A workflow deploys a specific image revision and successfully rolls back a controlled failure.
+
+## Pre-Phase 5 — Move local demo data to GKE
+
+Do this before starting Phase 5. The goal is to bring the user accounts and transactions created in local PostgreSQL into the GKE database without losing either environment's data.
+
+- [ ] Inventory the local Compose `vigilia` database and the GKE `vigilia` database; record schema versions and row counts for users, customers, transactions, and related tables.
+- [ ] Export a consistent dump of the local database and create a fresh off-cluster backup of the GKE database. Keep both dumps private and outside Git.
+- [ ] Compare schema versions and identify seeded records or ID collisions before choosing merge or replacement. Preserve foreign-key relationships and existing MLflow data.
+- [ ] Import the local user and transaction data into GKE using the chosen safe approach; do not replace the GKE database without confirming the backup and expected outcome.
+- [ ] Verify imported users can sign in, imported transactions and linked records are present, and the deployed services remain healthy.
+- [ ] Keep the local database unchanged and retain both backups until migration verification is complete.
+
+**Complete when:** Local-created accounts and transaction records are present and usable in GKE, both backups are retained, and the application remains healthy.
 
 ## Phase 5 — Finish runtime observability
 
@@ -202,4 +215,7 @@ Keep all three outputs outside the cluster. To restore into a fresh cluster, ini
 | 2026-12-23 | Phase 4 / manual GKE release workflow | Added and merged `.github/workflows/deploy-gke.yml`: main-only manual dispatch, validated immutable image tag, WIF authentication, Helm readiness wait with atomic rollback, and a summary with release revision/history. The first dispatch failed during Helm upgrade due to missing NetworkPolicy permission; final Helm release state is unconfirmed. | Merge the RBAC and summary fixes, apply the supplemental Role/RoleBinding, inspect Helm history, then retry and run a controlled failure/rollback exercise from `main`. |
 | 2026-12-23 | Phase 4 / first GKE workflow run | Run `51401956344` authenticated through WIF but Helm failed while accessing namespace NetworkPolicies because the deployer Role lacked `get`. The workflow summary had unescaped Markdown backticks that shell evaluated as commands. | Merge the summary fix and supplemental RBAC manifest, apply the Role/RoleBinding in `vigilia`, check current release state, then retry the workflow. |
 | 2026-12-23 | Phase 4 / deployer RBAC security scan | Trivy flagged write verbs on the supplemental NetworkPolicy Role (`KSV0056`). Narrowed that rule to `get`, which addresses the workflow’s observed denial without granting the deployer the ability to alter traffic policy. | Confirm Trivy passes, merge the change, apply the supplemental Role/RoleBinding, then retry the GKE workflow. |
+| 2026-12-23 | Phase 4 / successful automated GKE deployment | Applied namespace-scoped RBAC required for Helm resource reads, StatefulSet patching, and ReplicaSet/Pod readiness checks. Rerun `51416926237` (attempt 9) deployed `sha-29ab382`; Helm reported release `vigilia` deployed at revision `26` and rollout complete. | Run a controlled failed rollout with an absent GHCR tag and verify atomic rollback restores the prior revision with serving pods Ready. |
+| 2026-12-23 | Phase 4 / controlled atomic rollback | Confirmed `sha-0000000` was absent from all ten GHCR app images. Workflow run `51432234154` timed out on the deliberate missing-image rollout; Helm history shows revision `27` failed and revision `28` deployed with description `Rollback to 26`. `helm status` reports `deployed`; all 11 pods are `1/1 Running` with zero restarts, and deployments are on `sha-29ab382`. | Phase 4 complete. Continue with Phase 5 runtime observability. |
+| 2026-12-23 | Pre-Phase 5 / local data migration planned | Added a migration checkpoint for moving locally created users and transaction data into GKE, with backups, schema/ID-collision review, safe import, and post-import verification. | Start with this checkpoint tomorrow; begin Phase 5 only after the migration is verified. |
 
