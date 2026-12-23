@@ -1,0 +1,120 @@
+name: Deploy to GKE
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: Immutable CI image tag (sha- followed by 7 lowercase hex characters)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-vigilia-gke-dev
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy ${{ inputs.image_tag }} to GKE dev
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Validate immutable image tag
+        env:
+          DEPLOY_REF: ${{ github.ref }}
+          IMAGE_TAG: ${{ inputs.image_tag }}
+        run: |
+          if [[ "$DEPLOY_REF" != "refs/heads/main" ]]; then
+            echo "Dispatch this release workflow from main." >&2
+            exit 1
+          fi
+          if [[ ! "$IMAGE_TAG" =~ ^sha-[0-9a-f]{7}$ ]]; then
+            echo "Expected an immutable tag in the form sha-<7 lowercase hex characters>." >&2
+            exit 1
+          fi
+
+      - name: Check out main
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud with Workload Identity Federation
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: project-330e1609-f1f5-47a4-af8
+          workload_identity_provider: projects/155230734520/locations/global/workloadIdentityPools/github-actions/providers/vigilia-main
+          service_account: gha-gke-deployer@project-330e1609-f1f5-47a4-af8.iam.gserviceaccount.com
+
+      - name: Get DNS endpoint credentials for the dev cluster
+        uses: google-github-actions/get-gke-credentials@v3
+        with:
+          project_id: project-330e1609-f1f5-47a4-af8
+          cluster_name: vigilia-m5-dev
+          location: europe-west1
+          use_dns_based_endpoint: true
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: v3.16.4
+
+      - name: Deploy Helm release with automatic rollback
+        id: deploy
+        env:
+          IMAGE_TAG: ${{ inputs.image_tag }}
+        run: |
+          helm upgrade --install vigilia ./helm/vigilia \
+            --namespace vigilia \
+            --values helm/vigilia/values-dev.yaml \
+            --set-string "global.imageTag=${IMAGE_TAG}" \
+            --atomic \
+            --wait \
+            --timeout 15m \
+            --history-max 20 \
+            --description "image=${IMAGE_TAG}"
+
+      - name: Write deployment and rollback summary
+        if: always()
+        env:
+          IMAGE_TAG: ${{ inputs.image_tag }}
+          DEPLOY_OUTCOME: ${{ steps.deploy.outcome }}
+        run: |
+          release_status="unavailable"
+          release_revision="unavailable"
+          history_rows="Helm history unavailable"
+
+          if command -v helm >/dev/null 2>&1; then
+            release_json="$(helm list --namespace vigilia --filter '^vigilia$' --output json 2>/dev/null || echo '[]')"
+            release_status="$(jq -r '.[0].status // "unavailable"' <<< "$release_json")"
+            release_revision="$(jq -r '.[0].revision // "unavailable"' <<< "$release_json")"
+
+            history_json="$(helm history vigilia --namespace vigilia --max 5 --output json 2>/dev/null || echo '[]')"
+            history_rows="$(jq -r '.[] | "| " + (.revision | tostring) + " | " + .updated + " | " + .status + " | " + .description + " |"' <<< "$history_json")"
+            if [[ -z "$history_rows" ]]; then
+              history_rows="Helm history unavailable"
+            fi
+          fi
+
+          {
+            echo "## GKE deployment"
+            echo
+            echo "- Requested image tag: `$IMAGE_TAG`"
+            echo "- Workflow deployment step: `$DEPLOY_OUTCOME`"
+            echo "- Current Helm release status: `$release_status`"
+            echo "- Current Helm revision: `$release_revision`"
+            if [[ "$DEPLOY_OUTCOME" == "success" ]]; then
+              echo "- Result: rollout completed and Helm reported the release ready."
+            else
+              echo "- Result: deployment did not complete. Helm `--atomic` rolls back a failed upgrade to the previous release."
+            fi
+            echo
+            echo "### Recent Helm revisions"
+            echo
+            echo "| Revision | Updated | Status | Description |"
+            echo "| --- | --- | --- | --- |"
+            echo "$history_rows"
+          } >> "$GITHUB_STEP_SUMMARY"
+
