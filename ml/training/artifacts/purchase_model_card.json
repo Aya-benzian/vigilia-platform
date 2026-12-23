@@ -1443,27 +1443,7 @@
         "ambiguous_rate": 0.0
       }
     },
-    "interpretation": "The nominal split-conformal marginal guarantee relies on exchangeability. Chronological fraud prevalence shifts across calibration and test windows, and empirical fraud-class coverage is much lower than marginal coverage; do not interpret 95% marginal coverage as 95% fraud recall.",
-    "method": "split_conformal",
-    "empirical_coverage": 0.955495,
-    "class_coverage": {
-      "legitimate": 0.958867,
-      "fraud": 0.085315
-    },
-    "mean_set_size": 0.9555,
-    "mondrian": {
-      "method": "class_conditional_mondrian",
-      "q_hat_legitimate": 5.301977460625551e-05,
-      "q_hat_fraud": 0.76107224596301,
-      "empirical_coverage": 0.953795,
-      "class_coverage": {
-        "legitimate": 0.953919,
-        "fraud": 0.921678
-      },
-      "mean_set_size": 0.9541,
-      "ambiguous_rate": 0.0,
-      "empty_rate": 0.045903
-    }
+    "interpretation": "The nominal split-conformal marginal guarantee relies on exchangeability. Chronological fraud prevalence shifts across calibration and test windows, and empirical fraud-class coverage is much lower than marginal coverage; do not interpret 95% marginal coverage as 95% fraud recall."
   },
   "review_budget_analysis": {
     "by_test_window": {
