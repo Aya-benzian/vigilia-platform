@@ -35,39 +35,48 @@ create_policy() {
   local existing_policy
   existing_policy="$(gcloud monitoring policies list --project "$project_id" --format=json | python3 -c 'import json,sys; policies=json.load(sys.stdin); wanted=sys.argv[1]; print(next((p["name"] for p in policies if p.get("displayName")==wanted), ""))' "$name")"
   if [[ -n "$existing_policy" ]]; then
-    printf 'Already exists, leaving unchanged: %s (%s)\n' "$name" "$existing_policy"
-    return
+    gcloud monitoring policies describe "$existing_policy" --project "$project_id" --format=json > "$work_dir/policy.json"
   fi
   python3 - "$work_dir/policy.json" "$name" "$query" "$duration" "$description" "$channel_name" <<'PY'
 import json, sys
 path, name, query, duration, description, channel = sys.argv[1:]
-policy = {
+try:
+    with open(path) as f:
+        policy = json.load(f)
+except FileNotFoundError:
+    policy = {"displayName": name, "combiner": "OR", "conditions": [{}]}
+condition = policy["conditions"][0]
+condition["displayName"] = name
+condition["conditionPrometheusQueryLanguage"] = {
+    "query": query,
+    "duration": duration,
+    "evaluationInterval": "60s",
+}
+policy.update({
     "displayName": name,
     "combiner": "OR",
     "documentation": {"content": description, "mimeType": "text/markdown"},
     "notificationChannels": [channel],
-    "conditions": [{
-        "displayName": name,
-        "conditionPrometheusQueryLanguage": {
-            "query": query,
-            "duration": duration,
-            "evaluationInterval": "60s",
-        },
-    }],
+    "conditions": [condition],
     "enabled": True,
-}
+})
 with open(path, "w") as f:
     json.dump(policy, f, indent=2)
 PY
-  gcloud monitoring policies create --project "$project_id" --policy-from-file="$work_dir/policy.json" --format='value(name)'
+  if [[ -n "$existing_policy" ]]; then
+    printf 'Updating existing policy: %s (%s)\n' "$name" "$existing_policy"
+    gcloud monitoring policies update "$existing_policy" --project "$project_id" --policy-from-file="$work_dir/policy.json" --format='value(name)'
+  else
+    gcloud monitoring policies create --project "$project_id" --policy-from-file="$work_dir/policy.json" --format='value(name)'
+  fi
 }
 
 printf 'Email channel: %s\n' "$channel_name"
 create_policy \
   'Vigilia service target down' \
-  'up{namespace="vigilia"} == 0' \
-  '60s' \
-  'A Vigilia Managed Prometheus scrape target has been down for at least one minute.'
+  'up{namespace="vigilia"} == 0 or absent_over_time(up{namespace="vigilia",job="api-gateway"}[5m]) or absent_over_time(up{namespace="vigilia",job="auth-service"}[5m]) or absent_over_time(up{namespace="vigilia",job="customer-service"}[5m]) or absent_over_time(up{namespace="vigilia",job="transaction-service"}[5m]) or absent_over_time(up{namespace="vigilia",job="risk-management-service"}[5m]) or absent_over_time(up{namespace="vigilia",job="notification-service"}[5m]) or absent_over_time(up{namespace="vigilia",job="audit-service"}[5m]) or absent_over_time(up{namespace="vigilia",job="ml-serving"}[5m])' \
+  '0s' \
+  'A Vigilia Managed Prometheus scrape target is failing or one of the expected service targets has been missing for five minutes.'
 create_policy \
   'Vigilia high request latency' \
   'sum by (application) (rate(http_server_requests_seconds_sum{namespace="vigilia"}[5m])) / clamp_min(sum by (application) (rate(http_server_requests_seconds_count{namespace="vigilia"}[5m])), 0.001) > 1 or histogram_quantile(0.95, sum by (le, handler) (rate(http_request_duration_highr_seconds_bucket{job="ml-serving"}[5m]))) > 1' \
@@ -84,4 +93,4 @@ create_policy \
   '60s' \
   'A container in the Vigilia namespace restarted during the last 15 minutes.'
 
-printf '\nAlert policy configuration finished. Verify the channel and policies in Cloud Monitoring > Alerting, then send a test notification from the channel details.\n'
+printf '\nAlert policy configuration finished. Verify the channel and policies in Cloud Monitoring > Alerting, then confirm delivery with a controlled alert drill.\n'

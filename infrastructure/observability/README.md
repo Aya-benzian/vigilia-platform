@@ -35,7 +35,7 @@ From Cloud Shell with this repository checked out, create or reuse the email cha
 bash scripts/gcp/configure-vigilia-monitoring-alerts.sh
 ```
 
-The defaults are the Vigilia GKE project and the repository email `benziyanaya@gmail.com`. The script does not create test incidents. In Cloud Monitoring > Alerting, verify the email channel if Google sends a verification message, then send a test notification and confirm receipt before running alert drills. Policy queries should be checked against current series in Metrics Explorer; low demo traffic can leave latency and error-rate policies without data until requests occur.
+The defaults are the Vigilia GKE project and the repository email `benziyanaya@gmail.com`. The helper updates existing policies as well as creating missing ones. The service target policy catches failed scrapes and any of the eight expected targets missing for five minutes. Cloud Monitoring does not provide a test-send action for email channels, so verify delivery by triggering an alert. Policy queries should be checked against current series in Metrics Explorer; low demo traffic can leave latency and error-rate policies without data until requests occur.
 
 ## Alert drills
 
