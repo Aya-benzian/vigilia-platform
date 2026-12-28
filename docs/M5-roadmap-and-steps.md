@@ -1,6 +1,17 @@
 # Vigilia Platform — M5 Roadmap & Implementation Guide
 > **Role:** Member 5 (DevSecOps & MLOps Infrastructure)  
-> **Status:** Phase 1–7 Complete & Operational | Current: Phase 8 (CI/CD to K8s)
+> **Status:** Historical implementation guide. The current GKE deployment status and verified evidence are tracked in [`m5-gke-todo.md`](m5-gke-todo.md).
+
+## Current GKE status — 2026-12-28
+
+- The `vigilia-m5-dev` Autopilot cluster is running the demo with one replica per app role. Keep the one-node cap; scale-up and high-volume load tests are deferred to protect the free-trial budget.
+- The public demo host `vigilia.8.233.204.138.nip.io` returned HTTPS 200 with the active managed certificate.
+- GKE Managed Prometheus is scraping all eight app targets (`up{namespace="vigilia"}=1`). The collector ingress fix is in the Helm chart; the temporary live policy still needs removal after the chart change is deployed.
+- Cloud Monitoring imported all three application, cluster, and ML dashboards on 2026-12-28. Application and ML Serving show scrape/request data; Kubernetes health shows zero pods not ready plus CPU/memory data. Create email alert policies and verify notification delivery.
+- GKE MLflow champions observed in Cloud Shell: `purchase-fraud-model@champion` v1 and `transfer-fraud-model@champion` v2. Candidate promotion and drift monitoring remain open.
+- Keep the demo until 2027-01-20; perform the final resource and budget cleanup then.
+
+The 16-step outline below records the original implementation scope. Use `m5-gke-todo.md` for the live completion state.
 
 ---
 

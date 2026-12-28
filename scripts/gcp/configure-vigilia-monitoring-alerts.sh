@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+project_id="${1:-project-330e1609-f1f5-47a4-af8}"
+alert_email="${2:-benziyanaya@gmail.com}"
+work_dir="$(mktemp -d)"
+trap 'rm -rf "$work_dir"' EXIT
+
+gcloud config set project "$project_id" >/dev/null
+
+channels_file="$work_dir/channels.json"
+gcloud beta monitoring channels list --project "$project_id" --format=json > "$channels_file"
+channel_name="$(python3 - "$channels_file" "$alert_email" <<'PY'
+import json, sys
+channels = json.load(open(sys.argv[1]))
+matches = [c["name"] for c in channels if c.get("type") == "email" and c.get("labels", {}).get("email_address", "").lower() == sys.argv[2].lower()]
+print(matches[0] if matches else "")
+PY
+)"
+
+if [[ -z "$channel_name" ]]; then
+  cat > "$work_dir/channel.json" <<EOF
+{
+  "type": "email",
+  "displayName": "Vigilia demo alerts",
+  "description": "Vigilia GKE demo service and pod alerts",
+  "labels": {"email_address": "$alert_email"}
+}
+EOF
+  channel_name="$(gcloud beta monitoring channels create --project "$project_id" --channel-content-from-file="$work_dir/channel.json" --format='value(name)')"
+fi
+
+create_policy() {
+  local name="$1" query="$2" duration="$3" description="$4"
+  local existing_policy
+  existing_policy="$(gcloud monitoring policies list --project "$project_id" --format=json | python3 -c 'import json,sys; policies=json.load(sys.stdin); wanted=sys.argv[1]; print(next((p["name"] for p in policies if p.get("displayName")==wanted), ""))' "$name")"
+  if [[ -n "$existing_policy" ]]; then
+    printf 'Already exists, leaving unchanged: %s (%s)\n' "$name" "$existing_policy"
+    return
+  fi
+  python3 - "$work_dir/policy.json" "$name" "$query" "$duration" "$description" "$channel_name" <<'PY'
+import json, sys
+path, name, query, duration, description, channel = sys.argv[1:]
+policy = {
+    "displayName": name,
+    "documentation": {"content": description, "mimeType": "text/markdown"},
+    "notificationChannels": [channel],
+    "conditions": [{
+        "displayName": name,
+        "conditionPrometheusQueryLanguage": {
+            "query": query,
+            "duration": duration,
+            "evaluationInterval": "60s",
+        },
+    }],
+    "enabled": True,
+}
+with open(path, "w") as f:
+    json.dump(policy, f, indent=2)
+PY
+  gcloud monitoring policies create --project "$project_id" --policy-from-file="$work_dir/policy.json" --format='value(name)'
+}
+
+printf 'Email channel: %s\n' "$channel_name"
+create_policy \
+  'Vigilia service target down' \
+  'up{namespace="vigilia"} == 0' \
+  '60s' \
+  'A Vigilia Managed Prometheus scrape target has been down for at least one minute.'
+create_policy \
+  'Vigilia high request latency' \
+  'histogram_quantile(0.95, sum by (le, application) (rate(http_server_requests_seconds_bucket{namespace="vigilia"}[5m]))) > 1 or histogram_quantile(0.95, sum by (le, handler) (rate(http_request_duration_highr_seconds_bucket{job="ml-serving"}[5m]))) > 1' \
+  '120s' \
+  'A Vigilia Spring service or ML Serving p95 request latency is above one second.'
+create_policy \
+  'Vigilia high server error rate' \
+  'sum(rate(http_server_requests_seconds_count{namespace="vigilia",status=~"5.."}[5m])) / clamp_min(sum(rate(http_server_requests_seconds_count{namespace="vigilia"}[5m])), 0.001) > 0.05 or sum(rate(http_requests_total{job="ml-serving",status=~"5.."}[5m])) / clamp_min(sum(rate(http_requests_total{job="ml-serving"}[5m])), 0.001) > 0.05' \
+  '120s' \
+  'The five minute HTTP 5xx rate for Vigilia Spring services or ML Serving is above five percent.'
+create_policy \
+  'Vigilia container restarted' \
+  'rate(kubernetes_io:container_restart_count{namespace_name="vigilia"}[15m]) * 900 > 0' \
+  '60s' \
+  'A container in the Vigilia namespace restarted during the last 15 minutes.'
+
+printf '\nCreated four alert policies. Verify the channel and policies in Cloud Monitoring > Alerting, then send a test notification from the channel details.\n'

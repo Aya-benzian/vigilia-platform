@@ -24,7 +24,15 @@ groups:
       - alert: HighLatency
         expr: >
           histogram_quantile(0.95,
-            rate(fintech_http_request_duration_seconds_bucket[5m])
+            sum by (le, application) (
+              rate(http_server_requests_seconds_bucket{namespace="vigilia"}[5m])
+            )
+          ) > 1
+          or
+          histogram_quantile(0.95,
+            sum by (le, handler) (
+              rate(http_request_duration_highr_seconds_bucket{job="ml-serving"}[5m])
+            )
           ) > 1
         for: 2m
         labels:
@@ -37,9 +45,13 @@ groups:
     rules:
       - alert: HighErrorRate
         expr: >
-          rate(fintech_http_requests_total{status_code=~"5.."}[5m])
+          sum(rate(http_server_requests_seconds_count{namespace="vigilia",status=~"5.."}[5m]))
           /
-          rate(fintech_http_requests_total[5m]) > 0.05
+          clamp_min(sum(rate(http_server_requests_seconds_count{namespace="vigilia"}[5m])), 0.001) > 0.05
+          or
+          sum(rate(http_requests_total{job="ml-serving",status=~"5.."}[5m]))
+          /
+          clamp_min(sum(rate(http_requests_total{job="ml-serving"}[5m])), 0.001) > 0.05
         for: 2m
         labels:
           severity: warning
@@ -49,26 +61,14 @@ groups:
 
   - name: ml
     rules:
-      - alert: HighMLUncertainty
-        expr: avg(fintech_ml_prediction_uncertainty) > 0.4
-        for: 5m
+      - alert: MLModelLoadFailure
+        expr: increase(model_load_failures_total{job="ml-serving"}[10m]) > 0
+        for: 1m
         labels:
-          severity: warning
+          severity: critical
         annotations:
-          summary: "ML model uncertainty is high"
-          description: "Average prediction uncertainty has exceeded 0.4 for 5 minutes — review model performance."
-
-      - alert: HighReviewVolume
-        expr: >
-          rate(fintech_risk_decisions_total{decision="PENDING_REVIEW"}[10m])
-          /
-          rate(fintech_risk_decisions_total[10m]) > 0.30
-        for: 5m
-        labels:
-          severity: warning
-        annotations:
-          summary: "High volume of transactions routed to human review"
-          description: "More than 30%% of risk decisions are PENDING_REVIEW. Check ML model performance or uncertainty thresholds."
+          summary: "ML model loading failed for {{ $labels.model_family }}"
+          description: "ML Serving recorded a champion-model load failure in the last 10 minutes. Check MLflow registry and artifact access."
 
   - name: infrastructure
     rules:
@@ -95,8 +95,8 @@ groups:
           description: "Pod {{ $labels.pod }} has been in a non-ready state for more than 2 minutes."
 
       - alert: PodCrashLooping
-        expr: rate(kube_pod_container_status_restarts_total{namespace="vigilia"}[15m]) > 0
-        for: 5m
+        expr: increase(kube_pod_container_status_restarts_total{namespace="vigilia"}[15m]) > 0
+        for: 1m
         labels:
           severity: critical
         annotations:

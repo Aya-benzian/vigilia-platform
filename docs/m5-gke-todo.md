@@ -146,26 +146,33 @@ Keep all three outputs outside the cluster. To restore into a fresh cluster, ini
 
 Do this before starting Phase 5. The goal is to bring the user accounts and transactions created in local PostgreSQL into the GKE database without losing either environment's data.
 
-- [ ] Inventory the local Compose `vigilia` database and the GKE `vigilia` database; record schema versions and row counts for users, customers, transactions, and related tables.
-- [ ] Export a consistent dump of the local database and create a fresh off-cluster backup of the GKE database. Keep both dumps private and outside Git.
-- [ ] Compare schema versions and identify seeded records or ID collisions before choosing merge or replacement. Preserve foreign-key relationships and existing MLflow data.
-- [ ] Import the local user and transaction data into GKE using the chosen safe approach; do not replace the GKE database without confirming the backup and expected outcome.
-- [ ] Verify imported users can sign in, imported transactions and linked records are present, and the deployed services remain healthy.
-- [ ] Keep the local database unchanged and retain both backups until migration verification is complete.
+- [x] Inventory the local Compose `vigilia` database and the GKE `vigilia` database; record schema versions and row counts for users, customers, transactions, and related tables.
+- [x] Export a consistent dump of the local database and create a fresh off-cluster backup of the GKE database. Keep both dumps private and outside Git.
+- [x] Compare schema versions and identify seeded records or ID collisions before choosing merge or replacement. Preserve foreign-key relationships and existing MLflow data.
+- [x] Import the local user and transaction data into GKE using the chosen safe approach; do not replace the GKE database without confirming the backup and expected outcome.
+- [ ] Verify an imported user can sign in through the deployed app.
+- [x] Verify imported transaction-related rows are present and the deployed services are healthy. The 2026-12-24 migration counts are recorded below; on 2026-12-28 Cloud Shell showed all 11 pods `1/1 Running`, and both MLflow champion aliases resolved.
+- [x] Keep the local database unchanged and retain both backups until migration verification is complete.
 
 **Complete when:** Local-created accounts and transaction records are present and usable in GKE, both backups are retained, and the application remains healthy.
 
 ## Phase 5 — Finish runtime observability
 
-- [ ] Configure Kubernetes metrics collection, including `kube-state-metrics` where needed.
-- [ ] Create Grafana dashboards for application traffic, cluster health, and ML serving.
-- [ ] Configure Alertmanager with an approved notification destination.
-- [ ] Exercise service-down, latency, error-rate, and pod-restart alerts.
-- [ ] Verify ML serving metrics are scraped in the deployed environment.
+- [x] Add GKE Managed Service for Prometheus `PodMonitoring` definitions for seven Spring services and ML Serving; use GKE's built-in Kubernetes metrics before adding a separate kube-state-metrics workload.
+- [x] Create Grafana dashboard definitions for application traffic, cluster health, and ML serving.
+- [x] Apply the GKE monitoring resources and verify `up{namespace="vigilia"}` is `1` for all eight targets, including ML Serving.
+- [x] Import the three PromQL Grafana dashboards into Cloud Monitoring. User confirmed all three imports succeeded on 2026-12-28.
+- [x] Open each imported dashboard and verify its panels render. The application and ML Serving dashboards show scrape/request data; Kubernetes health shows `0` pods not ready and CPU/memory series. Empty error, model-load-failure, and restart panels have no events in the selected time range.
+- [x] Add a Cloud Shell helper to create or reuse the Cloud Monitoring email notification channel for `benziyanaya@gmail.com` and install PromQL alert policies for service-down, latency, error-rate, and pod-restart conditions.
+- [ ] Run the helper, verify the email channel, and confirm the four policies are enabled in Cloud Monitoring.
+- [ ] Exercise service-down, latency, error-rate, and pod-restart alerts and verify email delivery.
+- [x] Verify ML Serving metrics are scraped in the deployed environment; its `up` series is `1`.
 
 **Complete when:** Operators can see application, cluster, and ML health and receive a verified alert.
 
 ## Phase 6 — Verify autoscaling and recovery
+
+Keep the current one-node and one-replica demo configuration. Do not run scale-up or high-volume load tests that can cause GKE to create another node. Record scale-up verification as deferred unless the user changes this cost cap.
 
 - [ ] Add HPA resources for suitable stateless services.
 - [ ] Create k6 traffic scenarios and record the expected service-level behavior.
@@ -178,7 +185,7 @@ Do this before starting Phase 5. The goal is to bring the user accounts and tran
 
 ## Phase 7 — Complete the MLOps lifecycle
 
-- [ ] Reconcile documented champion versions with the actual MLflow registry.
+- [x] Reconcile the GKE champion versions with the live registry: purchase `@champion` v1 and transfer `@champion` v2 (Cloud Shell evidence, 2026-12-28). The local registry's Transfer v6 is a separate environment.
 - [ ] Confirm the candidate validation policy with the model owner.
 - [ ] Configure the `model-promotion` environment variables, secrets, and any required reviewers.
 - [ ] Connect training candidate registration to the exact-version promotion workflow.
@@ -189,9 +196,9 @@ Do this before starting Phase 5. The goal is to bring the user accounts and tran
 
 ## Phase 8 — Close out and maintain the M5 runbook
 
-- [ ] Update the M5 roadmap to match implemented and verified work.
-- [ ] Record deployment, rollback, incident, and backup/restore procedures.
-- [ ] Record remaining risks, owners, and follow-up work.
+- [x] Update the M5 roadmap to match implemented and verified work and record cost-capped/deferred tasks.
+- [x] Record deployment, rollback, incident, and backup/restore procedures in `docs/m5-gke-operations-runbook.md`.
+- [x] Record remaining risks and follow-ups in the operations runbook and this checklist.
 - [ ] Remove unused demo resources and confirm the GCP project is within the agreed budget.
 
 **Complete when:** The M5 status and operational runbook match the deployed system and its verified behavior.
@@ -218,4 +225,13 @@ Do this before starting Phase 5. The goal is to bring the user accounts and tran
 | 2026-12-23 | Phase 4 / successful automated GKE deployment | Applied namespace-scoped RBAC required for Helm resource reads, StatefulSet patching, and ReplicaSet/Pod readiness checks. Rerun `51416926237` (attempt 9) deployed `sha-29ab382`; Helm reported release `vigilia` deployed at revision `26` and rollout complete. | Run a controlled failed rollout with an absent GHCR tag and verify atomic rollback restores the prior revision with serving pods Ready. |
 | 2026-12-23 | Phase 4 / controlled atomic rollback | Confirmed `sha-0000000` was absent from all ten GHCR app images. Workflow run `51432234154` timed out on the deliberate missing-image rollout; Helm history shows revision `27` failed and revision `28` deployed with description `Rollback to 26`. `helm status` reports `deployed`; all 11 pods are `1/1 Running` with zero restarts, and deployments are on `sha-29ab382`. | Phase 4 complete. Continue with Phase 5 runtime observability. |
 | 2026-12-23 | Pre-Phase 5 / local data migration planned | Added a migration checkpoint for moving locally created users and transaction data into GKE, with backups, schema/ID-collision review, safe import, and post-import verification. | Start with this checkpoint tomorrow; begin Phase 5 only after the migration is verified. |
+| 2026-12-24 | Pre-Phase 5 / local data merged into GKE | Backed up local `vigilia` and GKE `vigilia` plus `mlflow` databases. Compared schemas (local transaction v11 vs GKE v13; no column/type differences) and resolved seeded user, customer, merchant, and risk-policy ID collisions in a transactional merge. GKE now has 62 users, 81 customers, 2,055 transactions, 1,635 payments, 420 transfers, 53 wallets, 4 merchant-ledger rows, 2,040 risk evaluations, and 175 review cases. | Verify an imported user can sign in and restore application workloads to Ready. Keep both backups until verification is complete. |
+| 2026-12-28 | GKE quota recovery and app restore | User evidence: replaced the failed small-node profile with one `e2-standard-8` workload node using a 40 GiB boot disk pinned to `europe-west1-d`, matching the persistent-volume zone. All 11 app pods later reached `1/1 Running`; Postgres reused the existing database and both champion aliases were present. | Keep the live app at one replica per role; scale workloads to zero when idle. Watch CPU, SSD, and regional address quotas before any scale test. |
+| 2026-12-28 | Phase 5 / observability definitions | Added eight GKE Managed Prometheus `PodMonitoring` resources, three Grafana dashboard definitions, and corrected alert queries to use the Spring/ML Serving metric names present in the code. | Applied resources and verified all eight targets. Cloud Monitoring imported the three dashboards; verify panel data, configure email alert policies, and run alert drills. |
+| 2026-12-28 | Phase 5 / GKE monitoring enabled | Cloud Shell confirmed managed Prometheus is enabled and the `PodMonitoring` CRD is present. Applied eight `PodMonitoring` resources for the seven Spring services and ML Serving. Metrics Explorer showed `up{namespace="vigilia"}=1` for all eight targets after allowing collector ingress. | Verify the imported dashboard panels, create and verify email alert policies, then run alert drills. |
+| 2026-12-28 | Phase 5 / allow managed Prometheus scrapes | Metrics Explorer initially showed `up=0` for all eight app targets. The chart's ingress policies denied cross-namespace collector traffic. Added a collector-only NetworkPolicy to the Helm chart and applied a temporary live policy allowing `gmp-system`/`gke-gmp-system` collector pods to the eight metrics ports. A later Metrics Explorer table showed all eight at `1`. | Deploy the Helm source change to retain the policy, then remove the temporary `vigilia-gmp-collector-live-fix` policy. |
+| 2026-12-28 | Phase 5 / Cloud Monitoring alert setup | Added `scripts/gcp/configure-vigilia-monitoring-alerts.sh` to create/reuse the approved repo email channel and add four PromQL policies, including GKE's built-in container restart metric. | Run it from Cloud Shell, verify the email channel if prompted, and confirm policy evaluation before alert drills. |
+| 2026-12-28 | Phase 5 / dashboard imports | User confirmed Cloud Monitoring successfully imported and opened all three dashboards. Application and ML Serving show scrape/request data; Kubernetes health shows zero pods not ready and CPU/memory series. Error, model-load-failure, and restart panels show no data in the selected range. | Configure the email channel and alert policies, then verify delivery with a controlled drill. |
+| 2026-12-28 | Ingress reconciliation check | Cloud Shell found the active GKE certificate covers `vigilia.8.233.204.138.nip.io`, while the live Ingress still routed `vigilia.local` and referenced missing Secret `vigilia-tls-secret`. Updated dev Helm values and patched the live Ingress to the public host with the GKE managed-certificate annotation and no TLS Secret reference. External `curl -I` returned HTTP/2 200 with certificate validation enabled; the follow-up describe showed a fresh normal sync and the missing-Secret warning was 6m40s old, before the patch. | Deploy the Helm source change through the manual release workflow so the fix persists across future releases. |
+| 2026-12-28 | Phase 8 / operational runbook | Added `docs/m5-gke-operations-runbook.md` covering start/pause, Helm rollout/rollback, backups, quota/cost, and current follow-ups. | Do not claim full M5 closeout until sign-in, GKE monitoring, alert delivery, and the cost review are verified. |
 
