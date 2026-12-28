@@ -43,6 +43,7 @@ import json, sys
 path, name, query, duration, description, channel = sys.argv[1:]
 policy = {
     "displayName": name,
+    "combiner": "OR",
     "documentation": {"content": description, "mimeType": "text/markdown"},
     "notificationChannels": [channel],
     "conditions": [{
@@ -83,4 +84,4 @@ create_policy \
   '60s' \
   'A container in the Vigilia namespace restarted during the last 15 minutes.'
 
-printf '\nCreated four alert policies. Verify the channel and policies in Cloud Monitoring > Alerting, then send a test notification from the channel details.\n'
+printf '\nAlert policy configuration finished. Verify the channel and policies in Cloud Monitoring > Alerting, then send a test notification from the channel details.\n'
