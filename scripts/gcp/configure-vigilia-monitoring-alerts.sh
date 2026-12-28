@@ -70,9 +70,9 @@ create_policy \
   'A Vigilia Managed Prometheus scrape target has been down for at least one minute.'
 create_policy \
   'Vigilia high request latency' \
-  'histogram_quantile(0.95, sum by (le, application) (rate(http_server_requests_seconds_bucket{namespace="vigilia"}[5m]))) > 1 or histogram_quantile(0.95, sum by (le, handler) (rate(http_request_duration_highr_seconds_bucket{job="ml-serving"}[5m]))) > 1' \
+  'sum by (application) (rate(http_server_requests_seconds_sum{namespace="vigilia"}[5m])) / clamp_min(sum by (application) (rate(http_server_requests_seconds_count{namespace="vigilia"}[5m])), 0.001) > 1 or histogram_quantile(0.95, sum by (le, handler) (rate(http_request_duration_highr_seconds_bucket{job="ml-serving"}[5m]))) > 1' \
   '120s' \
-  'A Vigilia Spring service or ML Serving p95 request latency is above one second.'
+  'A Vigilia Spring service average request latency or ML Serving p95 latency is above one second.'
 create_policy \
   'Vigilia high server error rate' \
   'sum(rate(http_server_requests_seconds_count{namespace="vigilia",status=~"5.."}[5m])) / clamp_min(sum(rate(http_server_requests_seconds_count{namespace="vigilia"}[5m])), 0.001) > 0.05 or sum(rate(http_requests_total{job="ml-serving",status=~"5.."}[5m])) / clamp_min(sum(rate(http_requests_total{job="ml-serving"}[5m])), 0.001) > 0.05' \

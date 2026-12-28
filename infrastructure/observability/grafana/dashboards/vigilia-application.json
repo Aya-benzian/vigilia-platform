@@ -55,7 +55,7 @@
     {
       "id": 3,
       "type": "timeseries",
-      "title": "Spring p95 request latency",
+      "title": "Spring average request latency",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -65,7 +65,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "histogram_quantile(0.95, sum by (le, application) (rate(http_server_requests_seconds_bucket{namespace=\"vigilia\"}[5m])))",
+          "expr": "sum by (application) (rate(http_server_requests_seconds_sum{namespace=\"vigilia\"}[5m])) / clamp_min(sum by (application) (rate(http_server_requests_seconds_count{namespace=\"vigilia\"}[5m])), 0.001)",
           "legendFormat": "{{application}}",
           "datasource": "${DS_PROMETHEUS}"
         }

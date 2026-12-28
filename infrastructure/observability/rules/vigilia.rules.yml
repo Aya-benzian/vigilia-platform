@@ -23,11 +23,8 @@ groups:
     rules:
       - alert: HighLatency
         expr: >
-          histogram_quantile(0.95,
-            sum by (le, application) (
-              rate(http_server_requests_seconds_bucket{namespace="vigilia"}[5m])
-            )
-          ) > 1
+          sum by (application) (rate(http_server_requests_seconds_sum{namespace="vigilia"}[5m]))
+          / clamp_min(sum by (application) (rate(http_server_requests_seconds_count{namespace="vigilia"}[5m])), 0.001) > 1
           or
           histogram_quantile(0.95,
             sum by (le, handler) (
@@ -38,8 +35,8 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "High latency on {{ $labels.service }}"
-          description: "P95 latency exceeds 1s on {{ $labels.service }} / {{ $labels.route }}."
+          summary: "High latency on a Vigilia service"
+          description: "Spring average request latency or ML Serving p95 latency exceeds one second."
 
   - name: errors
     rules:

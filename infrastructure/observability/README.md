@@ -29,7 +29,7 @@ Grafana dashboard JSON files in `grafana/dashboards/` use PromQL and cover appli
 
 `rules/vigilia.rules.yml` contains local Compose service availability, latency, error-rate, model-load, pod-readiness, and restart alerts. `alertmanager.yml` is for the local Compose stack and currently has a no-op `default` receiver. For GKE, use Cloud Monitoring PromQL alert policies and an email notification channel for the approved repo email. This avoids SMTP secrets and sends alerts through the managed service.
 
-From Cloud Shell with this repository checked out, create or reuse the email channel and install the four GKE policies (service target down, p95 latency, HTTP 5xx rate, and container restart):
+From Cloud Shell with this repository checked out, create or reuse the email channel and install the four GKE policies (service target down, latency, HTTP 5xx rate, and container restart):
 
 ```bash
 bash scripts/gcp/configure-vigilia-monitoring-alerts.sh
