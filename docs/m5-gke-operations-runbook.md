@@ -33,7 +33,14 @@ This keeps PostgreSQL and MLflow data on their PVCs. Never delete the PVCs to pa
 
 ## Deploy and rollback
 
-Use the manual `Deploy to GKE` GitHub Actions workflow with a CI-published immutable `sha-<7-char>` image tag. The workflow uses Helm atomic rollback. Inspect `helm history vigilia -n vigilia` and pod readiness after each run. Avoid direct edits to live objects when the equivalent Helm source can be changed and rolled out.
+Before the next Helm deployment, apply the managed Prometheus ingress allow policy with an administrator identity:
+
+```bash
+kubectl apply -f infrastructure/kubernetes/vigilia-gmp-collector-networkpolicy.yaml
+kubectl get networkpolicy vigilia-allow-gmp-collector-ingress -n vigilia
+```
+
+This moves the policy out of Helm so the GitHub deployer can keep NetworkPolicy permissions read-only. The manifest includes Helm's `resource-policy: keep` annotation so the first Helm upgrade that removes the old chart-managed copy preserves the policy. Then use the manual `Deploy to GKE` GitHub Actions workflow with a CI-published immutable `sha-<7-char>` image tag. The workflow uses Helm atomic rollback. Inspect `helm history vigilia -n vigilia` and pod readiness after each run.
 
 ## Storage and backups
 
@@ -88,7 +95,7 @@ The current deployed image `sha-fd08627` has an API gateway startup failure beca
 
 - Verify a migrated local user can sign in and confirm imported transaction links through the app.
 - GKE Managed Prometheus targets are verified at `up=1` for all eight services. Cloud Monitoring imported all three dashboards on 2026-12-28; application and ML Serving show scrape/request data, and Kubernetes health shows zero pods not ready plus CPU/memory data. Empty error, model-load-failure, and restart panels had no events in the selected range. Run `bash scripts/gcp/configure-vigilia-monitoring-alerts.sh` from Cloud Shell to create/reuse the email channel and install alert policies; verify the channel and policies before drills.
-- The temporary live policy `vigilia-gmp-collector-live-fix` allows only managed Prometheus collector pods to reach the app metrics ports. Keep the Helm equivalent after deployment, then remove the temporary policy.
+- The chart no longer manages the GMP collector ingress policy. Apply `infrastructure/kubernetes/vigilia-gmp-collector-networkpolicy.yaml` with admin access before the next Helm deployment; it allows only managed Prometheus collector pods to reach the app metrics ports. Remove the temporary `vigilia-gmp-collector-live-fix` policy after confirming the permanent policy is active and all eight scrape targets remain up.
 - Run only recovery checks that keep the one-node cap. HPA scale-up and high-volume traffic tests are deferred because they can cause additional node creation.
 - The bounded pod-restart and ML-fallback procedures are in “Bounded recovery checks” above. They have not been run against the current deployment; the gateway must first be rebuilt with the local WebClient starter fix and verified Ready.
 - HPA templates for `api-gateway` and `frontend` are source-only preparation and remain disabled in the dev values. `tests/k6/phase6-smoke.js` sends five sequential frontend requests and does not test autoscaling. A manual equivalent check on 2026-12-29 returned HTTP 200 for all five requests to the public root URL (0.50–1.36 seconds each); the k6 script itself has not been run against GKE.

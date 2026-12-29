@@ -1,0 +1,57 @@
+# Apply with an administrator identity. The GitHub Helm deployer intentionally
+# has read-only access to NetworkPolicies and cannot create or change traffic rules.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: vigilia-allow-gmp-collector-ingress
+  namespace: vigilia
+  annotations:
+    # Keep the existing policy when Helm removes its former chart-managed copy.
+    helm.sh/resource-policy: keep
+  labels:
+    app.kubernetes.io/part-of: vigilia-platform
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values:
+          - api-gateway
+          - auth-service
+          - customer-service
+          - transaction-service
+          - risk-management-service
+          - notification-service
+          - audit-service
+          - ml-serving
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchExpressions:
+              - key: kubernetes.io/metadata.name
+                operator: In
+                values:
+                  - gmp-system
+                  - gke-gmp-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: collector
+      ports:
+        - protocol: TCP
+          port: 8080
+        - protocol: TCP
+          port: 8081
+        - protocol: TCP
+          port: 8082
+        - protocol: TCP
+          port: 8083
+        - protocol: TCP
+          port: 8084
+        - protocol: TCP
+          port: 8085
+        - protocol: TCP
+          port: 8086
+        - protocol: TCP
+          port: 8000
