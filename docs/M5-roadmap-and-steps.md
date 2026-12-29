@@ -59,7 +59,7 @@ The 16-step outline below records the original implementation scope. Use `m5-gke
                   └──────────┬───────────┘
                              ↓
                   ┌──────────────────────┐
-                  │ 10. Autoscaling HPA  │  (Horizontal Pod Autoscaler under load)
+                  │ 10. Autoscaling HPA  │  (bounded source config; live test deferred)
                   └──────────┬───────────┘
                              ↓
                   ┌──────────────────────┐
@@ -67,7 +67,7 @@ The 16-step outline below records the original implementation scope. Use `m5-gke
                   └──────────┬───────────┘
                              ↓
                   ┌──────────────────────┐
-                  │ 12. Load Testing     │  (k6 traffic ramp-up: 10 -> 500 users)
+                  │ 12. Load Testing     │  (bounded single-VU smoke only)
                   └──────────┬───────────┘
                              ↓
                   ┌──────────────────────┐
@@ -205,8 +205,8 @@ The 16-step outline below records the original implementation scope. Use `m5-gke
 ## 🟦 PHASE 10 — Autoscaling (HPA)
 
 - [ ] **Step 29 — Configure Horizontal Pod Autoscaler (HPA):**
-  - Set CPU/Memory scaling triggers (e.g. target 60% CPU utilization, min 2 replicas, max 6 replicas).
-- [ ] **Step 30 — Live HPA Verification:** Run load generation to watch `kubectl get hpa` dynamically scale up pod replicas and scale down after cooldown.
+  - Prepare bounded CPU/memory HPA definitions in source; don't set live demo minimum replicas above one.
+- [x] **Step 30 — Live HPA Verification canceled:** Keep this test out of the active plan under the one-node cost cap. GKE node auto-provisioning could add a billable node if extra replicas don't fit.
 
 ---
 
@@ -233,8 +233,8 @@ The 16-step outline below records the original implementation scope. Use `m5-gke
 
 ## 🟦 PHASE 12 — Load Testing (k6)
 
-- [ ] **Step 36 — Build k6 Test Scripts:** Simulate realistic payment traffic ramps (10 VUs → 50 VUs → 100 VUs → 500 VUs).
-- [ ] **Step 37 — Observe System Under Load:** Correlate k6 traffic spikes with Prometheus metrics, Grafana dashboards, and HPA pod scaling events.
+- [ ] **Step 36 — Build k6 Smoke Script:** Use a bounded single-VU scenario to check service behavior; high-volume ramps are removed under the current cost cap.
+- [ ] **Step 37 — Observe Smoke Traffic:** Correlate low-volume requests with Prometheus metrics and Cloud Monitoring dashboards. Do not expect or claim HPA scaling evidence.
 
 ---
 
@@ -247,7 +247,7 @@ The 16-step outline below records the original implementation scope. Use `m5-gke
   - Verify `risk-management-service` gracefully falls back to `PENDING_REVIEW` (never unhandled 500).
   - Verify `MLServiceDown` alert fires in Alertmanager.
 - [ ] **Step 41 — Database Outage Simulation:** Temporarily disconnect PostgreSQL; evaluate retry logic and alert generation.
-- [ ] **Step 42 — Simultaneous Chaos + Load Test:** Run k6 load test while terminating pods; capture Grafana evidence of self-healing under stress.
+- [x] **Step 42 — Simultaneous Chaos + Load Test canceled:** Removed from the active plan under the current one-node cost cap.
 
 ---
 
@@ -276,7 +276,7 @@ The 16-step outline below records the original implementation scope. Use `m5-gke
 Prepare 5 focused, high-impact demonstration workflows:
 1. **Demo 1 — Secure GitOps Deployment:** `git push` → Gitleaks → SonarCloud → Trivy → GHCR → Helm → Kubernetes rollout.
 2. **Demo 2 — Full-Stack Observability:** Live Grafana dashboards displaying cluster metrics, service latencies, and business throughput.
-3. **Demo 3 — Horizontal Autoscaling (HPA):** k6 load generation triggering dynamic pod replication in real time.
+3. **Demo 3 — Autoscaling design:** Show the bounded HPA configuration and state clearly that live scale-up testing is deferred under the current cost cap.
 4. **Demo 4 — Resilience & Self-Healing:** Terminating pods and services under load with automatic recovery and fallback verification.
 5. **Demo 5 — MLOps & Drift Intelligence:** Live fraud transaction scoring, model metrics in Grafana, and live data drift detection alerting.
 

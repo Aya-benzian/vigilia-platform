@@ -171,18 +171,18 @@ Do this before starting Phase 5. The goal is to bring the user accounts and tran
 
 **Complete when:** Operators can see application, cluster, and ML health and receive a verified alert.
 
-## Phase 6 — Verify autoscaling and recovery
+## Phase 6 — Prepare autoscaling and verify cost-safe recovery
 
-Keep the current one-node and one-replica demo configuration. Do not run scale-up or high-volume load tests that can cause GKE to create another node. Record scale-up verification as deferred unless the user changes this cost cap.
+Keep the current one-node and one-replica demo configuration. The live HPA scale-up/scale-down test is canceled under the current cost cap because GKE Autopilot node auto-provisioning could add a billable node. Reopen it only if the user changes the cap.
 
 - [ ] Add HPA resources for suitable stateless services.
-- [ ] Create k6 traffic scenarios and record the expected service-level behavior.
-- [ ] Verify HPA scale-up and scale-down behavior under load.
+- [ ] Create a bounded, low-volume k6 smoke scenario and record expected service behavior; it must not be presented as an autoscaling test.
+- [x] Cancel live HPA scale-up/scale-down verification under the current one-node cost cap.
 - [ ] Terminate a pod under traffic and record recovery behavior.
 - [ ] Take ML serving offline and verify the backend fallback behavior and alert.
 - [ ] Capture test output and dashboard evidence for the M5 demo.
 
-**Complete when:** Scaling and recovery behavior are repeatable and documented with evidence.
+**Complete when:** HPA configuration and cost-safe recovery checks are documented. Live scale-up behavior remains explicitly unverified under the current cap.
 
 ## Phase 7 — Complete the MLOps lifecycle
 
@@ -235,6 +235,7 @@ Keep the current one-node and one-replica demo configuration. Do not run scale-u
 | 2026-12-28 | Phase 5 / service-down alert drill | Scaled `audit-service` to zero and restored it to one replica; rollout succeeded. No incident or email appeared because `up == 0` does not match a target that disappears from service discovery. | Update the service target policy to include five-minute absence checks for each expected target, apply the policy update, then repeat the controlled drill and verify email delivery. |
 | 2026-12-28 | Phase 5 / service-down and restart alert drills | Updated the Cloud Monitoring service-target policy with `absent_over_time` checks for all eight expected targets. A second controlled `audit-service` scale-down opened an alert and delivered email. A single audit container restart incremented its restart count, recovered to Ready, and delivered a restart alert email. | Validate latency and 5xx PromQL policies against live metrics without generating costly load or changing the workload replica cap. |
 | 2026-12-28 | Phase 5 / latency and 5xx policy validation | Metrics Explorer showed Spring latency at or below 0.005s (with per-service clamp-floor values at 0.001s), ML Serving p95 at 0.01s, and no recent 5xx series. Both are below their policy thresholds; no artificial errors or high-volume latency load was generated. | Phase 5 runtime observability is complete. Continue with Phase 6 only within the one-node and one-replica cost cap; defer scale-up validation. |
+| 2026-12-29 | Phase 6 / live scale-up test canceled | User canceled live HPA scale-up/scale-down and high-volume load tests under the current one-node cost cap. The plan now retains only bounded smoke traffic and cost-safe recovery checks. | Do not run tests that may cause node auto-provisioning unless the user changes the cost cap. |
 | 2026-12-28 | Phase 5 / dashboard imports | User confirmed Cloud Monitoring successfully imported and opened all three dashboards. Application and ML Serving show scrape/request data; Kubernetes health shows zero pods not ready and CPU/memory series. Error, model-load-failure, and restart panels show no data in the selected range. | Configure the email channel and alert policies, then verify delivery with a controlled drill. |
 | 2026-12-28 | Ingress reconciliation check | Cloud Shell found the active GKE certificate covers `vigilia.8.233.204.138.nip.io`, while the live Ingress still routed `vigilia.local` and referenced missing Secret `vigilia-tls-secret`. Updated dev Helm values and patched the live Ingress to the public host with the GKE managed-certificate annotation and no TLS Secret reference. External `curl -I` returned HTTP/2 200 with certificate validation enabled; the follow-up describe showed a fresh normal sync and the missing-Secret warning was 6m40s old, before the patch. | Deploy the Helm source change through the manual release workflow so the fix persists across future releases. |
 | 2026-12-28 | Phase 8 / operational runbook | Added `docs/m5-gke-operations-runbook.md` covering start/pause, Helm rollout/rollback, backups, quota/cost, and current follow-ups. | Do not claim full M5 closeout until sign-in, GKE monitoring, alert delivery, and the cost review are verified. |
