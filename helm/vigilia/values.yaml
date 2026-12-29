@@ -14,6 +14,12 @@ global:
 # ── Namespace ─────────────────────────────────────────────────────────────────
 namespace: vigilia
 
+# Default to a surge update; environments with tight node quotas can override
+# this to replace a single replica in place without requesting an extra node.
+deploymentRollout:
+  maxSurge: "25%"
+  maxUnavailable: "25%"
+
 # Ingress is isolated to the namespace and the ingress controller. Egress stays
 # open for DNS, service calls, and external integrations until those flows are
 # mapped and can be restricted safely.
@@ -22,6 +28,20 @@ networkPolicy:
   gkeIngressSourceCidrs:
     - "35.191.0.0/16"
     - "130.211.0.0/22"
+
+# Phase 6 HPA preparation. Kept disabled for the cost-capped demo cluster;
+# live scale-up remains deferred while GKE node auto-provisioning is enabled.
+autoscaling:
+  enabled: false
+  targets:
+    - deployment: api-gateway
+      minReplicas: 1
+      maxReplicas: 2
+      targetCPUUtilizationPercentage: 70
+    - deployment: frontend
+      minReplicas: 1
+      maxReplicas: 2
+      targetCPUUtilizationPercentage: 70
 
 # ── ConfigMap values (non-sensitive) ─────────────────────────────────────────
 config:

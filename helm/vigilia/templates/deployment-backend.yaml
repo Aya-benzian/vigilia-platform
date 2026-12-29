@@ -21,6 +21,11 @@ metadata:
     helm.sh/chart: {{ .Chart.Name }}-{{ .Chart.Version }}
 spec:
   replicas: {{ .Values.authService.replicaCount }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: {{ .Values.deploymentRollout.maxSurge }}
+      maxUnavailable: {{ .Values.deploymentRollout.maxUnavailable }}
   selector:
     matchLabels:
       app: auth-service
@@ -100,6 +105,11 @@ metadata:
     helm.sh/chart: {{ .Chart.Name }}-{{ .Chart.Version }}
 spec:
   replicas: {{ .Values.customerService.replicaCount }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: {{ .Values.deploymentRollout.maxSurge }}
+      maxUnavailable: {{ .Values.deploymentRollout.maxUnavailable }}
   selector:
     matchLabels:
       app: customer-service
@@ -174,6 +184,11 @@ metadata:
     helm.sh/chart: {{ .Chart.Name }}-{{ .Chart.Version }}
 spec:
   replicas: {{ .Values.transactionService.replicaCount }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: {{ .Values.deploymentRollout.maxSurge }}
+      maxUnavailable: {{ .Values.deploymentRollout.maxUnavailable }}
   selector:
     matchLabels:
       app: transaction-service
@@ -253,6 +268,11 @@ metadata:
     helm.sh/chart: {{ .Chart.Name }}-{{ .Chart.Version }}
 spec:
   replicas: {{ .Values.riskManagementService.replicaCount }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: {{ .Values.deploymentRollout.maxSurge }}
+      maxUnavailable: {{ .Values.deploymentRollout.maxUnavailable }}
   selector:
     matchLabels:
       app: risk-management-service
@@ -332,6 +352,11 @@ metadata:
     helm.sh/chart: {{ .Chart.Name }}-{{ .Chart.Version }}
 spec:
   replicas: {{ .Values.notificationService.replicaCount }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: {{ .Values.deploymentRollout.maxSurge }}
+      maxUnavailable: {{ .Values.deploymentRollout.maxUnavailable }}
   selector:
     matchLabels:
       app: notification-service
@@ -406,6 +431,11 @@ metadata:
     helm.sh/chart: {{ .Chart.Name }}-{{ .Chart.Version }}
 spec:
   replicas: {{ .Values.auditService.replicaCount }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: {{ .Values.deploymentRollout.maxSurge }}
+      maxUnavailable: {{ .Values.deploymentRollout.maxUnavailable }}
   selector:
     matchLabels:
       app: audit-service

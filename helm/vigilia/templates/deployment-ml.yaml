@@ -10,6 +10,11 @@ metadata:
     helm.sh/chart: {{ .Chart.Name }}-{{ .Chart.Version }}
 spec:
   replicas: {{ .Values.mlServing.replicaCount }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: {{ .Values.deploymentRollout.maxSurge }}
+      maxUnavailable: {{ .Values.deploymentRollout.maxUnavailable }}
   selector:
     matchLabels:
       app: ml-serving
@@ -70,6 +75,11 @@ metadata:
     helm.sh/chart: {{ .Chart.Name }}-{{ .Chart.Version }}
 spec:
   replicas: {{ .Values.mlflow.replicaCount }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: {{ .Values.deploymentRollout.maxSurge }}
+      maxUnavailable: {{ .Values.deploymentRollout.maxUnavailable }}
   selector:
     matchLabels:
       app: mlflow
@@ -169,6 +179,11 @@ metadata:
     helm.sh/chart: {{ .Chart.Name }}-{{ .Chart.Version }}
 spec:
   replicas: {{ .Values.frontend.replicaCount }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: {{ .Values.deploymentRollout.maxSurge }}
+      maxUnavailable: {{ .Values.deploymentRollout.maxUnavailable }}
   selector:
     matchLabels:
       app: frontend

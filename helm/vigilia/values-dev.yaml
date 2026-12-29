@@ -12,6 +12,16 @@ global:
 
 namespace: vigilia
 
+# Stay within the single-node demo quota. One replica may be briefly unavailable
+# while its replacement starts, but the rollout won't request a surge node.
+deploymentRollout:
+  maxSurge: 0
+  maxUnavailable: 1
+
+# Keep HPAs off in the free-trial demo until the live scale-up test is approved.
+autoscaling:
+  enabled: false
+
 secretManager:
   enabled: true
   projectId: project-330e1609-f1f5-47a4-af8

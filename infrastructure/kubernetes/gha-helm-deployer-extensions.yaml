@@ -12,6 +12,9 @@ rules:
       - networkpolicies
     verbs:
       - get
+      # Helm needs this for the chart's first creation of the GMP collector policy.
+      # This Role is namespace-scoped to vigilia; do not grant cluster-wide access.
+      - create
   - apiGroups:
       - apps
     resources:

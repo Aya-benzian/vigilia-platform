@@ -13,6 +13,11 @@ metadata:
     helm.sh/chart: {{ .Chart.Name }}-{{ .Chart.Version }}
 spec:
   replicas: {{ .Values.apiGateway.replicaCount }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: {{ .Values.deploymentRollout.maxSurge }}
+      maxUnavailable: {{ .Values.deploymentRollout.maxUnavailable }}
   selector:
     matchLabels:
       app: api-gateway

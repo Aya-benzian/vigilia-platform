@@ -1,0 +1,36 @@
+{{- if .Values.autoscaling.enabled }}
+{{- range $index, $target := .Values.autoscaling.targets }}
+{{ if $index }}
+---
+{{ end }}
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ $target.deployment }}
+  namespace: {{ $.Values.namespace }}
+  labels:
+    app: {{ $target.deployment }}
+    app.kubernetes.io/part-of: vigilia-platform
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ $target.deployment }}
+  minReplicas: {{ $target.minReplicas }}
+  maxReplicas: {{ $target.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ $target.targetCPUUtilizationPercentage }}
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      policies:
+        - type: Pods
+          value: 1
+          periodSeconds: 60
+{{- end }}
+{{- end }}

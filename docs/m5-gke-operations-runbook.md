@@ -41,7 +41,48 @@ PostgreSQL stores the application database and MLflow metadata database. MLflow 
 
 ## Quota and cost
 
-The workload ComputeClass requests `e2-standard-8` with a 40 GiB balanced boot disk in `europe-west1-d`. It uses node-based Autopilot billing while the node exists. Keep one replica per service and avoid load tests that can raise replicas without an agreed cap. If pods become Pending, inspect scheduling events and current regional CPU, SSD, and address quotas before changing storage or deleting data.
+The workload ComputeClass requests `e2-standard-8` with a 40 GiB balanced boot disk in `europe-west1-d`. It uses node-based Autopilot billing while the node exists. Keep one replica per service and avoid load tests that can raise replicas without an agreed cap. If pods become Pending, inspect scheduling events and current regional CPU, SSD, and address quotas before changing storage or deleting data. Dev Deployments use `maxSurge: 0` and `maxUnavailable: 1` to avoid a temporary second pod/node request during single-replica rollouts; expect brief service unavailability while each replacement starts. Default values retain the standard percentage-based rolling update strategy.
+
+## Bounded recovery checks
+
+Run these checks only when the `api-gateway` and all target pods are healthy, and stop if a second node is requested or quota warnings appear. Keep replicas at one. Capture the command output and the matching Cloud Monitoring dashboard/policy view for the M5 evidence.
+
+### Restart one pod while sending light traffic
+
+Use the frontend root endpoint and a single request per second. This does not scale the Deployment or generate high-volume traffic. Replace the public host only if the current ingress host differs:
+
+```bash
+host=https://vigilia.8.233.204.138.nip.io/
+(for i in $(seq 1 20); do
+  curl -sS --max-time 5 -o /dev/null -w "$i HTTP %{http_code} %{time_total}s\n" "$host" || true
+  sleep 1
+done) &
+traffic_pid=$!
+sleep 3
+pod=$(kubectl get pods -n vigilia -l app=frontend -o jsonpath='{.items[0].metadata.name}')
+kubectl delete pod -n vigilia "$pod"
+wait "$traffic_pid"
+kubectl rollout status deployment/frontend -n vigilia --timeout=5m
+kubectl get pods -n vigilia -l app=frontend
+```
+
+Record how many requests returned non-200 or timed out, replacement pod readiness time, and whether the public endpoint returned to HTTP 200. If the replacement cannot schedule, stop and inspect node/quota events; do not increase replicas.
+
+### Verify ML failure fallback and alert
+
+First identify a safe test account and confirm the normal transaction flow works while ML Serving is healthy. Record the baseline transaction result. Then take only ML Serving offline and submit one new valid test transaction through the normal app/API flow. The expected risk outcome is `PENDING_REVIEW` with reason `FALLBACK_ML_FAILURE`; it must not be automatically approved. Restore ML Serving immediately after the single request and wait for readiness:
+
+```bash
+kubectl scale deployment/ml-serving -n vigilia --replicas=0
+# Submit exactly one test transaction using the normal UI/API flow and record its ID/result.
+kubectl scale deployment/ml-serving -n vigilia --replicas=1
+kubectl rollout status deployment/ml-serving -n vigilia --timeout=5m
+kubectl get pods -n vigilia -l app=ml-serving
+```
+
+The service-down policy uses a five-minute absence window, so keep ML Serving at zero for at least five minutes only if the alert delivery itself is being verified and the user accepts that interruption. Otherwise verify the fallback and restore immediately; use the already verified Phase 5 email drill as alert-delivery evidence. Do not use synthetic load or leave ML Serving down while idle.
+
+The current deployed image `sha-fd08627` has an API gateway startup failure because `WebClient.Builder` is not auto-configured by the current Boot 4 gateway dependencies. The local fix adds `spring-boot-starter-webclient` to `backend/api-gateway/pom.xml`. Do not run transaction-dependent recovery checks until an image containing that fix is deployed and the gateway is Ready.
 
 ## Known follow-up checks
 
@@ -49,6 +90,8 @@ The workload ComputeClass requests `e2-standard-8` with a 40 GiB balanced boot d
 - GKE Managed Prometheus targets are verified at `up=1` for all eight services. Cloud Monitoring imported all three dashboards on 2026-12-28; application and ML Serving show scrape/request data, and Kubernetes health shows zero pods not ready plus CPU/memory data. Empty error, model-load-failure, and restart panels had no events in the selected range. Run `bash scripts/gcp/configure-vigilia-monitoring-alerts.sh` from Cloud Shell to create/reuse the email channel and install alert policies; verify the channel and policies before drills.
 - The temporary live policy `vigilia-gmp-collector-live-fix` allows only managed Prometheus collector pods to reach the app metrics ports. Keep the Helm equivalent after deployment, then remove the temporary policy.
 - Run only recovery checks that keep the one-node cap. HPA scale-up and high-volume traffic tests are deferred because they can cause additional node creation.
+- The bounded pod-restart and ML-fallback procedures are in “Bounded recovery checks” above. They have not been run against the current deployment; the gateway must first be rebuilt with the local WebClient starter fix and verified Ready.
+- HPA templates for `api-gateway` and `frontend` are source-only preparation and remain disabled in the dev values. `tests/k6/phase6-smoke.js` sends five sequential frontend requests and does not test autoscaling. A manual equivalent check on 2026-12-29 returned HTTP 200 for all five requests to the public root URL (0.50–1.36 seconds each); the k6 script itself has not been run against GKE.
 - GKE registry champion versions observed on 2026-12-28: purchase v1 and transfer v2. The local Transfer v6 documented in `docs/mlflow-operations.md` belongs to a separate registry environment.
 - Keep the demo through 2027-01-20, then verify billing and remove unused resources.
 - The ingress previously reported that `vigilia-tls-secret` was missing. Check the current Ingress and ManagedCertificate before the demo; the backend pods can be healthy while ingress is not.
