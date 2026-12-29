@@ -1,6 +1,5 @@
 package com.vigilia.transaction.service;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.vigilia.transaction.client.RiskEvaluationClient;
 import com.vigilia.transaction.dto.IdempotencyCheckResult;
 import com.vigilia.transaction.dto.LinkFundingCardRequest;
@@ -60,6 +59,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -805,12 +805,14 @@ public class TransactionServiceImpl implements TransactionService {
             throw new ResourceNotFoundException("Portefeuille destinataire introuvable pour l'IBAN: " + recipientAccountNumber);
         }
         try {
-            JsonNode response = customerServiceClient.get()
+            Map<?, ?> response = customerServiceClient.get()
                     .uri("/internal/customers/account/{accountNumber}/resolve", recipientAccountNumber)
                     .header("X-Internal-Service-Token", internalServiceToken)
                     .retrieve()
-                    .body(JsonNode.class);
-            String userId = response == null ? "" : response.path("data").path("userId").asText("");
+                    .body(Map.class);
+            Object data = response == null ? null : response.get("data");
+            Object resolvedUserId = data instanceof Map<?, ?> dataMap ? dataMap.get("userId") : null;
+            String userId = resolvedUserId == null ? "" : resolvedUserId.toString();
             if (userId.isBlank()) throw new ResourceNotFoundException("Compte destinataire introuvable: " + recipientAccountNumber);
             return UUID.fromString(userId);
         } catch (HttpClientErrorException.NotFound ex) {

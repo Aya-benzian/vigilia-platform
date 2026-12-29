@@ -64,7 +64,7 @@ public class CorrelationIdFilter implements GlobalFilter, Ordered {
                 .header(CORRELATION_ID_HEADER, correlationId);
 
         for (String headerName : SPOOFABLE_HEADERS) {
-            if (request.getHeaders().containsKey(headerName)) {
+            if (request.getHeaders().containsHeader(headerName)) {
                 log.warn("En-tête d'identité client falsifiable supprimé [header={}, correlationId={}]", headerName, correlationId);
                 requestBuilder.headers(httpHeaders -> httpHeaders.remove(headerName));
             }

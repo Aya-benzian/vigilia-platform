@@ -1,6 +1,8 @@
 package com.vigilia.auth.repository;
 
 import com.vigilia.auth.entity.OutboxEventEntity;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -12,4 +14,6 @@ import java.util.UUID;
 public interface OutboxEventRepository extends JpaRepository<OutboxEventEntity, UUID> {
 
     List<OutboxEventEntity> findByStatusAndNextAttemptAtBeforeOrderByCreatedAtAsc(String status, Instant nextAttemptAt);
+
+    Page<OutboxEventEntity> findByAggregateTypeOrderByCreatedAtDesc(String aggregateType, Pageable pageable);
 }

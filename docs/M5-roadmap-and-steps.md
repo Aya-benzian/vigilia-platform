@@ -1,6 +1,17 @@
 # Vigilia Platform — M5 Roadmap & Implementation Guide
 > **Role:** Member 5 (DevSecOps & MLOps Infrastructure)  
-> **Status:** Phase 1–7 Complete & Operational | Current: Phase 8 (CI/CD to K8s)
+> **Status:** Historical implementation guide. The current GKE deployment status and verified evidence are tracked in [`m5-gke-todo.md`](m5-gke-todo.md).
+
+## Current GKE status — 2026-12-28
+
+- The `vigilia-m5-dev` Autopilot cluster is running the demo with one replica per app role. Keep the one-node cap; scale-up and high-volume load tests are deferred to protect the free-trial budget.
+- The public demo host `vigilia.8.233.204.138.nip.io` returned HTTPS 200 with the active managed certificate.
+- GKE Managed Prometheus is scraping all eight app targets (`up{namespace="vigilia"}=1`). The collector ingress fix is in the Helm chart; the temporary live policy still needs removal after the chart change is deployed.
+- Cloud Monitoring imported all three application, cluster, and ML dashboards on 2026-12-28. Application and ML Serving show scrape/request data; Kubernetes health shows zero pods not ready plus CPU/memory data. Create email alert policies and verify notification delivery.
+- GKE MLflow champions observed in Cloud Shell: `purchase-fraud-model@champion` v1 and `transfer-fraud-model@champion` v2. Candidate promotion and drift monitoring remain open.
+- Keep the demo until 2027-01-20; perform the final resource and budget cleanup then.
+
+The 16-step outline below records the original implementation scope. Use `m5-gke-todo.md` for the live completion state.
 
 ---
 
@@ -48,7 +59,7 @@
                   └──────────┬───────────┘
                              ↓
                   ┌──────────────────────┐
-                  │ 10. Autoscaling HPA  │  (Horizontal Pod Autoscaler under load)
+                  │ 10. Autoscaling HPA  │  (bounded source config; live test deferred)
                   └──────────┬───────────┘
                              ↓
                   ┌──────────────────────┐
@@ -56,7 +67,7 @@
                   └──────────┬───────────┘
                              ↓
                   ┌──────────────────────┐
-                  │ 12. Load Testing     │  (k6 traffic ramp-up: 10 -> 500 users)
+                  │ 12. Load Testing     │  (bounded single-VU smoke only)
                   └──────────┬───────────┘
                              ↓
                   ┌──────────────────────┐
@@ -194,8 +205,8 @@
 ## 🟦 PHASE 10 — Autoscaling (HPA)
 
 - [ ] **Step 29 — Configure Horizontal Pod Autoscaler (HPA):**
-  - Set CPU/Memory scaling triggers (e.g. target 60% CPU utilization, min 2 replicas, max 6 replicas).
-- [ ] **Step 30 — Live HPA Verification:** Run load generation to watch `kubectl get hpa` dynamically scale up pod replicas and scale down after cooldown.
+  - Prepare bounded CPU/memory HPA definitions in source; don't set live demo minimum replicas above one.
+- [x] **Step 30 — Live HPA Verification canceled:** Keep this test out of the active plan under the one-node cost cap. GKE node auto-provisioning could add a billable node if extra replicas don't fit.
 
 ---
 
@@ -222,8 +233,8 @@
 
 ## 🟦 PHASE 12 — Load Testing (k6)
 
-- [ ] **Step 36 — Build k6 Test Scripts:** Simulate realistic payment traffic ramps (10 VUs → 50 VUs → 100 VUs → 500 VUs).
-- [ ] **Step 37 — Observe System Under Load:** Correlate k6 traffic spikes with Prometheus metrics, Grafana dashboards, and HPA pod scaling events.
+- [ ] **Step 36 — Build k6 Smoke Script:** Use a bounded single-VU scenario to check service behavior; high-volume ramps are removed under the current cost cap.
+- [ ] **Step 37 — Observe Smoke Traffic:** Correlate low-volume requests with Prometheus metrics and Cloud Monitoring dashboards. Do not expect or claim HPA scaling evidence.
 
 ---
 
@@ -236,7 +247,7 @@
   - Verify `risk-management-service` gracefully falls back to `PENDING_REVIEW` (never unhandled 500).
   - Verify `MLServiceDown` alert fires in Alertmanager.
 - [ ] **Step 41 — Database Outage Simulation:** Temporarily disconnect PostgreSQL; evaluate retry logic and alert generation.
-- [ ] **Step 42 — Simultaneous Chaos + Load Test:** Run k6 load test while terminating pods; capture Grafana evidence of self-healing under stress.
+- [x] **Step 42 — Simultaneous Chaos + Load Test canceled:** Removed from the active plan under the current one-node cost cap.
 
 ---
 
@@ -265,7 +276,7 @@
 Prepare 5 focused, high-impact demonstration workflows:
 1. **Demo 1 — Secure GitOps Deployment:** `git push` → Gitleaks → SonarCloud → Trivy → GHCR → Helm → Kubernetes rollout.
 2. **Demo 2 — Full-Stack Observability:** Live Grafana dashboards displaying cluster metrics, service latencies, and business throughput.
-3. **Demo 3 — Horizontal Autoscaling (HPA):** k6 load generation triggering dynamic pod replication in real time.
+3. **Demo 3 — Autoscaling design:** Show the bounded HPA configuration and state clearly that live scale-up testing is deferred under the current cost cap.
 4. **Demo 4 — Resilience & Self-Healing:** Terminating pods and services under load with automatic recovery and fallback verification.
 5. **Demo 5 — MLOps & Drift Intelligence:** Live fraud transaction scoring, model metrics in Grafana, and live data drift detection alerting.
 

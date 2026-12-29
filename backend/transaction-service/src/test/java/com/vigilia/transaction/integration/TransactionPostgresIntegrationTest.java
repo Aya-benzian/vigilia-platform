@@ -12,9 +12,9 @@ import com.vigilia.transaction.repository.*;
 import com.vigilia.transaction.service.TransactionReconcilerService;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -60,7 +60,7 @@ class TransactionPostgresIntegrationTest extends PostgresIntegrationBase {
     @Autowired OutboxEventRepository outboxEventRepository;
     @Autowired TransactionReconcilerService reconcilerService;
 
-    @MockBean RiskEvaluationClient riskEvaluationClient;
+    @MockitoBean RiskEvaluationClient riskEvaluationClient;
 
     @Autowired
     org.springframework.jdbc.core.JdbcTemplate _cleanJdbc;
