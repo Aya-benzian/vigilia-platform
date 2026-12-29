@@ -134,11 +134,15 @@ postgres:
       cpu: "250m"
       memory: "256Mi"
 
-# ── Dev Ingress: local dev host & self-signed TLS ────────────────────────────
+# ── Dev Ingress: GKE-managed certificate and temporary public demo host ──────
 ingress:
   enabled: true
+  className: ""
+  annotations:
+    kubernetes.io/ingress.class: "gce"
+    networking.gke.io/managed-certificates: "vigilia-demo-cert"
   hosts:
-    - host: "vigilia.local"
+    - host: "vigilia.8.233.204.138.nip.io"
       paths:
         - path: /api
           pathType: Prefix
@@ -148,9 +152,7 @@ ingress:
           pathType: Prefix
           serviceName: frontend
           servicePort: 8080
-  tls:
-    - secretName: "vigilia-tls-secret"
-      hosts:
-        - "vigilia.local"
+  # GKE's ManagedCertificate supplies TLS; do not reference a Kubernetes TLS Secret.
+  tls: []
 
 

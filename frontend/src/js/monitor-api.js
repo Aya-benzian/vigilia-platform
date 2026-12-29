@@ -172,16 +172,15 @@
     },
 
     /**
-     * Fetches a page of persisted analyst review decisions from risk-management-service.
+     * Fetches a page of authentication and account-security audit events.
      * The returned Page is wrapped by ApiResponse.data and contains content/number/size/totalPages.
      */
-    async fetchReviewDecisionHistory(page = 0, size = 20) {
+    async fetchSystemAuditEvents(page = 0, size = 20) {
       const params = new URLSearchParams({
         page: String(Math.max(0, Number(page) || 0)),
         size: String(Math.max(1, Number(size) || 20)),
-        sort: 'createdAt,desc'
       });
-      const res = await fetch(`${GATEWAY_BASE}/v1/risk/reviews/decisions?${params.toString()}`, {
+      const res = await fetch(`${GATEWAY_BASE}/v1/auth/admin/audit/events?${params.toString()}`, {
         headers: getAuthHeaders()
       });
       if (!res.ok) {

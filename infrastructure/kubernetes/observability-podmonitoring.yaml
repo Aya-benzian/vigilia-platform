@@ -1,0 +1,127 @@
+apiVersion: monitoring.googleapis.com/v1
+kind: PodMonitoring
+metadata:
+  name: api-gateway
+  namespace: vigilia
+  labels:
+    app.kubernetes.io/part-of: vigilia-platform
+spec:
+  selector:
+    matchLabels:
+      app: api-gateway
+  endpoints:
+    - port: 8080
+      path: /actuator/prometheus
+      interval: 30s
+---
+apiVersion: monitoring.googleapis.com/v1
+kind: PodMonitoring
+metadata:
+  name: auth-service
+  namespace: vigilia
+  labels:
+    app.kubernetes.io/part-of: vigilia-platform
+spec:
+  selector:
+    matchLabels:
+      app: auth-service
+  endpoints:
+    - port: 8081
+      path: /actuator/prometheus
+      interval: 30s
+---
+apiVersion: monitoring.googleapis.com/v1
+kind: PodMonitoring
+metadata:
+  name: customer-service
+  namespace: vigilia
+  labels:
+    app.kubernetes.io/part-of: vigilia-platform
+spec:
+  selector:
+    matchLabels:
+      app: customer-service
+  endpoints:
+    - port: 8082
+      path: /actuator/prometheus
+      interval: 30s
+---
+apiVersion: monitoring.googleapis.com/v1
+kind: PodMonitoring
+metadata:
+  name: transaction-service
+  namespace: vigilia
+  labels:
+    app.kubernetes.io/part-of: vigilia-platform
+spec:
+  selector:
+    matchLabels:
+      app: transaction-service
+  endpoints:
+    - port: 8083
+      path: /actuator/prometheus
+      interval: 30s
+---
+apiVersion: monitoring.googleapis.com/v1
+kind: PodMonitoring
+metadata:
+  name: risk-management-service
+  namespace: vigilia
+  labels:
+    app.kubernetes.io/part-of: vigilia-platform
+spec:
+  selector:
+    matchLabels:
+      app: risk-management-service
+  endpoints:
+    - port: 8084
+      path: /actuator/prometheus
+      interval: 30s
+---
+apiVersion: monitoring.googleapis.com/v1
+kind: PodMonitoring
+metadata:
+  name: notification-service
+  namespace: vigilia
+  labels:
+    app.kubernetes.io/part-of: vigilia-platform
+spec:
+  selector:
+    matchLabels:
+      app: notification-service
+  endpoints:
+    - port: 8085
+      path: /actuator/prometheus
+      interval: 30s
+---
+apiVersion: monitoring.googleapis.com/v1
+kind: PodMonitoring
+metadata:
+  name: audit-service
+  namespace: vigilia
+  labels:
+    app.kubernetes.io/part-of: vigilia-platform
+spec:
+  selector:
+    matchLabels:
+      app: audit-service
+  endpoints:
+    - port: 8086
+      path: /actuator/prometheus
+      interval: 30s
+---
+apiVersion: monitoring.googleapis.com/v1
+kind: PodMonitoring
+metadata:
+  name: ml-serving
+  namespace: vigilia
+  labels:
+    app.kubernetes.io/part-of: vigilia-platform
+spec:
+  selector:
+    matchLabels:
+      app: ml-serving
+  endpoints:
+    - port: 8000
+      path: /metrics
+      interval: 30s

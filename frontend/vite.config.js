@@ -66,7 +66,6 @@ export default defineConfig(({ mode }) => {
           customerBeneficiaries: 'customer/beneficiaries.html',
           customerNotifications: 'customer/notifications.html',
           customerProfile:       'customer/profile.html',
-          customerMerchantPay:   'customer/merchant-pay.html',
           customerSecurity:      'customer/security-overview.html',
           merchantDashboard:     'merchant/dashboard.html',
         },

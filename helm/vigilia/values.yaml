@@ -34,6 +34,7 @@ config:
   springDatasourceUrl: "jdbc:postgresql://postgres:5432/vigilia"
   springDatasourceUsername: "vigilia"
   authServiceUrl: "http://auth-service:8081"
+  authJwksUrl: "http://auth-service:8081/.well-known/jwks.json"
   customerServiceUrl: "http://customer-service:8082"
   transactionServiceUrl: "http://transaction-service:8083"
   riskManagementServiceUrl: "http://risk-management-service:8084"

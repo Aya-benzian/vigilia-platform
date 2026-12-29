@@ -723,12 +723,12 @@ function render() {
       ? 'wallet.html'
       : typeKey === 'deposit'
       ? 'wallet.html'
-      : (typeKey === 'transfer' ? 'send-money.html' : 'merchant-pay.html');
+      : (typeKey === 'transfer' ? 'send-money.html' : null);
     const actionLabel = isIncomingTransfer(tx)
       ? 'View Wallet'
       : typeKey === 'deposit'
       ? 'Go to Wallet'
-      : (typeKey === 'transfer' ? 'Repeat Transfer' : 'Pay Again');
+      : (typeKey === 'transfer' ? 'Repeat Transfer' : null);
     const noteText = tx.memo || tx.description || tx.productName || 'Processed via Vigilia Real-Time Ledger';
     const currCode = (tx.currency || state.currency).toUpperCase();
 
@@ -800,7 +800,7 @@ function render() {
                 <button type="button" class="btn btn-outline tx-copy-ref-btn" data-ref="${escapeHtml(fullRef)}">Copy Reference</button>
                 <button type="button" class="btn btn-outline tx-receipt-btn" data-ref="${escapeHtml(fullRef)}">Download Receipt</button>
                 <button type="button" class="btn btn-outline tx-report-btn" data-tx-id="${escapeHtml(tx.id || '')}">Report a problem</button>
-                <a href="${actionHref}" class="btn btn-primary tx-cta-btn">${actionLabel}</a>
+                ${actionHref && actionLabel ? `<a href="${actionHref}" class="btn btn-primary tx-cta-btn">${actionLabel}</a>` : ''}
               </div>
             </div>
           </div>

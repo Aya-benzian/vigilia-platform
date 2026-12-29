@@ -16,7 +16,7 @@ configuration, and Serving smoke test. Do not use this script to promote an
 unqualified Transfer candidate. Leave both approval flags false during routine
 stack startup.
 
-The current Transfer champion is MLflow version 6. Its registered run already has
+The current **local Compose** Transfer champion is MLflow version 6. Its registered run already has
 `metadata/conformal_config.json`, `metadata/feature_spec.json`, and
 `metadata/promotion_validation.json`; the feature spec was attached after an
 exact match against the model's 22-feature `transfer-v2` signature. The checked-in
@@ -24,6 +24,11 @@ exact match against the model's 22-feature `transfer-v2` signature. The checked-
 matching source commit, so it must not be copied onto version 6 until M2 confirms
 that it describes the active model. The alias and registered model version remain
 unchanged.
+
+The GKE development registry is separate. Cloud Shell inspection on 2026-12-28
+reported `purchase-fraud-model@champion` at version 1 and
+`transfer-fraud-model@champion` at version 2. Do not copy the local version 6
+record onto the GKE registry or assume the two MLflow backends share versions.
 
 ## Backup before promotion
 
