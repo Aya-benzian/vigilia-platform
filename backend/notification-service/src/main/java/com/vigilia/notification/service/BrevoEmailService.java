@@ -1,6 +1,5 @@
 package com.vigilia.notification.service;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.vigilia.notification.entity.NotificationEntity;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -140,9 +139,11 @@ public class BrevoEmailService {
         }
         if (authRestClient != null && !internalServiceToken.isBlank()) {
             try {
-                JsonNode res = authRestClient.get().uri("/api/v1/auth/internal/users/{userId}/contact", userId.toString())
-                        .header("X-Internal-Service-Token", internalServiceToken).retrieve().body(JsonNode.class);
-                String email = res == null ? "" : res.path("data").path("email").asText("");
+                Map<?, ?> res = authRestClient.get().uri("/api/v1/auth/internal/users/{userId}/contact", userId.toString())
+                        .header("X-Internal-Service-Token", internalServiceToken).retrieve().body(Map.class);
+                Object data = res == null ? null : res.get("data");
+                Object resolvedEmail = data instanceof Map<?, ?> dataMap ? dataMap.get("email") : null;
+                String email = resolvedEmail == null ? "" : resolvedEmail.toString();
                 if (!email.isBlank()) return email.trim();
             } catch (Exception ex) {
                 log.debug("Could not resolve account email from auth-service [userId={}]: {}", userId, ex.getMessage());
@@ -150,12 +151,14 @@ public class BrevoEmailService {
         }
         if (customerRestClient == null) return null;
         try {
-            JsonNode res = customerRestClient.get()
+            Map<?, ?> res = customerRestClient.get()
                     .uri("/internal/customers/{userId}", userId.toString())
                     .retrieve()
-                    .body(JsonNode.class);
+                    .body(Map.class);
             if (res != null) {
-                String email = res.path("data").path("email").asText("");
+                Object data = res.get("data");
+                Object resolvedEmail = data instanceof Map<?, ?> dataMap ? dataMap.get("email") : null;
+                String email = resolvedEmail == null ? "" : resolvedEmail.toString();
                 if (!email.isBlank()) return email.trim();
             }
         } catch (Exception ex) {
