@@ -73,6 +73,7 @@ secrets:
   postgresPassword: "CHANGE_ME_DATABASE_PASSWORD"
   jwtSecret: "CHANGE_ME_TO_A_SECURE_RANDOM_256_BIT_KEY"
   mlflowDbPassword: "CHANGE_ME_MLFLOW_DB_PASSWORD"
+  mlServingAdminApiKey: "CHANGE_ME_ML_SERVING_ADMIN_API_KEY"
   # Token used by risk-management-service to authenticate callbacks to transaction-service internal API.
   # Must be set to a non-empty random value in production. transaction-service will REFUSE TO START if blank.
   internalServiceToken: "CHANGE_ME_INTERNAL_SERVICE_TOKEN"
@@ -90,6 +91,8 @@ secretManager:
     jwtSecret: vigilia-jwt-secret
     mlflowDbPassword: vigilia-mlflow-db-password
     internalServiceToken: vigilia-internal-service-token
+    mlServingAdminApiKey: vigilia-ml-serving-admin-api-key
+  mlServingAdminApiKeyVersion: "1"
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Services

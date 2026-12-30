@@ -19,13 +19,46 @@ on:
 
 permissions:
   contents: read
+  id-token: write
+
+concurrency:
+  group: model-promotion-${{ inputs.family }}
+  cancel-in-progress: false
 
 jobs:
   promote:
     runs-on: ubuntu-latest
     environment: model-promotion
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v4
+
+      - name: Require dispatch from main
+        env:
+          WORKFLOW_REF: ${{ github.ref }}
+        run: |
+          if [[ "$WORKFLOW_REF" != "refs/heads/main" ]]; then
+            echo "Dispatch model promotion from main." >&2
+            exit 1
+          fi
+
+      - name: Authenticate to Google Cloud with Workload Identity Federation
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: project-330e1609-f1f5-47a4-af8
+          workload_identity_provider: projects/155230734520/locations/global/workloadIdentityPools/github-actions/providers/vigilia-main
+          service_account: gha-ml-promotion@project-330e1609-f1f5-47a4-af8.iam.gserviceaccount.com
+
+      - name: Get DNS endpoint credentials for the dev cluster
+        uses: google-github-actions/get-gke-credentials@v3
+        with:
+          project_id: project-330e1609-f1f5-47a4-af8
+          cluster_name: vigilia-m5-dev
+          location: europe-west1
+          use_dns_based_endpoint: true
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -44,17 +77,46 @@ jobs:
           ADMIN_API_KEY: ${{ secrets.ML_SERVING_ADMIN_API_KEY }}
         run: python -m pytest tests/ -q
       - name: Validate, promote, reload, and smoke-test candidate
-        run: >-
-          python scripts/mlops/promote_candidate.py
-          --model-name "${{ inputs.model_name }}"
-          --version "${{ inputs.version }}"
-          --family "${{ inputs.family }}"
         env:
-          MLFLOW_TRACKING_URI: ${{ secrets.MLFLOW_TRACKING_URI }}
-          MLFLOW_TRACKING_USERNAME: ${{ secrets.MLFLOW_TRACKING_USERNAME }}
-          MLFLOW_TRACKING_PASSWORD: ${{ secrets.MLFLOW_TRACKING_PASSWORD }}
-          ML_SERVING_URL: ${{ vars.ML_SERVING_URL }}
+          MODEL_NAME: ${{ inputs.model_name }}
+          MODEL_VERSION: ${{ inputs.version }}
+          MODEL_FAMILY: ${{ inputs.family }}
           ML_SERVING_ADMIN_API_KEY: ${{ secrets.ML_SERVING_ADMIN_API_KEY }}
+        run: |
+          set -euo pipefail
+
+          kubectl port-forward --namespace vigilia service/mlflow 15000:5000 \
+            >"$RUNNER_TEMP/mlflow-port-forward.log" 2>&1 &
+          mlflow_port_forward_pid=$!
+          kubectl port-forward --namespace vigilia service/ml-serving 18000:8000 \
+            >"$RUNNER_TEMP/ml-serving-port-forward.log" 2>&1 &
+          ml_serving_port_forward_pid=$!
+          cleanup() {
+            kill "$mlflow_port_forward_pid" "$ml_serving_port_forward_pid" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:15000/health >/dev/null \
+              && curl --fail --silent http://127.0.0.1:18000/health/ready >/dev/null; then
+              break
+            fi
+            if [[ "$attempt" == 30 ]]; then
+              echo "Timed out waiting for MLflow and ML Serving port-forwards." >&2
+              cat "$RUNNER_TEMP/mlflow-port-forward.log" >&2 || true
+              cat "$RUNNER_TEMP/ml-serving-port-forward.log" >&2 || true
+              exit 1
+            fi
+            sleep 2
+          done
+
+          MLFLOW_TRACKING_URI=http://127.0.0.1:15000 \
+          ML_SERVING_URL=http://127.0.0.1:18000 \
+          ML_SERVING_ADMIN_API_KEY="$ML_SERVING_ADMIN_API_KEY" \
+            python scripts/mlops/promote_candidate.py \
+              --model-name "$MODEL_NAME" \
+              --version "$MODEL_VERSION" \
+              --family "$MODEL_FAMILY"
       - name: Preserve promotion audit
         if: always()
         uses: actions/upload-artifact@v4

@@ -198,8 +198,19 @@ def main() -> None:
             validation_path = Path(temp) / "promotion_validation.json"
             validation_path.write_text(json.dumps(metadata, indent=2), encoding="utf-8")
             client.log_artifact(run_id, str(validation_path), artifact_path="metadata")
-        results[domain] = {"model_name": model_name, "model_version": version,
-                           "training_run_id": run_id, "metadata": metadata}
+        results[domain] = {
+            "model_name": model_name,
+            "model_version": version,
+            "training_run_id": run_id,
+            "metadata": metadata,
+            # Copy these exact fields into model-promotion.yml. Never choose
+            # "latest" from the registry because another run may register first.
+            "promotion_workflow_inputs": {
+                "model_name": model_name,
+                "version": version,
+                "family": domain,
+            },
+        }
 
     for model_name, previous in aliases.items():
         current = str(client.get_model_version_by_alias(model_name, "champion").version)

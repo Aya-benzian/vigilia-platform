@@ -25,7 +25,7 @@ autoscaling:
 secretManager:
   enabled: true
   projectId: project-330e1609-f1f5-47a4-af8
-  secretVersion: "2"
+  secretVersion: "3"
 
 config:
   appEnv: "development"

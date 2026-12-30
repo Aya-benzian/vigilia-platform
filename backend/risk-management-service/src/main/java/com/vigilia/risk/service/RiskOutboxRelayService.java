@@ -174,7 +174,11 @@ public class RiskOutboxRelayService {
             if (!internalServiceToken.isBlank()) {
                 reqSpec = reqSpec.header("X-Internal-Service-Token", internalServiceToken);
             }
-            reqSpec.body(payloadNode)
+            // Send an explicit JSON string. Passing Jackson's JsonNode directly
+            // through the shared RestClient converter stack left this request
+            // body empty in the GKE runtime, so Transaction Service rejected
+            // it with missing transactionId/decision fields.
+            reqSpec.body(objectMapper.writeValueAsString(payloadNode))
                     .retrieve()
                     .toBodilessEntity();
 

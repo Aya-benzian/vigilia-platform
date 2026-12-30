@@ -1,0 +1,45 @@
+# Namespace-scoped access for the protected model-promotion GitHub workflow.
+# This identity can read the two named Services and port-forward to pods in vigilia.
+# Kubernetes cannot constrain the port-forward create verb to pod resourceNames.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: gha-ml-promotion-portforward
+  namespace: vigilia
+rules:
+  - apiGroups:
+      - ""
+    resources:
+      - services
+    resourceNames:
+      - mlflow
+      - ml-serving
+    verbs:
+      - get
+  - apiGroups:
+      - ""
+    resources:
+      - pods
+    verbs:
+      - get
+      - list
+  - apiGroups:
+      - ""
+    resources:
+      - pods/portforward
+    verbs:
+      - create
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: gha-ml-promotion-portforward
+  namespace: vigilia
+subjects:
+  - kind: User
+    name: gha-ml-promotion@project-330e1609-f1f5-47a4-af8.iam.gserviceaccount.com
+    apiGroup: rbac.authorization.k8s.io
+roleRef:
+  kind: Role
+  name: gha-ml-promotion-portforward
+  apiGroup: rbac.authorization.k8s.io
