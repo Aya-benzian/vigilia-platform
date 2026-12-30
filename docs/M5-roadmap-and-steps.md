@@ -2,13 +2,13 @@
 > **Role:** Member 5 (DevSecOps & MLOps Infrastructure)  
 > **Status:** Historical implementation guide. The current GKE deployment status and verified evidence are tracked in [`m5-gke-todo.md`](m5-gke-todo.md).
 
-## Current GKE status — 2026-12-28
+## Current GKE status — 2026-12-30
 
 - The `vigilia-m5-dev` Autopilot cluster is running the demo with one replica per app role. Keep the one-node cap; scale-up and high-volume load tests are deferred to protect the free-trial budget.
 - The public demo host `vigilia.8.233.204.138.nip.io` returned HTTPS 200 with the active managed certificate.
 - GKE Managed Prometheus is scraping all eight app targets (`up{namespace="vigilia"}=1`). The collector ingress fix is in the Helm chart; the temporary live policy still needs removal after the chart change is deployed.
 - Cloud Monitoring imported all three application, cluster, and ML dashboards on 2026-12-28. Application and ML Serving show scrape/request data; Kubernetes health shows zero pods not ready plus CPU/memory data. Create email alert policies and verify notification delivery.
-- GKE MLflow champions observed in Cloud Shell: `purchase-fraud-model@champion` v1 and `transfer-fraud-model@champion` v2. Candidate promotion and drift monitoring remain open.
+- GKE MLflow champions: `purchase-fraud-model@champion` v2 and `transfer-fraud-model@champion` v3. Manual transfer v3 promotion and live serving confirmation passed in GitHub run `52769224090`. Drift monitoring is deferred until production feature telemetry is available. Rollback is covered by the existing promotion unit test; the live failure-injection drill was canceled.
 - Keep the demo until 2027-01-20; perform the final resource and budget cleanup then.
 
 The 16-step outline below records the original implementation scope. Use `m5-gke-todo.md` for the live completion state.
@@ -218,9 +218,9 @@ The 16-step outline below records the original implementation scope. Use `m5-gke
   - `purchase-fraud-model` (`@champion`) — 29 purchase features.
   - `transfer-fraud-model` (`@champion`) — 20 transfer features.
   - `fraud-model` (`@champion`) — legacy fallback alias.
-- [ ] **Step 34 — Automated Model Promotion Pipeline:** Script/job promoting candidate models from `@challenger` to `@champion`.
+- [x] **Step 34 — Model Promotion Pipeline:** A protected manual GitHub workflow validates an exact candidate version, promotes it to `@champion`, reloads ML Serving, and smoke-tests inference. Transfer v3 promotion passed in run `52769224090`; automated dispatch remains a follow-up. Rollback logic has an existing unit test; the live failure-injection drill was canceled.
 - [ ] **Step 35 — ML Service Observability:** Prometheus scraping inference metrics from `/metrics` (`fintech_ml_predictions_total`, `fintech_ml_inference_duration_seconds`).
-- [ ] **✨ [NEW ADDITION] Step 35B — Data & Concept Drift Monitoring:**
+- **Deferred beyond the M5 demo — Step 35B, Data & Concept Drift Monitoring:** Add this when production feature telemetry is available:
   - **Ownership:** Joint MLOps (DevSecOps + M1/M2).
   - **Mechanism:** Using **Evidently AI** or statistical Kolmogorov-Smirnov / PSI divergence tests.
   - **How it works:**
