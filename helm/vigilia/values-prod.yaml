@@ -17,6 +17,7 @@ namespace: vigilia-prod
 
 config:
   checkoutHostedUrl: "https://vigilia.platform.internal/hosted-checkout.html"
+  corsAllowedOrigins: "https://vigilia.platform.internal"
   appEnv: "production"
   logLevel: "INFO"
   viteAppEnv: "production"

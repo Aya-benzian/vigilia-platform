@@ -63,6 +63,7 @@ config:
   mlServingUrl: "http://ml-serving:8000"
   mlflowTrackingUri: "http://mlflow:5000"
   checkoutHostedUrl: "http://localhost:5173/hosted-checkout.html"
+  corsAllowedOrigins: "http://localhost:5173,http://localhost:3000,http://localhost:8087,http://127.0.0.1:8087"
   viteApiBaseUrl: "/api"
   vitePrometheusUrl: "/prometheus"
   viteAlertmanagerUrl: "/alertmanager"
