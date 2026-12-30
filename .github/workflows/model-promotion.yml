@@ -76,11 +76,6 @@ jobs:
           USE_DUMMY_MODEL: "true"
           ADMIN_API_KEY: ${{ secrets.ML_SERVING_ADMIN_API_KEY }}
         run: python -m pytest tests/ -q
-      - name: Install isolated MLflow registry client
-        run: |
-          python -m venv "$RUNNER_TEMP/mlflow-client"
-          "$RUNNER_TEMP/mlflow-client/bin/python" -m pip install --upgrade pip
-          "$RUNNER_TEMP/mlflow-client/bin/pip" install "setuptools<81" mlflow==2.14.1
       - name: Validate, promote, reload, and smoke-test candidate
         env:
           MODEL_NAME: ${{ inputs.model_name }}
@@ -118,7 +113,7 @@ jobs:
           MLFLOW_TRACKING_URI=http://127.0.0.1:15000 \
           ML_SERVING_URL=http://127.0.0.1:18000 \
           ML_SERVING_ADMIN_API_KEY="$ML_SERVING_ADMIN_API_KEY" \
-            "$RUNNER_TEMP/mlflow-client/bin/python" scripts/mlops/promote_candidate.py \
+            python scripts/mlops/promote_candidate.py \
               --model-name "$MODEL_NAME" \
               --version "$MODEL_VERSION" \
               --family "$MODEL_FAMILY"
