@@ -78,6 +78,41 @@ docker compose down
 
 The local demo merchant account is `merchant@vigilia.ma` with the shared seed password `Vigilia2026!`. It is intended for local presentations only. Sign in to open the merchant payments dashboard at `/merchant/dashboard.html`.
 
+## Deployed Demo and TechStore Checkout
+
+Vigilia is deployed to the GKE development cluster. TechStore uses Vigilia's public API
+gateway to create payment sessions and redirects customers to Vigilia's hosted checkout.
+
+| Service | URL |
+| --- | --- |
+| Vigilia | <https://vigilia.8.233.204.138.nip.io> |
+| Hosted checkout | <https://vigilia.8.233.204.138.nip.io/hosted-checkout.html> |
+| TechStore demo | <https://techstore-production-e57d7b8f.up.railway.app> |
+
+For the Railway TechStore service, configure `VIGILIA_CHECKOUT_MODE=live`,
+`VIGILIA_API_BASE_URL=https://vigilia.8.233.204.138.nip.io`, the Vigilia merchant email and
+password as Railway variables, and `PUBLIC_BASE_URL` as the TechStore URL above. Do not
+commit or post the GKE merchant password; store it as a Railway variable. The API base URL
+must not include `/api/v1`.
+
+The deployed transaction service creates the hosted-checkout URL; Helm sets
+`VIGILIA_CHECKOUT_HOSTED_URL` to the public Vigilia checkout page. The GKE API Gateway and
+transaction service both allow the hosted checkout's HTTPS origin.
+
+### Checkout flow
+
+1. TechStore creates a checkout session using its merchant credentials.
+2. The customer's browser opens Vigilia's hosted checkout, where the customer signs in.
+3. The customer authorizes the fixed order amount from a Vigilia wallet in the same currency.
+4. Vigilia's risk service can approve, decline, or hold the payment for analyst review.
+5. Approved payments credit the merchant account. Payments under review remain pending until
+   an analyst decides them.
+
+The TechStore demo is denominated in USD, so the customer needs a USD wallet. Currency
+conversion is not performed during checkout. The Railway-to-GKE checkout flow was verified:
+the customer was redirected to Vigilia, a test payment entered manual review, and analyst
+approval completed the payment flow.
+
 ## Start Here
 
 1. Read [`CONTRIBUTING.md`](CONTRIBUTING.md) and your ownership area.
@@ -93,5 +128,6 @@ Useful references:
 - [`contracts/CONVENTIONS.md`](contracts/CONVENTIONS.md)
 - [`contracts/observability/runtime-v0.1.md`](contracts/observability/runtime-v0.1.md)
 
-Current phase: repository foundation. Application code and deployment tooling will be
-added progressively. Deadline: **January 10, 2027**.
+Project status: the application is deployed to GKE for the demo, and the TechStore hosted
+checkout integration has been verified through analyst approval. Deadline:
+**January 10, 2027**.
