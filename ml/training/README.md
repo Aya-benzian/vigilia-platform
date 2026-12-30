@@ -207,7 +207,15 @@ Purchase and Transfer datasets are built independently. Purchase uses 29 point-i
    $env:MLFLOW_TRACKING_URI = "http://localhost:5000"
    python src/register_isolated_champions.py
    ```
-5. **Run the Java golden dataset parity test from the repository root**:
+5. **Register chronological v2 candidates without changing champion aliases**:
+   ```bash
+   # Run from ml/training; registration currently targets local Compose MLflow.
+   export MLFLOW_TRACKING_URI=http://localhost:5000
+   python src/register_v2_candidates.py --domain all
+   ```
+   The JSON output includes `promotion_workflow_inputs` for each registered version. Copy that exact `model_name`, `version`, and `family` into the `model-promotion.yml` manual workflow. Candidate registration does not move `@champion`; promotion must use the same MLflow registry where the candidate was registered. Do not use a `latest` version lookup.
+   To register into GKE's registry from Cloud Shell, first authenticate to the cluster and run `kubectl port-forward --namespace vigilia service/mlflow 5000:5000` in another terminal. Keep it running while executing the registration command above; `localhost:5000` then targets GKE MLflow. Do not register to local Compose and try promoting that version against GKE.
+6. **Run the Java golden dataset parity test from the repository root**:
    ```bash
    mvn -f backend/pom.xml -pl risk-management-service test -Dtest=GoldenDatasetValidationTest
    ```

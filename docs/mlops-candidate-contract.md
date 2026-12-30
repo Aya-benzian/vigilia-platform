@@ -17,4 +17,17 @@ The GitHub Actions workflow is manually dispatchable with `model_name`, `version
 
 Promotion loads the exact candidate using the serving dependency environment, assigns `champion`, calls the authenticated serving reload endpoint, and runs a prediction smoke check. A reload or prediction failure restores the prior alias and reloads it. The workflow stores an audit artifact on the MLflow run and as a GitHub Actions artifact.
 
-Required GitHub Environment configuration (`model-promotion`): secret `MLFLOW_TRACKING_URI`, optional registry credentials (`MLFLOW_TRACKING_USERNAME` / `MLFLOW_TRACKING_PASSWORD`), variable `ML_SERVING_URL`, and secret `ML_SERVING_ADMIN_API_KEY`. Add required reviewers to the environment if production approval is part of release policy.
+The `model-promotion` workflow reaches GKE's internal MLflow and ML Serving Services through short-lived `kubectl port-forward` processes. It uses a dedicated keyless service account, `gha-ml-promotion`, authenticated by the existing main-only GitHub Workload Identity provider. Apply `infrastructure/kubernetes/gha-ml-promotion-portforward.yaml` to grant namespace-scoped Service reads and pod port-forward access. Kubernetes cannot constrain the port-forward permission to selected pod names, so only the protected workflow on `main` should use this identity. Run `bash scripts/gcp/configure-ml-promotion-wif.sh` as a GCP IAM administrator to create the service account, grant GKE cluster-viewer access, and bind the repository identity.
+
+Run `bash scripts/gcp/configure-ml-serving-admin-key.sh` as a GCP administrator to create a dedicated random ML Serving admin key in Secret Manager and grant the `secret-sync` Kubernetes service account access. The Helm chart syncs it into ML Serving as `ADMIN_API_KEY`.
+
+Required GitHub Environment configuration (`model-promotion`): secret `ML_SERVING_ADMIN_API_KEY`, loaded from `vigilia-ml-serving-admin-api-key` without printing it:
+
+```bash
+gcloud secrets versions access 1 \
+  --secret vigilia-ml-serving-admin-api-key \
+  --project project-330e1609-f1f5-47a4-af8 \
+  | gh secret set ML_SERVING_ADMIN_API_KEY --env model-promotion
+```
+
+The workflow sets the tracking and serving URLs to its local forwarded ports; do not configure public MLflow or ML Serving endpoints. Add required reviewers to the environment if release approval is part of policy.

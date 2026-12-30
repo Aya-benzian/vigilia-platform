@@ -75,6 +75,8 @@ kubectl get pods -n vigilia -l app=frontend
 
 Record how many requests returned non-200 or timed out, replacement pod readiness time, and whether the public endpoint returned to HTTP 200. If the replacement cannot schedule, stop and inspect node/quota events; do not increase replicas.
 
+**Observed 2026-12-29:** During 20 requests, requests 1–2 returned HTTP 200, 3–7 returned HTTP 502 while the replacement started, and 8–20 returned HTTP 200. The replacement frontend pod reached `1/1 Running` and the Deployment rollout completed. This confirms recovery with a brief interruption during the configured one-replica rollout.
+
 ### Verify ML failure fallback and alert
 
 First identify a safe test account and confirm the normal transaction flow works while ML Serving is healthy. Record the baseline transaction result. Then take only ML Serving offline and submit one new valid test transaction through the normal app/API flow. The expected risk outcome is `PENDING_REVIEW` with reason `FALLBACK_ML_FAILURE`; it must not be automatically approved. Restore ML Serving immediately after the single request and wait for readiness:
@@ -89,7 +91,7 @@ kubectl get pods -n vigilia -l app=ml-serving
 
 The service-down policy uses a five-minute absence window, so keep ML Serving at zero for at least five minutes only if the alert delivery itself is being verified and the user accepts that interruption. Otherwise verify the fallback and restore immediately; use the already verified Phase 5 email drill as alert-delivery evidence. Do not use synthetic load or leave ML Serving down while idle.
 
-The current deployed image `sha-fd08627` has an API gateway startup failure because `WebClient.Builder` is not auto-configured by the current Boot 4 gateway dependencies. The local fix adds `spring-boot-starter-webclient` to `backend/api-gateway/pom.xml`. Do not run transaction-dependent recovery checks until an image containing that fix is deployed and the gateway is Ready.
+**Observed 2026-12-30:** With ML Serving scaled to zero, one €50 transfer returned `PENDING_REVIEW` with reason `FALLBACK_ML_FAILURE` (transaction `f564b73d-61ba-422d-ab6f-400ded5bb6f0`). ML Serving was restored and its pod returned to `1/1 Running`. Alert delivery was not re-drilled because Phase 5 already verified it. An earlier `sha-fd08627` gateway startup failure was resolved before these recovery checks; the gateway was Ready during the live test.
 
 ## Known follow-up checks
 
