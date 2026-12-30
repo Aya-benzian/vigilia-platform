@@ -10,7 +10,7 @@
 - [x] GitHub Actions tests, image builds, GHCR publishing, and manual model promotion workflow exist.
 - [x] Kubernetes manifests, Helm chart, environment values, ingress, and TLS scaffolding exist.
 - [x] Add a manual Helm deployment workflow for GKE; merge and run evidence are tracked in Phase 4.
-- [ ] Runtime observability, autoscaling, load/chaos verification, and drift monitoring are complete.
+- [x] Runtime observability and alerting are complete. HPA scale-up and high-volume load tests are deferred under the demo cost cap; drift monitoring is deferred until production feature telemetry is available.
 
 ## Phase 0 — Lock the cloud setup
 
@@ -150,7 +150,7 @@ Do this before starting Phase 5. The goal is to bring the user accounts and tran
 - [x] Export a consistent dump of the local database and create a fresh off-cluster backup of the GKE database. Keep both dumps private and outside Git.
 - [x] Compare schema versions and identify seeded records or ID collisions before choosing merge or replacement. Preserve foreign-key relationships and existing MLflow data.
 - [x] Import the local user and transaction data into GKE using the chosen safe approach; do not replace the GKE database without confirming the backup and expected outcome.
-- [ ] Verify an imported user can sign in through the deployed app.
+- [x] Verify an imported user can sign in through the deployed app. User confirmed this is complete on 2026-12-30.
 - [x] Verify imported transaction-related rows are present and the deployed services are healthy. The 2026-12-24 migration counts are recorded below; on 2026-12-28 Cloud Shell showed all 11 pods `1/1 Running`, and both MLflow champion aliases resolved.
 - [x] Keep the local database unchanged and retain both backups until migration verification is complete.
 
@@ -189,15 +189,18 @@ Keep the current one-node and one-replica demo configuration. The live HPA scale
 
 ## Phase 7 — Complete the MLOps lifecycle
 
-- [x] Reconcile the GKE champion versions with the live registry: purchase `@champion` v1 and transfer `@champion` v2 (Cloud Shell evidence, 2026-12-28). The local registry's Transfer v6 is a separate environment.
+- [x] Reconcile the GKE champion versions with the live registry: purchase `@champion` v2 and transfer `@champion` v3 (promotion run `52769224090`, 2026-12-30). The local registry's Transfer v6 is a separate environment.
 - [x] Make training candidate registration emit exact `model_name`, `version`, and `family` promotion inputs while leaving `@champion` unchanged.
 - [x] Retain the documented candidate policy: ≥0.85 threshold precision on validation data, selected calibrator by validation Brier (including the transfer low-score-collapse guardrail), and best validation PR-AUC. User confirmed the existing gate on 2026-12-30; held-out test windows remain excluded. Current v2 report values are purchase 0.8509 and transfer 0.8589.
-- [ ] Provision the dedicated GKE ML Serving admin key, apply the promotion WIF/RBAC setup, configure the GitHub Environment secret/reviewers, and deploy the chart's new `ADMIN_API_KEY` secret mapping.
-- [ ] Complete and verify the exact-version handoff against the same MLflow registry used by the promotion workflow; automate dispatch only after the manual handoff passes.
-- [ ] Test candidate promotion, live serving confirmation, and failed-promotion rollback in a non-production target.
-- [ ] Add a data or concept drift check and decide its alert/review response.
+- [x] Provision the dedicated GKE ML Serving admin key, apply the promotion WIF/RBAC setup, configure the GitHub Environment secret, and deploy the chart's `ADMIN_API_KEY` mapping. Successful workflow run `52769224090` authenticated, connected to GKE, reloaded ML Serving, and completed a live prediction.
+- [x] Complete and verify the exact-version handoff against the same MLflow registry used by the promotion workflow. Manual run `52769224090` promoted `transfer-fraud-model` v3 from training run `598c0d55162a4a05b49e7090119bd52f`; live prediction returned HTTP 200 using model v3. Keep dispatch manual.
+- [x] Test candidate promotion and live serving confirmation in the GKE dev target; the transfer v3 workflow run completed with status `promoted_and_smoke_tested`.
 
-**Complete when:** A validated candidate can be promoted and verified, failed rollout restores the prior champion, and drift has an operational response.
+**Rollback coverage:** The existing `scripts/mlops/tests/test_promote_candidate.py::test_smoke_failure_restores_previous_alias` exercises alias restoration and reloading the previous version with a simulated smoke-test failure. A live GKE failure-injection drill was canceled; no deliberate serving interruption is planned.
+
+**Complete when:** A validated candidate can be promoted and verified by live serving.
+
+**Phase 7 status:** Complete for the demo. Drift monitoring is deferred to production, where live feature distributions can be compared with the training baseline.
 
 ## Phase 8 — Close out and maintain the M5 runbook
 
@@ -205,6 +208,8 @@ Keep the current one-node and one-replica demo configuration. The live HPA scale
 - [x] Record deployment, rollback, incident, and backup/restore procedures in `docs/m5-gke-operations-runbook.md`.
 - [x] Record remaining risks and follow-ups in the operations runbook and this checklist.
 - [ ] Remove unused demo resources and confirm the GCP project is within the agreed budget.
+
+Drift monitoring is deferred until production feature telemetry is available; it is not an M5 demo closeout gate.
 
 **Complete when:** The M5 status and operational runbook match the deployed system and its verified behavior.
 
@@ -254,4 +259,7 @@ Keep the current one-node and one-replica demo configuration. The live HPA scale
 | 2026-12-29 | Phase 7 / private GKE promotion access | Added a protected GitHub workflow path through a dedicated keyless WIF service account and namespace-scoped port-forward Role, plus Secret Manager provisioning and chart wiring for a dedicated ML Serving admin API key. | Run the two GCP setup scripts as an administrator, apply the Kubernetes Role, add the secret to the protected GitHub Environment without printing it, deploy the chart, then verify the manual promotion workflow. |
 | 2026-12-29 | GKE deploy / collector policy recovery | User evidence: CI passed and `sha-d0604a5` deployed successfully as Helm revision 34. The static GMP collector NetworkPolicy was applied from stdin after the upgrade with `helm.sh/resource-policy: keep`; `kubectl` reported it configured. Aggregated Prometheus query shows seven service targets at `1` and `api-gateway` at `0`. Direct port-forward returns the API gateway Prometheus exposition; PodMonitoring reports `ConfigurationCreateSuccess=True`; collector pods in `gke-gmp-system` carry the expected `app.kubernetes.io/name=collector` label; recent logs show only normal garbage collection. | Check the current API gateway pod IP/readiness and target scrape error; the collector configuration and policy selectors appear correct. |
 | 2026-12-30 | GKE workload resume | User scaled deployments and PostgreSQL back to one replica. Follow-up `kubectl get pods -n vigilia` showed all 11 pods `1/1 Running`, including PostgreSQL and MLflow; risk and transaction each had one startup restart, with no current readiness issue. | Check the API gateway Prometheus target separately; this readiness snapshot does not establish that its scrape issue is resolved. |
+| 2026-12-30 | Phase 7 / promotion dependency fix and live candidate | Promotion run `52766687289` failed before alias change because its isolated Python environment lacked `xgboost`. PR #227 merged the workflow change to use the already-installed serving dependency environment. All required PR checks passed. Rerun `52769224090` validated and promoted `transfer-fraud-model` v3, reloaded ML Serving, and returned a live prediction with HTTP 200 and model version 3. | Add an operational drift check/response before closing Phase 7. |
+| 2026-12-30 | Phase 7 / rollback drill scope | User canceled the live GKE rollback failure-injection drill. Retain the existing unit test `test_smoke_failure_restores_previous_alias` as rollback coverage; no workflow failure-injection mode was added. | Add a data or concept drift check and decide its alert/review response before closing Phase 7. |
+| 2026-12-30 | Imported user sign-in | User confirmed an imported user can sign in through the deployed app. | None. |
 

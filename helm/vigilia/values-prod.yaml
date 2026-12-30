@@ -16,6 +16,7 @@ global:
 namespace: vigilia-prod
 
 config:
+  checkoutHostedUrl: "https://vigilia.platform.internal/hosted-checkout.html"
   appEnv: "production"
   logLevel: "INFO"
   viteAppEnv: "production"

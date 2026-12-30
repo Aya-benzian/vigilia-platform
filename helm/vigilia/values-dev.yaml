@@ -30,6 +30,7 @@ secretManager:
 config:
   appEnv: "development"
   logLevel: "DEBUG"
+  checkoutHostedUrl: "https://vigilia.8.233.204.138.nip.io/hosted-checkout.html"
   viteAppEnv: "development"
 
 # ── Dev: minimal replicas (1 each), lower resource limits ────────────────────
