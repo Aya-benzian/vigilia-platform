@@ -22,7 +22,14 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/checkout/sessions")
-@CrossOrigin(origins = {"http://localhost:8087", "http://127.0.0.1:8087", "http://localhost:5173", "http://localhost:3000"})
+@CrossOrigin(origins = {
+        "http://localhost:8087",
+        "http://127.0.0.1:8087",
+        "http://localhost:5173",
+        "http://localhost:3000",
+        "https://vigilia.8.233.204.138.nip.io",
+        "https://vigilia.platform.internal"
+})
 public class CheckoutSessionController {
     private final CheckoutSessionService checkoutSessionService;
     private final SecurityContextHelper securityContextHelper;
